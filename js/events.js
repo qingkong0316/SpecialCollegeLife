@@ -118,8 +118,33 @@
       }).length;
       state.weekAcademicLoad = h.length ? studyish / h.length : 0;
     }
+    // R-P2-8a(ledger Task6/7 裁定):"周初必发"用 eventQueue 注入兑现——pickFor 队列支
+    // 无条件兑现(D-P2 "queue=已解锁必发"语义,R-P2-4a),不靠数组序:pool() 中 scripted
+    // 在 eventsMain 之前,同层先到先得,mn-001 在 week1 dorm/field golden 被 sc-007/005
+    // (once:false/宽窗可复抽)永久抢占。
+    // 挂点偏离 brief 注记(移交条款:"若冲突以生产语义为准收敛并注明"):onWeekEnd 只在
+    // 跨周时触发(state.week≥2),无法在 week1 首个 pick 前注入,而 mn-001 的 when 与
+    // 文案锁死 week1——必发只能落在 step 尾每步调用的独立 seed。语义守恒:seed 只排队、
+    // 不抽取、不烧 rng(step 不自动抽事件,pre-flight#7);events 缺席/空池零副作用。
+    // 数据驱动不硬编码 id:扫 eventsMain 的 main 层 once 事件(once 位形兼容顶层/when,
+    // 同 scenes.onceFlag 口径),when.week 覆盖当前周即候补。
+    // 防重双闸:consumedEvents 成员资格(兑现后经 Task7 消费链闭合,不再复注)
+    //          + eventQueue 成员资格(未兑现前不重复入队)。
+    function seedMainline(state) {
+      var list = bucket('eventsMain');
+      for (var i = 0; i < list.length; i++) {
+        var ev = list[i];
+        if (ev.layer !== 'main') continue;
+        if (!(ev.once || (ev.when && ev.when.once))) continue;
+        if (state.consumedEvents.indexOf(ev.id) >= 0) continue;
+        if (state.eventQueue.indexOf(ev.id) >= 0) continue;
+        var wk = ev.when && ev.when.week;
+        if (wk && (state.week < wk[0] || state.week > wk[1])) continue;
+        state.eventQueue.push(ev.id);
+      }
+    }
     G.events = { pool: pool, pickFor: pickFor, onSettle: onSettle,
-                 onWeekEnd: onWeekEnd, eligible: eligible,
+                 onWeekEnd: onWeekEnd, eligible: eligible, seedMainline: seedMainline,
                  // brief Produces 面：供测试直接注入候选的 ambient 抽样入口
                  __ambientPick: ambientPick };
   }

@@ -45,7 +45,16 @@
       if (crossedWeek) {
         G.economy.tickWeek(state);
         G.fatigue.tickWeek(state);
+        // Task 8 治理挂点(账目之后;模块缺席零副作用——vm 旧清单可能不载 events/save):
+        if (G.events && G.events.onWeekEnd) G.events.onWeekEnd(state);
+        if (root.Game.save && root.Game.save.auto) {
+          try { root.Game.save.auto(state); } catch (e) { /* 存储不可用:静默跳过 */ }
+        }
       }
+      // R-P2-8a 周初必发=eventQueue 注入(详见 events.js seedMainline 注释)。每步尾调用:
+      // step 不自动抽事件,seed 只排队不兑现(兑现由调用方 pickFor 驱动),段数/rng 语义零变化;
+      // events 模块缺席 / 空池时恒等(缺席守卫 + 数据驱动扫描)。
+      if (G.events && G.events.seedMainline) G.events.seedMainline(state);
       if (report) report.settleLog = log;
       return state;
     }

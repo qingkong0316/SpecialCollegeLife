@@ -32,6 +32,8 @@
       state.weekFatigueAccum += a.fatigueWeek;
       state.history.push({ w: state.week, d: day, s: slotName,
                            category: a.category, activityId: a.id });
+      // Task 8 / D-P2-12：成功结算后记夜归时刻(初值 -1 由 state.js 预置;锁门结算链属 P3)
+      state.lastReturnHour = a.returnHour;
       return { ok: true, category: a.category };
     }
     G.activities = { byId: byId, canDo: canDo, resolve: resolve };

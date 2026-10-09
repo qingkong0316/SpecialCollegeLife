@@ -5,11 +5,28 @@ const H = require('./harness');
 const cases = [];
 function test(name, fn){ cases.push([name, fn]); }
 
+// P2 机械追加 rules/effects/events(rng 原已在位,events 依赖前二者,同 index.html 载入序)。
+// 刻意不装 data/events/*——既有 504 回归账面须与无事件数据时恒等(挂点空池零副作用)。
 function loadGame() {
   const c = H.makeContext();
   ['data/config.js','data/courses.js','data/locations.js','data/activities.js',
    'js/state.js','js/rng.js','js/clock.js','js/content.js','js/schedule.js','js/map.js',
+   'js/economy.js','js/fatigue.js','js/activities.js',
+   'js/rules.js','js/effects.js','js/events.js','js/main.js'].forEach(f => H.load(c, f));
+  return c;
+}
+// 缺席守卫钉测用:P1b 旧清单(无 rules/effects/events),step 挂点须整体静默恒等。
+function loadGameNoEvents() {
+  const c = H.makeContext();
+  ['data/config.js','data/courses.js','data/locations.js','data/activities.js',
+   'js/state.js','js/rng.js','js/clock.js','js/content.js','js/schedule.js','js/map.js',
    'js/economy.js','js/fatigue.js','js/activities.js','js/main.js'].forEach(f => H.load(c, f));
+  return c;
+}
+// R-P2-8a 注入钉测用:再叠主线 fixture 数据(只 eventsMain 一件,seed 只扫该桶)。
+function loadGameWithMainData() {
+  const c = loadGame();
+  H.load(c, 'data/events/main.js');
   return c;
 }
 
@@ -110,6 +127,64 @@ test('main: ended 后 step 不产生 settleLog', () => {
   const report = {};
   c.Game.main.step(s, report);
   assert.strictEqual(report.settleLog, undefined);
+});
+
+// ---- Task 8: step 跨周治理挂点 + R-P2-8a 周初必发注入 + lastReturnHour ----
+
+test('main: crossedWeek 时调 events.onWeekEnd(清周计数/置学载)', () => {
+  const c = loadGame(); const s = c.Game.state.createInitialState(1);
+  s.week = 1; s.day = 7; s.slot = 3;                      // 黄金段步完跨周
+  s.weekAmbientCount = 3;
+  for (var i = 0; i < 28; i++)
+    s.history.push({ category: i % 2 ? 'class' : 'vacant' });
+  c.Game.main.step(s, {});
+  assert.strictEqual(s.weekAmbientCount, 0);
+  assert.strictEqual(s.weekAcademicLoad, 0.5);
+});
+test('main: 装载无 events 的旧清单时 step 行为恒等(挂点缺席安全)', () => {
+  const c = loadGameNoEvents(); const s = c.Game.state.createInitialState(1);
+  s.day = 7; s.slot = 3;
+  c.Game.main.step(s, {});
+  assert.strictEqual(s.week, 2);                    // 跨界照常
+  assert.strictEqual(s.weekAmbientCount, 0);        // 字段原样(无人调 onWeekEnd)
+});
+test('activities: resolve 成功即记 lastReturnHour', () => {
+  const c = loadGame(); const s = c.Game.state.createInitialState(1);
+  s.location = 'mall'; s.pendingAction = null;
+  const r = c.Game.activities.resolve(s, 'social', 1, 'golden');
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(s.lastReturnHour, 23);
+  c.Game.activities.resolve(s, 'study', 1, 'morning');
+  assert.strictEqual(s.lastReturnHour, 21);
+});
+
+test('main: R-P2-8a week1 每步尾 seed 注入 mn-001 进 eventQueue 且幂等(queue 成员防重)', () => {
+  const c = loadGameWithMainData(); const s = c.Game.state.createInitialState(1);
+  s.courses = [];
+  assert.strictEqual(s.lastReturnHour, -1, 'Task1 预置初值(回归面)');
+  c.Game.main.step(s, {});                                   // 第 1 步:挂点注入
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(s.eventQueue)), ['mn-001']);
+  c.Game.main.step(s, {});                                   // 第 2 步:已在队,不重复注入
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(s.eventQueue)), ['mn-001']);
+  assert.strictEqual(s.rngCounter, 0, 'seed 只排队不抽样,不烧 rng');
+});
+test('main: mn-001 兑现消费后不再注入(consumedEvents 成员防重闸)', () => {
+  const c = loadGameWithMainData(); const s = c.Game.state.createInitialState(1);
+  s.courses = [];
+  c.Game.main.step(s, {});
+  s.eventQueue.shift();                                      // 模拟 pickFor 队列兑现
+  s.consumedEvents.push('mn-001');                           // 模拟 Task7 消费链收口
+  c.Game.main.step(s, {});
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(s.eventQueue)), []);
+});
+test('main: 出窗(week2+)/空池(无 events 数据)seed 零注入(恒等面)', () => {
+  const c = loadGameWithMainData(); const s = c.Game.state.createInitialState(1);
+  s.week = 2; s.courses = [];
+  c.Game.main.step(s, {});
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(s.eventQueue)), []);
+  const e = loadGame(); const t = e.Game.state.createInitialState(1);   // events.js 在、数据桶缺
+  e.Game.main.step(t, {});
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(t.eventQueue)), []);
 });
 
 module.exports = { cases };
