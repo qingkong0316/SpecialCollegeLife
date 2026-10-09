@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>大学生活模拟器（开发中）</title>
+  <link rel="stylesheet" href="styles/base.css">
+</head>
+<body>
+  <main id="app">
+    <h1>大学生活模拟器 · P0 引擎骨架</h1>
+    <p id="status">载入中…</p>
+    <button id="next" type="button">下一段</button>
+  </main>
+
+  <!-- 引擎：普通 <script> + IIFE 全局注册，按依赖顺序 -->
+  <script src="js/state.js"></script>
+  <script src="js/rng.js"></script>
+  <script src="js/clock.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>

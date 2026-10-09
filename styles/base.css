@@ -1,0 +1,16 @@
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh;
+  font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+}
+#app { width: 100%; max-width: 560px; text-align: center; }
+#status { font-size: 1.25rem; margin: 24px 0; }
+#next {
+  font-size: 1.1rem; padding: 14px 28px; border-radius: 12px;
+  border: 1px solid #888; background: #f2f2f2; cursor: pointer;
+  touch-action: manipulation;
+}
+#next:active { background: #ddd; }
