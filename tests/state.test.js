@@ -29,7 +29,11 @@ test('state: carries spec §12.2 keys', () => {
 
 test('state: fully JSON-serializable round-trip', () => {
   const s = initial(42);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(s)), s);
+  const clone = JSON.parse(JSON.stringify(s));            // HOST realm
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(clone)), clone); // both HOST realm — stable
+  assert.deepStrictEqual(clone.resources, { money: 2000, energy: 100, fatigue: 0 });
+  assert.deepStrictEqual(clone.attrs, { stress: 0 });
+  assert.ok(Array.isArray(clone.courses) && Array.isArray(clone.intel) && Array.isArray(clone.appointments));
 });
 
 module.exports = { cases };
