@@ -131,4 +131,8 @@ checker：缺 reply fixture 报错、坏引用 fixture 逐类报错、explain �
 - **D-P2-11** 结局分布模拟器推后（§13.2 第 3 项），P2 的 checker 只交付前两项 + W-模拟器已交付的批量人格雏形并存。
 - **D-P2-12** lastReturnHour 只做记录+条件求值通道；锁门/外宿结算链属 P3。
 - **D-P2-13** scenes 委托不设旧路 fallback：旧 where 匹配器删除，测试载入清单机械追加新模块（断言不动），保证"真引擎下走通"是硬事实。
+- **D-P2-14**（Task 4 注记，修复环 I1）events.eligible 加防御闸 R-P2-4b：缺顶层 `when` 的事件一律不入选——rules.evalWhen 对 falsy when 恒 ok，现网 scripted（条件藏 `where`）接线后会每段恒合格并堵死 main/scripted 通道；pickFor 队列兑现不经 eligible（D-P2 队列=已解锁语义不变），死 'queued' 分支删除。
+- **D-P2-15**（Task 5 收敛）ambient 抽样公式 `r = seedRng(state)() * total`（计划样板未乘 total 与自身"weight 9:1 期望约 90% 命中"测试断言矛盾，按"公式服务测试契约"收敛）；seedRng=`create((seed+rngCounter)>>>0)` 单次抽样后 rngCounter++，非 ambient 通道零烧 rng。
+- **D-P2-16**（Task 8 收敛）R-P2-8a 周初必发的注入挂点=step 尾每步调 `events.seedMainline`（非 onWeekEnd——week1 开局不经 crossedWeek，onWeekEnd 挂点在时序上覆盖不了 mn-001 的 week1 窗）；seed 只排队、不抽取、不烧 rng（step 不自动抽事件，兑任由调用方 pickFor 队列支驱动）；防重=consumedEvents+eventQueue 成员资格双闸，数据驱动不硬编码 id。集成面钉测见 `tests/p2-integration.test.js` 第 1 条。
+- **D-P2-17**（Task 10 清理/扩容）checker error code 集由固定八种扩为 13 种 + `once-mismatch` warning（历次审查移交硬验收的授权累加）；knownSlots 从 `G.clock.SLOTS` 派生（硬编码表降级为 clock 缺席兜底）、ATTR_KEYS 单源 `G.effects.ATTR_KEYS`；checker.js 不进 index.html 引擎清单，由 `tools/checker.html` 壳侧装载（主游戏零 checker 依赖）。
 - PR 编号：P2 = GitHub **#7**（base=feat/p1b-presentation，stacked；#5 P1b、#6 W-美术、#4 W-事件、#2/#1 已占用）。合并一律等人。
