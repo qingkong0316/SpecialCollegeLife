@@ -15,6 +15,10 @@
       consumedEvents: [],
       readNodes: {},
       location: 'dorm',
+      pendingAction: null,
+      weekFatigueAccum: 0,
+      history: [],
+      attendance: {},
       intel: [],
       appointments: []
     };

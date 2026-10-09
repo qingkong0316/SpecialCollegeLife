@@ -1,0 +1,17 @@
+// data/config.js
+(function (root) {
+  'use strict';
+  root.Game = root.Game || {};
+  root.Game.data = root.Game.data || {};
+  root.Game.data.config = {
+    SLOT_PRICE: 200,               // 1 晚间时段 = 200 元（总纲 §1.2 汇率锚）
+    ALLOWANCE: 2000,               // 生活费 / 月
+    ALLOWANCE_WEEKS: [1, 5, 9, 13, 17],
+    MEAL_PER_DAY: 30,
+    MISC_PER_WEEK: 35,
+    FLEX_PER_WEEK: 217,
+    FATIGUE_RECOVERY: 10,
+    FATIGUE_CAP: 80,
+    HARDNESS_SLOTS: { soft: 0.5, normal: 1.0, lab: 1.5, hard: 2.0 }
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

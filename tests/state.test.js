@@ -36,4 +36,15 @@ test('state: fully JSON-serializable round-trip', () => {
   assert.ok(Array.isArray(clone.courses) && Array.isArray(clone.intel) && Array.isArray(clone.appointments));
 });
 
+test('state: P1a 新字段存在且可 JSON 往返', () => {
+  const c = H.makeContext(); H.load(c, 'js/state.js');
+  const s = c.Game.state.createInitialState(7);
+  const clone = JSON.parse(JSON.stringify(s));            // 归一到宿主 realm，规避跨 realm 深比较（P0 同 realm 惯例）
+  assert.strictEqual(clone.pendingAction, null);
+  assert.strictEqual(clone.weekFatigueAccum, 0);
+  assert.deepStrictEqual(clone.history, []);
+  assert.deepStrictEqual(clone.attendance, {});
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(clone)), clone); // 纯 JSON 可序列化
+});
+
 module.exports = { cases };
