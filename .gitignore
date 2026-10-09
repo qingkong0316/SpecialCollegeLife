@@ -13,3 +13,6 @@ Thumbs.db
 # 本地临时
 *.log
 tmp/
+
+# SDD 工作区（技能进度台账、brief、review package —— 不属于交付物）
+.superpowers/
