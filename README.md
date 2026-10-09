@@ -15,8 +15,9 @@
 当前阶段你看到的是**引擎骨架 + 真实资源账**，不是成品游戏：
 
 - 「下一段」按钮逐段推进 504 段，状态行显示 周/天/段、已结算段数、**钱 / 精力 / 疲劳**
-- 有课的段自动按「去上课」结算；跨日扣餐饮、跨周扣杂费+弹性日常并发放生活费、按周结算疲劳
-- **还不能手动选行动**：行动菜单/对话呈现属于 P1b，所以现在所有空闲段都是「空置」，钱会一路月光——这是预期状态，不是 bug
+- 每日/每周自动扣费已生效：餐饮 30/天，跨周扣杂费 35 + 弹性日常 217，第 5/9/13/17 周各发生活费 2000（第 1 周的份额作为初始资金），疲劳按周结算并 clamp 到 0–80
+- **还不好玩，两处原因**：① 初始状态 `courses` 是空集——「选课 → 占段」引擎已就位，但还没有给玩家选课的入口；② 没有行动菜单（属 P1b）。所以现在 504 段全是「空置」：精力与疲劳一动不动，只有自动扣费一路把余额扣成负数
+- 这是预期状态，不是 bug。真正的「每段账」目前靠三种人格 headless 跑出来看，见 [`tests/personas.test.js`](tests/personas.test.js)
 
 ## 怎么跑测试（仅开发，需要 Node）
 
@@ -37,7 +38,7 @@ node tests/run.js
 |---|---|---|---|
 | **P0** | 引擎骨架：四段制日历、纯 JSON 状态、种子 RNG、最小 UI 循环（无内容） | ✅ 已交付 | 计划 [`docs/superpowers/plans/2026-10-09-univ-life-p0-engine.md`](docs/superpowers/plans/2026-10-09-univ-life-p0-engine.md)；依据总纲 §14 |
 | **P1a** | 世界与经济**逻辑**：课表占段、地图可达、固定字段行动、每日/每周自动扣费、按周疲劳 + 三种人格段预算验收 | ✅ 已交付（PR #1 已并入 `main`，终审 4 项修复见提交 `6c20bb0`） | 设计 [`docs/superpowers/specs/2026-10-09-univ-life-p1a-world-economy-design.md`](docs/superpowers/specs/2026-10-09-univ-life-p1a-world-economy-design.md)；计划 [`docs/superpowers/plans/2026-10-09-univ-life-p1a-world-economy.md`](docs/superpowers/plans/2026-10-09-univ-life-p1a-world-economy.md) |
-| **P1b** | galgame 呈现层：打字机、`reply` 播放、立绘表情差分、backlog、快进已读、行动/地点菜单 + 少量占位事件 | 🚧 进行中（分支 `feat/p1b-presentation`） | **尚无 P1b spec/plan**——按流程要先出设计文档并经策划点头 |
+| **P1b** | galgame 呈现层：打字机、`reply` 播放、立绘表情差分、backlog、快进已读、行动/地点菜单 + 少量占位事件 | 🚧 进行中（本地分支 `feat/p1b-presentation`，尚未有提交进 `main`） | **尚无 P1b spec/plan**——按流程要先出设计文档并经策划点头 |
 | **P2** | 引擎层：`rules` 条件求值、`effects` 原子效果、三层事件抽取、`save` 存档、`tools/checker.html` | 📋 未开工 | 总纲 §12、§13、§14（无独立 spec/plan） |
 | **P3** | 关系网 + 情报侧栏与预约 + 1 个可攻略对象打通 + 考试周 + 五维结局 + 抢课真实胜负 | 📋 未开工 | 总纲 §7、§8、§10、§11、§14 |
 | **P4** | 内容量产（450–560 条事件 / 25–40 万字）+ 3 个可攻略对象 + 双线 + 插图 manifest | 📋 未开工 | 总纲 §14 |
