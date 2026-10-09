@@ -10,7 +10,7 @@ function loadGame() {
   ['data/config.js','data/courses.js','data/locations.js','data/activities.js',
    'data/events/scripted.js','js/state.js','js/rng.js','js/clock.js','js/content.js',
    'js/schedule.js','js/map.js','js/economy.js','js/fatigue.js','js/activities.js',
-   'js/dialogue.js','js/scenes.js'].forEach(f => H.load(c, f));
+   'js/dialogue.js','js/rules.js','js/effects.js','js/events.js','js/scenes.js'].forEach(f => H.load(c, f));
   return c;
 }
 function isolate(c, id) {          // 只留一条事件,pick 必中该条(重载数据后过滤,可重复调用)

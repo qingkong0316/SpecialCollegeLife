@@ -8,9 +8,11 @@ function test(name, fn){ cases.push([name, fn]); }
 function loadGame() {
   const c = H.makeContext();
   ['data/config.js','data/courses.js','data/locations.js','data/activities.js',
-   'data/events/scripted.js','js/state.js','js/rng.js','js/clock.js','js/content.js',
+   'data/events/scripted.js','data/events/main.js','data/events/ambient.js',
+   'js/state.js','js/rng.js','js/clock.js','js/content.js',
    'js/schedule.js','js/map.js','js/economy.js','js/fatigue.js','js/activities.js',
-   'js/dialogue.js','js/scenes.js','js/main.js'].forEach(f => H.load(c, f));
+   'js/dialogue.js','js/rules.js','js/effects.js','js/events.js',
+   'js/scenes.js','js/main.js'].forEach(f => H.load(c, f));
   return c;
 }
 function drainDialogue(c) {

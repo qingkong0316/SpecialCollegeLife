@@ -9,8 +9,15 @@
       return bucket('scripted').concat(bucket('eventsMain'), bucket('ambient'));
     }
     function consumed(state, ev) {
-      return (ev.once || ev.layer === 'ambient') &&
-             state.consumedEvents.indexOf(ev.id) >= 0;
+      // R-P2-6a 闭环(Task 7,处方 (a) 收敛式):门只认 consumedEvents 成员资格,
+      // 不再按顶层 ev.once 位形猜"该不该算消费"——迁移后 scripted 的 once 在
+      // when.once、main 层 fixture 在顶层,位形两种并存,按单一位形读必漏一边
+      // (原实现读顶层 ev.once:scripted 消费后仍复抽,e2e 25 条 once 断言实测红)。
+      // 成员资格写入侧恰有三处且各自已完成 once 判定:scenes.applyChoice/consume
+      // (onceFlag 兼容顶层/when/where 三位形)、onSettle(ambient 一律消费)。
+      // 顶层位形钉测(events.test.js 'once 消费后不再抽' 用 ev.once+when:{})仍绿:
+      // 其手工 push 的 id 走成员资格门拦截。
+      return state.consumedEvents.indexOf(ev.id) >= 0;
     }
     function cooling(state, ev) {
       return ev.layer === 'ambient' && state.recentEvents.indexOf(ev.id) >= 0;
