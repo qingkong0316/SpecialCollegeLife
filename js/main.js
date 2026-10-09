@@ -47,8 +47,8 @@
         G.fatigue.tickWeek(state);
         // Task 8 治理挂点(账目之后;模块缺席零副作用——vm 旧清单可能不载 events/save):
         if (G.events && G.events.onWeekEnd) G.events.onWeekEnd(state);
-        if (root.Game.save && root.Game.save.auto) {
-          try { root.Game.save.auto(state); } catch (e) { /* 存储不可用:静默跳过 */ }
+        if (G.save && G.save.auto) {
+          try { G.save.auto(state); } catch (e) { /* 存储不可用:静默跳过 */ }
         }
       }
       // R-P2-8a 周初必发=eventQueue 注入(详见 events.js seedMainline 注释)。每步尾调用:
