@@ -205,6 +205,16 @@
     function renderDev() {
       clear(devBox);
       if (!devOpen) return;
+      // Task 9: dev 抽屉存/读档。G.save 缺席或无 localStorage 均软失败;
+      // 读档原地清空再灌入——保持 Game.ui.state 引用同一对象(main/ui 闭包共享)。
+      devBox.appendChild(btn('toggle-save', '存档', function () { G.save && G.save.save(state); }));
+      devBox.appendChild(btn('toggle-load', '读档', function () {
+        var s = G.save && G.save.load();
+        if (!s) return;
+        Object.keys(state).forEach(function (k) { delete state[k]; });
+        Object.keys(s).forEach(function (k) { state[k] = s[k]; });
+        render();
+      }));
       devEntries.slice(-30).forEach(function (log) {
         function fmt(n) { return (n > 0 ? '+' : '') + n; }
         // dev 面板英文键豁免,但能汉化就汉化:段名走 SLOT_CN,scene 条目读作"事件".

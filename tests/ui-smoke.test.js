@@ -163,4 +163,18 @@ test('ui: 活体 state JSON 往返(flags.ui 经交互更新后仍可序列化)',
   assert.strictEqual(round.flags.ui.speed, api.state.flags.ui.speed);  // 跨 realm 只比值(vm 上下文原型不同)
 });
 
+// Task 9: dev 抽屉存/读档按钮。vm 无 localStorage 且未载 save.js——点击走缺席/软失败路径,不炸即过。
+test('ui: dev 抽屉存/读档按钮存在,存储缺席时点击软失败不炸', () => {
+  const { c, api } = mountUI();
+  const ui = c.document.getElementById('app');
+  const toggle = dom.findButton(ui, '结算明细');
+  if (toggle) toggle.click();
+  api.render();
+  assert.ok(dom.findButton(ui, '存档'), '缺存档按钮');
+  assert.ok(dom.findButton(ui, '读档'), '缺读档按钮');
+  dom.findButton(ui, '存档').click();      // vm 无 localStorage:软失败
+  dom.findButton(ui, '读档').click();      // null → 不动作
+  assert.ok(true);
+});
+
 module.exports = { cases };
