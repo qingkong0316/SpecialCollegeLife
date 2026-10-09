@@ -7,7 +7,9 @@ function test(name, fn){ cases.push([name, fn]); }
 
 function loadEv() {
   const c = H.makeContext();
-  ['data/config.js', 'js/state.js', 'js/rules.js', 'js/events.js'].forEach(f => H.load(c, f));
+  // Task 5 接线修复：ambient 加权抽样依赖 Game.rng（生产 index.html 先载 js/rng.js），
+  // 载入链补 rng.js 与 brief loadEA 口径一致；本行只是依赖接线，不改动任何断言。
+  ['data/config.js', 'js/state.js', 'js/rules.js', 'js/rng.js', 'js/events.js'].forEach(f => H.load(c, f));
   // 容器归零：events.js 惰性读这三个名字，不存在时视为 []；测试内再注入
   c.Game.data.scripted = [];
   c.Game.data.eventsMain = [];
@@ -77,7 +79,20 @@ test('events: recentEvents 环形 ≤ AMBIENT_COOLDOWN，冷却中不再抽', ()
   }
   assert.strictEqual(s.recentEvents.length, 8);
   const ev9 = c.Game.events.pickFor(s, 'golden');
-  assert.strictEqual(ev9.id, 'a8', '前 8 条冷却,应抽到第 9 条');
+  // R-P2-5a 裁定：末行原断言 ev9.id==='a8' 钉死的是 Task4 旧"数组序首个合格者"实现产物
+  // （等权池必按 a0→a7 顺序消耗、a8 幸存），Task5 加权随机抽样下必须改变。改为不变量形式：
+  // 修 Task4 测试过度钉死，不是迁就。
+  const ring = JSON.parse(JSON.stringify(s.recentEvents));
+  assert.strictEqual(new Set(ring).size, 8, '8 连抽冷却环内 id 互异——冷却 8 条内不复抽');
+  const outside = ['a0','a1','a2','a3','a4','a5','a6','a7','a8']
+    .filter(id => ring.indexOf(id) < 0);
+  assert.strictEqual(outside.length, 1, '9 条池减 8 条冷却恰剩 1 条环外候选');
+  assert.ok(ring.indexOf(ev9.id) < 0, '被抽中者不在 recentEvents 冷却环内');
+  assert.strictEqual(ev9.id, outside[0], '冷却环外的唯一候选必被抽中');
+  c.Game.events.onSettle(s, {}, ev9);
+  assert.ok(s.recentEvents.indexOf(ev9.id) >= 0, '抽中并结算后进入冷却环');
+  assert.strictEqual(s.recentEvents.length, c.Game.data.config.AMBIENT_COOLDOWN,
+    '入环后环形容量仍 ≤ AMBIENT_COOLDOWN');
 });
 test('events: ambient 周上限到顶返回 null', () => {
   const c = loadEv(); const s = c.Game.state.createInitialState(1);

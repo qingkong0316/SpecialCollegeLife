@@ -17,13 +17,14 @@
     }
     function eligible(ev, state, slotName) {
       if (consumed(state, ev) || cooling(state, ev)) return false;
-      // R-P2-4b 防御闸（审查修复环 R1-I1）：非 queued 层若无顶层 when 字段，
+      // R-P2-4b 防御闸（审查修复环 R1-I1）：若无顶层 when 字段，
       // 不得落入 evalWhen(undefined)——rules.js:26 对 falsy when 恒 {ok:true}，
       // 而现网 data/events/scripted.js 带 layer:'scripted' 但缺 when（条件藏在
       // where），无闸时每段恒合格并堵死 main/scripted 通道。Task 6 补 when 后自然放行。
-      if (ev.layer !== 'queued' && !ev.when) return false;
-      if (ev.layer !== 'queued') return G.rules.evalWhen(ev.when, state, slotName).ok;
-      return true;
+      // 审查建议(上轮遗留 Minor)：'queued' 短路死支已删——queue 兑现路径在
+      // pickFor 内直接返回事件对象，从不经过 eligible；Task 5 抽样也不用该分支。
+      if (!ev.when) return false;
+      return G.rules.evalWhen(ev.when, state, slotName).ok;
     }
     function firstTier(state, slotName, list, layers) {
       for (var i = 0; i < list.length; i++) {
@@ -31,6 +32,47 @@
         if (layers.indexOf(ev.layer) >= 0 && eligible(ev, state, slotName)) return ev;
       }
       return null;
+    }
+    // Task 5：决定论种子——每次 ambient 抽样用 (seed + rngCounter) >>> 0 新建 rng，
+    // 只消费一次 next()；rngCounter 进 state（随存档走）。非 ambient 通道不烧 rng。
+    function seedRng(state) {
+      return G.rng.create((state.seed + state.rngCounter) >>> 0).next;
+    }
+    // tilt：学业/考前权重倾斜。weekAcademicLoad 由 onWeekEnd 依上周 history 置入（Task 4
+    // 已实现，挂 step 在 Task 8）；examWindow 恒 0 字段先立（state.js），数据接线在 Task 6/8。
+    // 无 source 字段的事件因子恒 1（与 weight 单调兼容）。
+    function tilt(state, e) {
+      var x = 1, load = state.weekAcademicLoad || 0, ex = state.examWindow || 0;
+      if (e.source === 'academic') x *= (1 + load);
+      else if (e.source === 'external') x *= (1 - 0.5 * load);
+      if (e.source === 'study') x *= (1 + ex);
+      else if (e.source === 'leisure') x *= (1 - 0.5 * ex);
+      return x;
+    }
+    // ambient 加权随机抽样（替换"数组序第一个合格者"）。
+    // 偏离 brief 原文处：`var r = seedRng(state)();` 未乘 total——next() 值域 [0,1)，
+    // 对 total≥1 的权重表恒先减后返 cand[0]（100% 命中首位），与 brief 自身
+    // "weight 9:1 期望约 90% 命中"测试断言矛盾。按"公式服务测试契约"收敛为
+    // r = seedRng(state)() * total，其余逐字沿用 brief。
+    function ambientPick(state, slotName, list) {
+      var cand = [];
+      for (var j = 0; j < list.length; j++) {
+        var ev = list[j];
+        if (ev.layer === 'ambient' && eligible(ev, state, slotName)) cand.push(ev);
+      }
+      if (!cand.length) return null;
+      var total = 0;
+      var w = cand.map(function (e) {
+        var x = (e.weight == null ? 1 : e.weight) * tilt(state, e);
+        total += x; return x;
+      });
+      var r = seedRng(state)() * total;
+      state.rngCounter++;
+      for (var k = 0; k < cand.length; k++) {
+        r -= w[k];
+        if (r < 0) return cand[k];
+      }
+      return cand[cand.length - 1];
     }
     function pickFor(state, slotName) {
       var list = pool();
@@ -40,8 +82,7 @@
           if (list[i].id === id) {
             // R-P2-4a：队列兑现=已解锁(D-P2)，直接返回事件对象、跳过 when 判定；
             // 严禁原地改写共享数据对象的 layer（Game.data.* 跨局共享），故不做
-            // list[i].layer='queued' 突变。eligible 仍保留 'queued' 分支，供后续
-            // 以 state 内标记实现分层（Task 5/6），语义与 brief 一致。
+            // list[i].layer='queued' 突变。
             return list[i];
           }
       }
@@ -50,11 +91,7 @@
       var npc = firstTier(state, slotName, list, ['npc']);
       if (npc) return npc;
       if (state.weekAmbientCount >= cfg().AMBIENT_WEEK_CAP) return null;
-      for (var j = 0; j < list.length; j++) {
-        var ev = list[j];
-        if (ev.layer === 'ambient' && eligible(ev, state, slotName)) return ev;
-      }
-      return null;
+      return ambientPick(state, slotName, list);
     }
     function onSettle(state, log, ev) {
       if (!ev || ev.layer !== 'ambient') return;
@@ -75,7 +112,9 @@
       state.weekAcademicLoad = h.length ? studyish / h.length : 0;
     }
     G.events = { pool: pool, pickFor: pickFor, onSettle: onSettle,
-                 onWeekEnd: onWeekEnd, eligible: eligible };
+                 onWeekEnd: onWeekEnd, eligible: eligible,
+                 // brief Produces 面：供测试直接注入候选的 ambient 抽样入口
+                 __ambientPick: ambientPick };
   }
   root.Game = root.Game || {};
   boot();
