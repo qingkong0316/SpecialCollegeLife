@@ -135,4 +135,32 @@ test('ui: 已读事件 scene 整句立现(打字机路径不被触发)', () => {
   assert.ok(dom.findButton(ui, '下一句'), '不应显示"补全整句"(即不处于 typing 态)');
 });
 
+test('ui: 结算明细含事件增量——sc-001 场景事件钱-12 上明细(策划审计面)', () => {
+  const { c, api } = mountUI();
+  const ui = c.document.getElementById('app');
+  const s = api.state;
+  s.courses = []; s.location = 'dorm'; s.week = 2; s.day = 7; s.slot = 3;  // 同"事件插播"测试 setup
+  s.flags.ui.speed = 'off';
+  dom.findButton(ui, '推进本段').click();
+  drainScene(c, ui);
+  dom.findButton(ui, '点杯奶茶压一压').click();
+  drainScene(c, ui);
+  dom.findButton(ui, '结算明细').click();                                  // 打开 dev 面板
+  const lines = ui.descendants()
+    .filter(n => (' ' + n.className + ' ').indexOf(' dev-line ') >= 0)
+    .map(n => n._text);
+  const sceneLine = lines.filter(t => t.indexOf('sc-001') >= 0)[0];
+  assert.ok(sceneLine, '结算明细应有 scene 事件条目(sc-001)');
+  assert.ok(sceneLine.indexOf('事件') >= 0 && sceneLine.indexOf('钱-12') >= 0,
+            '事件条目应带中文标签与增量: ' + sceneLine);
+});
+
+test('ui: 活体 state JSON 往返(flags.ui 经交互更新后仍可序列化)', () => {
+  const { c, api } = mountUI();
+  const ui = c.document.getElementById('app');
+  dom.findButton(ui, '速度').click();              // cycleSpeed 交互改 flags.ui.speed
+  const round = JSON.parse(JSON.stringify(api.state));   // stringify/parse 不抛即通过
+  assert.strictEqual(round.flags.ui.speed, api.state.flags.ui.speed);  // 跨 realm 只比值(vm 上下文原型不同)
+});
+
 module.exports = { cases };

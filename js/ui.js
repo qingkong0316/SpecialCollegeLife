@@ -115,7 +115,15 @@
       var ch = ev.choices[i];
       clear(boxChoices);
       playNode(ch.reply.lines, !!state.readNodes[ev.id], function () {
+        // applyChoice 在 main.settle 之外改账:手动补 diff,事件增量才进结算明细(策划审计面)
+        var before = { money: state.resources.money, energy: state.resources.energy,
+                       fatigue: state.resources.fatigue, stress: state.attrs.stress };
         G.scenes.applyChoice(state, ev, i);       // 先演完 reply 才结算(D5 顺序)
+        var r = state.resources, a = state.attrs;
+        devEntries.push({ week: state.week, day: state.day, slot: slotName(),
+          category: 'scene', activityId: ev.id,
+          deltas: { money: r.money - before.money, energy: r.energy - before.energy,
+                    fatigue: r.fatigue - before.fatigue, stress: a.stress - before.stress } });
         doStep();
       });
     }
@@ -199,8 +207,11 @@
       if (!devOpen) return;
       devEntries.slice(-30).forEach(function (log) {
         function fmt(n) { return (n > 0 ? '+' : '') + n; }
+        // dev 面板英文键豁免,但能汉化就汉化:段名走 SLOT_CN,scene 条目读作"事件".
+        var slotCn = SLOT_CN[log.slot] || log.slot;
+        var catCn = log.category === 'scene' ? '事件' : log.category;
         devBox.appendChild(el('div', 'dev-line',
-          'W' + log.week + 'D' + log.day + ' ' + log.slot + ' · ' + log.category +
+          'W' + log.week + 'D' + log.day + ' ' + slotCn + ' · ' + catCn +
           (log.activityId ? '(' + log.activityId + ')' : '') +
           ' 钱' + fmt(log.deltas.money) + ' 精' + fmt(log.deltas.energy) +
           ' 疲' + fmt(log.deltas.fatigue) + ' 压' + fmt(log.deltas.stress)));
