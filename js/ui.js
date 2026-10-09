@@ -1,31 +1,237 @@
-// js/ui.js
+// js/ui.js — 渲染层:薄渲染、只读 Game.*;五段 dialogue/choice/stats/map/dev(spec §1)
 (function (root) {
   'use strict';
   function mount() {
     var doc = root.document;
     if (!doc) return;
     var G = root.Game;
+    var cfg = G.data.config;
     var state = G.state.createInitialState(1);
-    var btn = doc.getElementById('next');
-    var out = doc.getElementById('status');
+    state.flags.ui = { speed: cfg.DEFAULT_TEXT_SPEED };
+    var phase = 'plan';
+    var timer = null, afterPlay = null, devEntries = [], devOpen = false, backlogOpen = false;
 
-    function render() {
-      if (state.ended) {
-        out.textContent = '本学期结束（已结算 ' + state.settledCount + ' 段）';
-        btn.disabled = true;
-        return;
-      }
-      var r = state.resources;
-      out.textContent =
-        '第' + state.week + '周 · 第' + state.day + '天 · ' + G.clock.slotName(state) +
-        '（第 ' + G.clock.index(state) + ' / ' + G.clock.totalSlots() + ' 段，' +
-        '已结算 ' + state.settledCount + '；钱 ' + r.money + ' 精力 ' + r.energy + ' 疲劳 ' + r.fatigue + '）';
+    function el(tag, cls, text) {
+      var n = doc.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    }
+    function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+    function btn(cls, text, fn) {
+      var b = el('button', cls, text); b.type = 'button';
+      b.addEventListener('click', fn); return b;
     }
 
-    btn.addEventListener('click', function () {
-      G.main.step(state);
-      render();
+    // ---- 骨架 ----
+    var app = doc.getElementById('app');
+    clear(app);
+    var statusbar = el('header', 'statusbar');
+    var barStats = el('section', 'stats');
+    var panelMap = el('section', 'map-grid');
+    var panelActs = el('section', 'actions');
+    var panelScene = el('section', 'scene');
+    var boxLines = el('p', 'scene-lines');
+    var boxChoices = el('div', 'choices');
+    var btnAdvance = btn('advance', '推进本段', function () { onAdvance(); });
+    var btnNextLine = btn('next-line', '下一句', function () { tapLine(); });
+    boxLines.addEventListener('click', function () { tapLine(); });
+    var devBox = el('section', 'dev');
+    var backlogBox = el('section', 'backlog');
+    var settingsBar = el('footer', 'settings');
+    var speedBtn = btn('speed', '', function () { cycleSpeed(); });
+    var devBtn = btn('toggle-dev', '结算明细', function () { devOpen = !devOpen; renderDev(); });
+    var backlogBtn = btn('toggle-backlog', '回看', function () { backlogOpen = !backlogOpen; renderBacklog(); });
+    panelScene.appendChild(boxLines); panelScene.appendChild(btnNextLine); panelScene.appendChild(boxChoices);
+    settingsBar.appendChild(speedBtn); settingsBar.appendChild(devBtn); settingsBar.appendChild(backlogBtn);
+    [statusbar, barStats, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar]
+      .forEach(function (n) { app.appendChild(n); });
+    var bars = {};
+    ['energy', 'stress', 'money'].forEach(function (k) {
+      var wrap = el('div', 'bar bar-' + k);
+      var fill = el('span', 'fill');
+      wrap.appendChild(fill); barStats.appendChild(wrap); bars[k] = fill;
     });
+
+    // ---- 打字机 ----
+    function chars() { return cfg.TEXT_SPEED[state.flags.ui.speed || cfg.DEFAULT_TEXT_SPEED]; }
+    function cycleSpeed() {
+      var o = cfg.SPEED_ORDER, cur = state.flags.ui.speed || cfg.DEFAULT_TEXT_SPEED;
+      state.flags.ui.speed = o[(o.indexOf(cur) + 1) % o.length];
+      renderSettings();
+    }
+    function playNode(lines, read, then) {
+      G.dialogue.start(lines, { speed: chars(), read: read });
+      afterPlay = then;
+      if (chars() > 0 && !read && root.setInterval && root.clearInterval) {
+        stopTimer();
+        timer = root.setInterval(function () { G.dialogue.tick(); paintLine(); }, cfg.TEXT_TICK_MS);
+      }
+      paintLine();
+    }
+    function stopTimer() {
+      if (timer && root.clearInterval) root.clearInterval(timer);
+      timer = null;
+    }
+    function paintLine() {
+      var cur = G.dialogue.current();
+      if (cur) {
+        boxLines.textContent = cur.text.slice(0, cur.revealed);
+        btnNextLine.textContent = cur.typing ? '补全整句' : '下一句';
+      } else {
+        stopTimer();
+        var t = afterPlay; afterPlay = null;
+        if (t) t();
+      }
+    }
+    function tapLine() {
+      if (phase !== 'scene') return;
+      if (!G.dialogue.done()) { G.dialogue.advance(); paintLine(); }
+    }
+
+    // ---- 段循环 ----
+    function slotName() { return G.clock.slotName(state); }
+    function isClass() { return G.schedule.isOccupiedByCourse(state, state.day, slotName()); }
+    function onAdvance() {
+      if (state.ended || phase === 'scene') return;
+      var ev = isClass() ? null : G.scenes.pick(state, slotName());
+      if (!ev) { doStep(); return; }
+      phase = 'scene';
+      render();
+      clear(boxChoices);
+      playNode(ev.scene.lines, !!state.readNodes[ev.id], function () { renderChoices(ev); });
+    }
+    function renderChoices(ev) {
+      clear(boxChoices);
+      ev.choices.forEach(function (ch, i) {
+        boxChoices.appendChild(btn('choice', ch.text, function () { choose(ev, i); }));
+      });
+    }
+    function choose(ev, i) {
+      var ch = ev.choices[i];
+      clear(boxChoices);
+      playNode(ch.reply.lines, !!state.readNodes[ev.id], function () {
+        G.scenes.applyChoice(state, ev, i);       // 先演完 reply 才结算(D5 顺序)
+        doStep();
+      });
+    }
+    function doStep() {
+      var report = {};
+      G.main.step(state, report);
+      if (report.settleLog) devEntries.push(report.settleLog);
+      phase = state.ended ? 'ended' : 'plan';
+      render();
+    }
+
+    // ---- 五段渲染 ----
+    function renderStatus() {
+      statusbar.textContent = '第' + state.week + '周 · 第' + state.day + '天 · ' +
+        slotName() + '（段 ' + G.clock.index(state) + '/' + G.clock.totalSlots() + '）';
+    }
+    function pct(v, max) { return Math.max(0, Math.min(100, (v / max) * 100)); }
+    function renderStats() {
+      bars.energy.style.width = pct(state.resources.energy, cfg.ENERGY_BASE) + '%';
+      bars.stress.style.width = pct(state.attrs.stress, 100) + '%';
+      bars.money.style.width = pct(state.resources.money, cfg.ALLOWANCE) + '%';
+    }
+    function renderMap() {
+      clear(panelMap);
+      var regions = {};
+      G.data.locations.forEach(function (l) {
+        (regions[l.region] = regions[l.region] || []).push(l);
+      });
+      Object.keys(regions).forEach(function (r) {
+        panelMap.appendChild(el('div', 'region-label', r));
+        var row = el('div', 'region-row');
+        panelMap.appendChild(row);
+        regions[r].forEach(function (l) {
+          var reach = G.map.isReachable(state, l.id, slotName());
+          var b = btn('loc' + (l.id === state.location ? ' here' : '') + (reach ? '' : ' far'),
+                      l.name, function () {
+            state.location = l.id; state.pendingAction = null; render();
+          });
+          if (!reach) b.disabled = true;
+          row.appendChild(b);
+        });
+      });
+    }
+    function renderActs() {
+      clear(panelActs);
+      var loc = G.map.byId(state.location);
+      var hint = '当前地点：' + (loc ? loc.name : state.location);
+      if (loc && loc.travelSegmentsFromDorm) {
+        hint += '（往返约 ' + loc.travelSegmentsFromDorm + ' 段，暂不扣）';
+      }
+      panelActs.appendChild(el('p', 'hint', hint));
+      var ids = G.map.actionsAt(loc), any = false;
+      ids.forEach(function (id) {
+        var a = G.activities.byId(id);
+        if (!a || !G.activities.canDo(state, id, state.day, slotName())) return;
+        any = true;
+        panelActs.appendChild(btn('act' + (state.pendingAction === id ? ' picked' : ''),
+          a.name, function () {
+            state.pendingAction = (state.pendingAction === id ? null : id);
+            render();
+          }));
+      });
+      if (!any) panelActs.appendChild(el('p', 'hint', '该地点此段暂无可用行动——可直接推进，空着也是活。'));
+    }
+    function renderClass() {
+      clear(panelActs);
+      var co = G.schedule.courseAt(state, state.day, slotName());
+      panelActs.appendChild(el('p', 'class-note',
+        co ? ('这节是《' + co.name + '》，坐老位置。') : '上课段。'));
+      var skipBtn = btn('skip-class', '翘课（P2 开放）', function () {});
+      skipBtn.disabled = true;
+      panelActs.appendChild(skipBtn);
+    }
+    function renderEnded() {
+      clear(panelMap); clear(panelActs); clear(panelScene);
+      panelActs.appendChild(el('p', 'ended', '本学期结束（已结算 ' + state.settledCount + ' 段）'));
+      btnAdvance.disabled = true;
+    }
+    function renderDev() {
+      clear(devBox);
+      if (!devOpen) return;
+      devEntries.slice(-30).forEach(function (log) {
+        function fmt(n) { return (n > 0 ? '+' : '') + n; }
+        devBox.appendChild(el('div', 'dev-line',
+          'W' + log.week + 'D' + log.day + ' ' + log.slot + ' · ' + log.category +
+          (log.activityId ? '(' + log.activityId + ')' : '') +
+          ' 钱' + fmt(log.deltas.money) + ' 精' + fmt(log.deltas.energy) +
+          ' 疲' + fmt(log.deltas.fatigue) + ' 压' + fmt(log.deltas.stress)));
+      });
+    }
+    function renderBacklog() {
+      clear(backlogBox);
+      if (!backlogOpen) return;
+      G.dialogue.backlog().forEach(function (t) {
+        backlogBox.appendChild(el('div', 'backlog-line', t));
+      });
+    }
+    function renderSettings() {
+      speedBtn.textContent = '速度：' + (state.flags.ui.speed || cfg.DEFAULT_TEXT_SPEED);
+    }
+
+    function render() {
+      renderStatus(); renderStats(); renderSettings();
+      var planning = !state.ended && phase === 'plan';
+      panelMap.className = 'map-grid' + (planning ? '' : ' off');
+      panelActs.className = 'actions' + (phase === 'scene' ? ' off' : '');
+      panelScene.className = 'scene' + (phase === 'scene' ? '' : ' off');
+      btnNextLine.className = 'next-line' + (phase === 'scene' ? '' : ' off');
+      btnAdvance.className = 'advance' + (phase === 'scene' ? ' off' : '');
+      if (phase !== 'scene') clear(boxChoices);
+      if (state.ended) { renderEnded(); }
+      else {
+        renderMap();
+        if (isClass()) renderClass(); else renderActs();
+      }
+      renderDev(); renderBacklog();
+    }
+
+    G.ui.state = state;
+    G.ui.render = render;
     render();
   }
 

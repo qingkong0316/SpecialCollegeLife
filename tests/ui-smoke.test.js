@@ -1,0 +1,126 @@
+// tests/ui-smoke.test.js — 假 DOM 下走通:挂载/选点/选行动/推进/事件插播/上课段/终局
+'use strict';
+const assert = require('node:assert');
+const H = require('./harness');
+const dom = require('./fake-dom');
+const cases = [];
+function test(name, fn){ cases.push([name, fn]); }
+
+function mountUI() {
+  const c = H.makeContext();
+  const doc = dom.makeDom();
+  c.document = doc;                     // 无 setInterval:打字机走"点击补全"路径(P-e)
+  ['data/config.js','data/courses.js','data/locations.js','data/activities.js',
+   'data/events/scripted.js','js/state.js','js/rng.js','js/clock.js','js/content.js',
+   'js/schedule.js','js/map.js','js/economy.js','js/fatigue.js','js/activities.js',
+   'js/dialogue.js','js/scenes.js','js/main.js','js/ui.js'].forEach(f => H.load(c, f));
+  return { c, doc: doc.getElementById('app'), api: c.Game.ui };
+}
+function tapLine(ui) {
+  const b = dom.findButton(ui, '下一句') || dom.findButton(ui, '补全整句');
+  b.click();
+}
+function drainScene(c, ui) {              // 把当前 node 台词点到放完
+  let guard = 0;
+  while (!c.Game.dialogue.done() && guard++ < 400) tapLine(ui);
+  assert.ok(c.Game.dialogue.done(), '台词应能被点击推进到放完');
+}
+
+test('ui: 挂载生成完整骨架(状态栏/三条属性条/地图/行动/推进/设置)', () => {
+  const { doc: ui, api } = mountUI();
+  assert.ok(api.state, 'Game.ui.state 应暴露(P-d)');
+  ['statusbar', 'stats', 'map-grid', 'actions', 'advance'].forEach(
+    cls => assert.ok(dom.hasClass(ui, cls), '缺容器 ' + cls));
+  assert.strictEqual(ui.descendants().filter(n => n.tag === 'span' &&
+    (' ' + n.className + ' ').indexOf(' fill') >= 0).length, 3);
+});
+
+test('ui: 空闲段——选地点→选行动→推进→history 更新', () => {
+  const { c, api } = mountUI();
+  const ui = c.document.getElementById('app');
+  api.state.courses = [];                       // 全周空闲,聚焦主循环
+  const before = api.state.history.length;
+  dom.findButton(ui, '图书馆主馆').click();
+  dom.findButtonExact(ui, '自习').click();
+  dom.findButton(ui, '推进本段').click();
+  const h = api.state.history;
+  assert.strictEqual(h.length, before + 1);
+  assert.strictEqual(h[h.length - 1].category, 'study');
+});
+
+test('ui: 事件插播——scene 台词→选项→reply→先演后结算', () => {
+  const { c, api } = mountUI();
+  const ui = c.document.getElementById('app');
+  const s = api.state;
+  s.courses = []; s.location = 'dorm'; s.week = 2; s.day = 7; s.slot = 3;  // golden
+  s.flags.ui.speed = 'off';
+  const m0 = s.resources.money;
+  dom.findButton(ui, '推进本段').click();       // 命中 sc-001,进入 scene 态
+  drainScene(c, ui);                            // 放完 scene 台词才出选项
+  assert.ok(dom.findButton(ui, '恶补到吐'), '应出 sc-001 选项');
+  dom.findButton(ui, '点杯奶茶压一压').click();
+  drainScene(c, ui);                            // reply 放完即结算+推进
+  // golden 是每日末段:这一推必然跨天(第7天→第2周…第3周周一),
+  // economy 的日餐费与跨周固定支出会一并入账,断言按实际账面精确核算(不放宽)。
+  const cfg = c.Game.data.config;
+  const autoCharges = cfg.MEAL_PER_DAY + cfg.MISC_PER_WEEK + cfg.FLEX_PER_WEEK;
+  const allowanceIn = cfg.ALLOWANCE_WEEKS.indexOf(s.week) >= 0 ? cfg.ALLOWANCE : 0;
+  assert.strictEqual(s.resources.money, m0 - 12 - autoCharges + allowanceIn);
+  assert.strictEqual(s.flags.guilt_treat, true);
+  assert.strictEqual(s.readNodes['sc-001'], true);
+  assert.strictEqual(s.settledCount, 1);
+});
+
+test('ui: 已读事件再遇可快进(短卡 sc-007 第二次点击直落到底)', () => {
+  const { c, api } = mountUI();
+  const ui = c.document.getElementById('app');
+  const s = api.state;
+  s.courses = []; s.location = 'dorm'; s.week = 10; s.day = 1; s.slot = 3;  // sc-001 出窗,sc-007 once:false 常驻;须落在 golden 才挂得上
+  s.readNodes['sc-007'] = true;
+  s.flags.ui.speed = 'off';
+  dom.findButton(ui, '推进本段').click();
+  drainScene(c, ui);                                  // scene 也需点击推进(instant 一行一下)
+  dom.findButton(ui, '笑两分钟,睡觉').click();
+  drainScene(c, ui);
+  assert.strictEqual(s.settledCount, 1);              // 快进路径同样走通并结算
+});
+
+test('ui: 上课段只有旁白,推进可用,翘课按钮禁用', () => {
+  const { c, api } = mountUI();
+  const ui = c.document.getElementById('app');
+  api.state.courses = ['math'];                       // 周一 morning 有课
+  api.render();                                       // 改完状态手动重渲染
+  const skip = dom.findButton(ui, '翘课');
+  assert.ok(skip && skip.disabled, '翘课按钮应禁用(D2)');
+  dom.findButton(ui, '推进本段').click();
+  assert.strictEqual(api.state.history[0].category, 'class');
+});
+
+test('ui: 点满一学期后显示结算文案且推进禁用', () => {
+  const { c, api } = mountUI();
+  const ui = c.document.getElementById('app');
+  api.state.flags.ui.speed = 'off';
+  let guard = 0;
+  while (!api.state.ended && guard++ < 20000) {
+    if (!c.Game.dialogue.done()) drainScene(c, ui);            // 台词先放完
+    const anyCh = ui.descendants().filter(n => n.tag === 'button' &&
+      (' ' + n.className + ' ').indexOf(' choice ') >= 0)[0];
+    if (anyCh) { anyCh.click(); drainScene(c, ui); continue; } // 选了就演 reply 再推进
+    const adv = dom.findButton(ui, '推进本段');
+    if (!adv || adv.disabled) break;
+    adv.click();
+  }
+  assert.ok(api.state.ended);
+  assert.ok(dom.findNode(ui, '本学期结束'), '应有终局文案');
+});
+
+test('ui: 数值静默——正常界面(textContent 汇总)无 +/- 号与资源键名泄漏', () => {
+  const { c, api } = mountUI();
+  const ui = c.document.getElementById('app');
+  const texts = ui.descendants().map(n => n._text).join('|');
+  assert.strictEqual(texts.indexOf('+12'), -1);
+  ['money', 'energy', 'fatigue', 'stress'].forEach(
+    k => assert.strictEqual(texts.indexOf(k), -1, '泄漏资源键 ' + k));
+});
+
+module.exports = { cases };
