@@ -1,0 +1,15 @@
+# 依赖与构建产物（本项目零构建工具，理论上不该出现，留着兜底）
+node_modules/
+dist/
+build/
+
+# 编辑器 / 系统杂物
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+
+# 本地临时
+*.log
+tmp/
