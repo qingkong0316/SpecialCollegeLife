@@ -61,7 +61,8 @@
         }
       });
     }
-    G.effects = { apply: apply };
+    // ATTR_KEYS 随面导出(Task10 附加式,值不动):checker.js 单源消费,避免白名单二次复制
+    G.effects = { apply: apply, ATTR_KEYS: ATTR_KEYS };
   }
   root.Game = root.Game || {};
   boot();
