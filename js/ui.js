@@ -1,6 +1,10 @@
 // js/ui.js — 渲染层:薄渲染、只读 Game.*;五段 dialogue/choice/stats/map/dev(spec §1)
 (function (root) {
   'use strict';
+  // 呈现层汉化：引擎键(段名/速度键)保持英文契约，玩家可见文案全中文(galgame 铁律)。
+  // 段名口径见总纲 §2：早段/中段/晚课段/黄金段。
+  var SLOT_CN = { morning: '早段', midday: '中段', evening_class: '晚课段', golden: '黄金段' };
+  var SPEED_CN = { slow: '慢', mid: '中', fast: '快', off: '立即' };
   function mount() {
     var doc = root.document;
     if (!doc) return;
@@ -126,7 +130,7 @@
     // ---- 五段渲染 ----
     function renderStatus() {
       statusbar.textContent = '第' + state.week + '周 · 第' + state.day + '天 · ' +
-        slotName() + '（段 ' + G.clock.index(state) + '/' + G.clock.totalSlots() + '）';
+        (SLOT_CN[slotName()] || slotName()) + '（段 ' + G.clock.index(state) + '/' + G.clock.totalSlots() + '）';
     }
     function pct(v, max) { return Math.max(0, Math.min(100, (v / max) * 100)); }
     function renderStats() {
@@ -210,7 +214,8 @@
       });
     }
     function renderSettings() {
-      speedBtn.textContent = '速度：' + (state.flags.ui.speed || cfg.DEFAULT_TEXT_SPEED);
+      var sp = state.flags.ui.speed || cfg.DEFAULT_TEXT_SPEED;
+      speedBtn.textContent = '速度：' + (SPEED_CN[sp] || sp);   // 仅显示汉化；state 仍存英文键
     }
 
     function render() {

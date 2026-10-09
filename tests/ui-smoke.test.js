@@ -123,4 +123,16 @@ test('ui: 数值静默——正常界面(textContent 汇总)无 +/- 号与资源
     k => assert.strictEqual(texts.indexOf(k), -1, '泄漏资源键 ' + k));
 });
 
+test('ui: 已读事件 scene 整句立现(打字机路径不被触发)', () => {
+  const { c, api } = mountUI();
+  const ui = c.document.getElementById('app');
+  const s = api.state;
+  s.courses = []; s.location = 'dorm'; s.week = 10; s.day = 1; s.slot = 3;
+  s.readNodes['sc-007'] = true;
+  s.flags.ui.speed = 'mid';                        // 非 off：未读会进逐字态且无 timer 出字
+  dom.findButton(ui, '推进本段').click();
+  assert.ok(dom.findNode(ui, '睡前你刷了一会儿表白墙。'), '已读首句应整句立现');
+  assert.ok(dom.findButton(ui, '下一句'), '不应显示"补全整句"(即不处于 typing 态)');
+});
+
 module.exports = { cases };
