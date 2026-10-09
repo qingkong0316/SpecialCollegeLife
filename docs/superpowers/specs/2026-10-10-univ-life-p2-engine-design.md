@@ -1,0 +1,133 @@
+# P2 引擎层设计文档（rules / effects / events / save / checker）
+
+> 依据总纲 `2026-10-08-univ-life-text-adventure-design.md` §6/§12.3/§13.2/§14 P2 行。
+> 自动执行授权下的自拍裁定见文末「口径变更记录」，用户回来可否决。
+> 分支：`feat/p2-engine`（stacked，base = `feat/p1b-presentation`，PR 目标 #7）。
+
+## 1. 目标与验收（总纲 §14 P2 行 + 计划 R-D）
+
+交付 `js/rules.js`、`js/effects.js`、`js/events.js`、`js/save.js`、`js/checker.js` + `tools/checker.html`，并把 P1b 的 `scenes` 桩换成真引擎而 **UI 与 e2e 测试零改动**。
+
+验收（全部机器可测）：
+1. checker 对当前全部引用校验零错；对故意缺 `reply` 的 fixture 事件报「缺 reply」。
+2. checker 能输出「事件 X 为什么没触发」逐条件解释。
+3. save round-trip：save→load 后状态 deep-equal（测试侧 JSON 化比较）。
+4. 10 条脚本事件在真引擎下仍走通（`tests/events-e2e.test.js` 一字不改仍全绿）。
+5. P0 504 段回归、personas、ui-smoke 全绿；全套 ≥137/0。
+6. 同 seed 同操作序列两次跑出逐位一致的状态（种子 RNG 决定论扩展到事件抽取）。
+
+## 2. 非目标（明确推到 P3）
+
+- npcs/intel/social/romance/exam/endings/registration 七个引擎模块。
+- `addAffection/revealNpc` 的 NPC 语义（阶段推进、出没表）——P2 只把它们落成 `npcRelations` 上的通用 JSON 写入。
+- 三层事件中的 npc 层「好感门槛链推进」逻辑——P2 只实现 `when.npc` 条件求值与抽取通道，链内容属 P3。
+- A 档主线与可攻略内容量产。W-事件草稿池（PR #4）保持 draft 不接入。
+
+## 3. 模块契约
+
+### 3.1 `js/rules.js` — when 条件求值（§6.2：不做表达式求值器）
+
+`Game.rules.eval(when, state, slotName) → { ok, reasons: [string] }`
+（reasons 逐条供 checker 解释「为什么没触发」）。
+
+支持的 `when` 字段（白名单，未知字段 → ok:false + reason，checker 报 warning）：
+
+| 字段 | 形态 | 语义 |
+|---|---|---|
+| `week` | `[a,b]` | `a ≤ state.week ≤ b` |
+| `slot` | `["golden",…]` | 当前 slotName ∈ 集合 |
+| `location` | `"tea_street"` 或数组 | `state.location` ∈ 集合 |
+| `attrs` | `{ stress: ">=3" }` | 读 `state.attrs`/`state.resources` 扁平并查（stress/fatigue/money/energy），仅支持 `>=` `<=` `<` `>` `==` 整数比较 |
+| `flags` | `{ key: true }` / `{ "!key": true }` | 存在性；`!` 前缀=必须不存在 |
+| `npc` | `{ id: { affection: ">=30" } }` | 读 `state.npcRelations[id].affection ?? 0` |
+| `returnHour` | `">=2"` | 读 `state.lastReturnHour`（数值小时，0–4=凌晨段标记；缺省 −1） |
+| `once` | true | 由 events 层处理消费，rules 忽略 |
+| `weight` | 数值 | 由 events 层处理，rules 忽略 |
+
+运算符解析只用一个 15 行的受控正则 `^(>=|<=|<|>|==)(-?\d+)$`，无 eval/Function。
+
+### 3.2 `js/effects.js` — 原子效果（§6.2 全集）
+
+`Game.effects.apply(state, atoms) → void`；原子与 P1b scenes 三原子向后兼容（addResource/addStress/flag 的既有语义逐字保持，含夹逼：money 下限 0、energy 夹 [0, energyCap]、fatigue 不设上限（口径同 P1a，见 D-P2-4）、stress 夹 [0,100]）。
+
+新增原子（写入均为纯 JSON）：
+
+| 原子 | 语义 |
+|---|---|
+| `addAttr: [key, d]` / `setAttr: [key, v]` | `state.attrs[key]`，夹 [0,10]（五维基数，D-P2-5） |
+| `addAffection: [npcId, d]` | `npcRelations[npcId] = {affection: clamp(0,100, old+d), stage: old.stage ?? 0}`，不动 stage（P3 归 npcs） |
+| `setFlag: key` | `flags[key]=true`（同旧 `flag` 原子，旧名保留为别名） |
+| `queueEvent: id` | `state.eventQueue.push(id)`（跨事件跳转唯一通道，§6.2） |
+| `revealNpc: id` | `npcRelations[id].met = true` |
+| `endGame: reason` | `state.ended = true; state.endReason = reason`（P2 只置位；结局计算归 P3） |
+| `jumpTo` | **不实现**为引擎原子——它是事件内部节点图指针，由 events.pick 返回的 scene 结构消化（D-P2-6） |
+
+未知原子名 → throw（同 P1b 语义，checker 也会提前报出）。
+
+### 3.3 `js/events.js` — 三层抽取（§6.1）
+
+`Game.events`：
+- `pool()` → 全事件数组（合并 `Game.data.scripted` 与 `Game.data.eventsMain`、`Game.data.ambient`，读法同 scenes 的惰性 getter，向后兼容热替换测试）。
+- `pickFor(state, slotName) → ev | null`，优先级 **main > npc > ambient（加权随机）**：
+  1. `state.eventQueue` 头部若有且 rules 过 → 直接返回（queueEvent 兑现）。
+  2. main 层：`when` 过 + 未消费 → 返回（周节点强制由数据 `when.week` 精确区间表达，「到周必发」= content 侧写法，引擎不特殊处理）。
+  3. npc 层：`when.npc` 由 rules 求值，通道存在即绿。
+  4. ambient 层：对全部 rules 通过的候选做**加权抽样**：权重 = `weight × 倾斜因子`；倾斜因子（D-P2-7）：`state.examWindow`（P2 恒 0，字段与读路径先立，exam 模块 P3 接线）下 study 源 ×2、leisure 源 ×0.5；`source` 双池分路：读 `state.weekAcademicLoad`（events 在 `tickWeek` 时按上周 history 的 class/study 占比置 0..1），同质池（source:"academic"）权重 ×(1+load)、异质池 ×(1−0.5·load)——课多事件变**同质**不变多（§6.1/§7.2）。
+- ambient 治理（§6.1 硬数字进 `config`）：`AMBIENT_WEEK_CAP: 6`、`SLOT_EVENT_MAX: 1`（本段已有任何事件即不再抽 ambient——pickFor 每段只被调一次天然满足，测试钉住）、`AMBIENT_COOLDOWN: 8`（`state.recentEvents` 环形 ≤8，冷却期内同 id 不再抽）、不重复 = ambient 一律 once 语义消费（进 `consumedEvents`）。
+- `onSettle(state, log)` / `onWeekEnd(state)`：维护 `recentEvents`、`weekAmbientCount`、`weekAcademicLoad`；由 main.step 在结算后调用（新增挂点，P0 回归不许坏：无事件数据时行为恒等）。
+- 抽取必须走 `Game.rng` 种子序列：`state.rngCounter` 持久进 state（D-P2-8），load 后续接可复现。
+
+### 3.4 `js/scenes.js` — 改造为薄委托（UI 零改动）
+
+保留四个导出名与既有语义，内部委托：`pick` → `events.pickFor`（脚本事件的 where 匹配并入 rules：给 scripted 每条补 `layer:"scripted"` 与其 where 原样兼容，或 events 内置识别旧 `where` 字段——**裁定 D-P2-9：给 10 条数据补 `when` 字段（等价改写），events 只认新 schema**，旧 `where` 字段随 checker warning 清除）；`applyChoice` → reply 校验 + `effects.apply` + consume（once→consumedEvents；always→dialogue.markRead）。`applyEffects`/`consume` 导出保留（e2e 之外无引用则删多余，从简）。
+
+### 3.5 `js/save.js`
+
+- 键：`'ucls:save:v1'`（版本进键名 + JSON 内 `version` 双保险）。
+- `save(state)`：`JSON.stringify({version:1, savedAt:Date.now?…})`——**D-P2-10：不写时钟**（可测试性>元数据，测试要求 byte-stable），localStorage 缺席（vm）时抛 `Game.save.unavailable` 标记的软失败返回 false。
+- `load()` → state | null；`has()`；`clear()`。校验 `version` 不符 → null（未来迁移钩子位）。
+- 接线：main.step 在 `crossedWeek` 后自动 `save(state)`（浏览器侧）；测试注入 fake localStorage 对象断言 round-trip + 版本拒绝 + 决定论（save→load→继续跑 20 段与不中断跑逐位一致）。
+- UI（P2 不加新屏）：仅 ui.dev 抽屉里加两枚按钮 存档/读档（最小接入，读档后 `render()`）。
+
+### 3.6 `js/checker.js` + `tools/checker.html`
+
+引擎侧可测核心（vm 跑）：
+- `checkRefs(dataBundles, world) → errors[]`：事件 id 唯一；`when.location` ∈ locations；`scene.bg/portrait/reply.portrait` 走 `assets/manifest.js` 键存在性（manifest 缺席则跳过——本分支没有 W-美术时仍可跑）；`queueEvent`/引用型 flag 的 id 存在；`source` ∈ {academic, external, none}；`when.slot` ∈ SLOTS 命名。
+- `checkReply(ev) → errors[]`：每 choice 必有 `reply.lines` 2–5 行（硬约束 §6.2）。
+- `explain(ev, state, slotName) → reasons[]`：rules.eval 的 reasons 直出（「为什么没触发」）。
+- 结局分布模拟器（§13.2-3）**推 P3/P4**（需要五维与结局引擎；P2 只留 TODO 注释在 checker.js 顶部，记入 D-P2-11）。
+- `tools/checker.html`：纯静态壳——载入全部 data+js，把三项结果渲染成中文列表；无逻辑（逻辑全在 js/checker.js，保证可测）。file:// 双击可用。
+
+## 4. 数据与接线变更
+
+- `data/config.js` += `AMBIENT_WEEK_CAP/SLOT_EVENT_MAX/AMBIENT_COOLDOWN/ATTR_CAP:[0,10]/AFFECTION_CAP:[0,100]`。
+- `data/events/scripted.js`：10 条补 `layer:"scripted"` + `when`（等价现 `where`）；checker 全绿是验收 1 的一部分。
+- `data/events/main.js`、`data/events/ambient.js`：P2 只放**测试 fixture 级**各 1–2 条占位（A 档内容属 P3/P4），文件进 index.html 载入链。
+- `index.html`：rules/effects/events/save/checker 按依赖插队（rules→effects→events→scenes 之后、main 之前）；`js/state.js` 初始态 += `eventQueue, recentEvents, weekAmbientCount, weekAcademicLoad, rngCounter, lastReturnHour`（全纯 JSON；老测试 JSON round-trip 断言自动兼容）。
+- `js/activities.js.resolve`：置 `state.lastReturnHour = activity.returnHour`（§9 夜归钩子最小化，D-P2-12）。
+
+## 5. 测试策略（新增 ≈35–45 条）
+
+rules：每字段各 1 正反例 + 未知字段 warning + 运算符拒绝注入（`">= 2 || eval"` → 不 ok）。
+effects：新原子各 1 + 夹逼 + 旧三原子回归（从 scenes.test 迁移不删）。
+events：优先级链（queue>main>npc>ambient）、ambient 上限/冷却/不重复、倾斜因子单调性（load↑ → academic 源权重占比↑）、双池分路单调、同 seed 决定论。
+scenes 委托：e2e 28 条一字不改全绿（验收 4 的强断言面）。
+save：round-trip/版本/fake 存储/续跑决定论/软失败。
+checker：缺 reply fixture 报错、坏引用 fixture 逐类报错、explain 文本含条件名与实际值、当前 10 事件零错。
+回归：P0 504、headless 1684、personas、ui-smoke、无事件数据时恒等（engine 挂点空转不烧 rng）。
+
+## 6. 口径变更记录（P2，自拍裁定，可被用户否决）
+
+- **D-P2-1** rules 白名单求值不做表达式引擎（总纲明文），未知字段 fail-safe 不触发 + checker warning。
+- **D-P2-2** queueEvent 是唯一跨事件跳转；jumpTo 不作引擎原子（scene 内部指针由 events 消化）。
+- **D-P2-3** events 只认新 `when` schema；scripted 10 条等价改写补 `when`，旧 `where` 删除。
+- **D-P2-4** fatigue 不设上限沿用 P1a 口径（FATIGUE_CAP 只在恢复/展示侧）；如用户要 0–80 硬夹，改动面=effects 一行+测试两处。
+- **D-P2-5** 五维 attrs 值域 [0,10]：总纲 §11 只定五维名字未定刻度，取最窄可用占位，P3 结局计算前可再裁。
+- **D-P2-6** endGame 只置位不算结局；五维/特征匹配明确属 P3（§14 表 P2 行不含结局）。
+- **D-P2-7** 权重倾斜的 examWindow 因子字段先立、恒 0，P3 exam 模块接数据源——避免 P2 依赖 exam。
+- **D-P2-8** rngCounter 进 state：决定论跨 save/load 成立（验收 6 的前提）。
+- **D-P2-9** 10 条 scripted 补 when 改写属数据文件小手术，schema 测试同步改；e2e/ui 测试面零改动。
+- **D-P2-10** 存档不写时钟，byte-stable 可测优先。
+- **D-P2-11** 结局分布模拟器推后（§13.2 第 3 项），P2 的 checker 只交付前两项 + W-模拟器已交付的批量人格雏形并存。
+- **D-P2-12** lastReturnHour 只做记录+条件求值通道；锁门/外宿结算链属 P3。
+- PR 编号：P2 = GitHub **#7**（base=feat/p1b-presentation，stacked；#5 P1b、#6 W-美术、#4 W-事件、#2/#1 已占用）。合并一律等人。
