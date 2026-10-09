@@ -40,7 +40,7 @@ node tests/run.js
 |---|---|---|---|
 | **P0** | 引擎骨架：四段制日历、纯 JSON 状态、种子 RNG、最小 UI 循环（无内容） | ✅ 已交付 | 计划 [`docs/superpowers/plans/2026-10-09-univ-life-p0-engine.md`](docs/superpowers/plans/2026-10-09-univ-life-p0-engine.md)；依据总纲 §14 |
 | **P1a** | 世界与经济**逻辑**：课表占段、地图可达、固定字段行动、每日/每周自动扣费、按周疲劳 + 三种人格段预算验收 | ✅ 已交付（PR #1 已并入 `main`，终审 4 项修复见提交 `6c20bb0`） | 设计 [`docs/superpowers/specs/2026-10-09-univ-life-p1a-world-economy-design.md`](docs/superpowers/specs/2026-10-09-univ-life-p1a-world-economy-design.md)；计划 [`docs/superpowers/plans/2026-10-09-univ-life-p1a-world-economy.md`](docs/superpowers/plans/2026-10-09-univ-life-p1a-world-economy.md) |
-| **P1b** | galgame 呈现层：打字机、`reply` 播放、立绘表情差分、backlog、快进已读、行动/地点菜单 + 少量占位事件 | 🚧 进行中（本地分支 `feat/p1b-presentation`，尚未有提交进 `main`） | **尚无 P1b spec/plan**——按流程要先出设计文档并经策划点头 |
+| **P1b** | galgame 呈现层：打字机、`reply` 播放、立绘表情差分、backlog、快进已读、行动/地点菜单 + 10 条脚本事件 | 🚧 进行中（设计文档已写，落在分支 `feat/p1b-presentation`，**尚未并入 `main`**；实现提交还没有） | 设计 [`docs/superpowers/specs/2026-10-09-univ-life-p1b-presentation-design.md`](docs/superpowers/specs/2026-10-09-univ-life-p1b-presentation-design.md)（**当前只在 `feat/p1b-presentation` 分支上**，`main` 里还读不到）；实现计划尚未出 |
 | **P2** | 引擎层：`rules` 条件求值、`effects` 原子效果、三层事件抽取、`save` 存档、`tools/checker.html` | 📋 未开工 | 总纲 §12、§13、§14（无独立 spec/plan） |
 | **P3** | 关系网 + 情报侧栏与预约 + 1 个可攻略对象打通 + 考试周 + 五维结局 + 抢课真实胜负 | 📋 未开工 | 总纲 §7、§8、§10、§11、§14 |
 | **P4** | 内容量产（450–560 条事件 / 25–40 万字）+ 3 个可攻略对象 + 双线 + 插图 manifest | 📋 未开工 | 总纲 §14 |
@@ -62,7 +62,7 @@ data/                   # 内容 = 可替换的 .js 数据文件（不是 .json�
 js/                     # 引擎（逻辑层全部无 DOM）
   state.js rng.js clock.js schedule.js map.js economy.js fatigue.js activities.js main.js ui.js
 tests/                  # run.js + harness.js + 12 个 *.test.js
-docs/superpowers/specs/ # 总纲 + P1a 设计
+docs/superpowers/specs/ # 总纲 + P1a 设计（P1b 设计文档目前只在 feat/p1b-presentation 分支上）
 docs/superpowers/plans/ # P0 / P1a 实现计划
 大学生活模拟器-设计稿.md / .txt   # 早期分享稿，已过期，仅作沟通材料，不作为实现依据
 ```
