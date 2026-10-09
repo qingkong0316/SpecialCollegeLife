@@ -72,6 +72,7 @@ test('P2: 引擎全链 504 段(带 fixture 事件池)与空池恒等除事件字
   clearEventPools(c2);
   const b = driveSemester(c2, c2.Game.state.createInitialState(77));
   assert.strictEqual(a.settledCount, 504);
+  assert.strictEqual(a.history.length, 504);
   assert.strictEqual(b.settledCount, 504);
   assert.strictEqual(b.consumedEvents.length, 0, '空池不得有任何事件消费');
   assert.strictEqual(b.eventQueue.length, 0, '空池 seed 零注入(恒等面)');
