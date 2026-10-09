@@ -1,0 +1,52 @@
+/* styles/ui.css — 移动端优先:单列、≥44px 触控、抽屉;桌面居中定宽 */
+#app { display: flex; flex-direction: column; gap: 10px; padding: 12px; min-height: 100vh; }
+.off { display: none !important; }
+.statusbar { font-size: 1rem; color: var(--muted); }
+
+/* 属性条:数值静默,只有宽度动画 */
+.stats { display: flex; gap: 8px; }
+.bar { flex: 1; height: 8px; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
+.bar .fill { display: block; height: 100%; width: 0; transition: width .35s ease; }
+.bar-energy .fill { background: var(--energy); }
+.bar-stress .fill { background: var(--stress); }
+.bar-money .fill { background: var(--money); }
+
+/* 对话区:占屏主体,点击推进 */
+.scene { background: var(--panel); border-radius: 10px; padding: 16px; min-height: 38vh; }
+.scene-lines { font-size: 1.06rem; margin: 0 0 12px; white-space: pre-wrap; }
+.choices { display: flex; flex-direction: column; gap: 8px; }
+button {
+  min-height: 44px; min-width: 44px;
+  padding: 10px 14px; border: 1px solid var(--off); border-radius: 8px;
+  background: var(--panel-2); cursor: pointer; text-align: left;
+}
+button:disabled { opacity: .45; cursor: not-allowed; }
+button.choice { background: var(--panel); border-color: var(--accent); }
+button.next-line { background: transparent; border-style: dashed; text-align: center; }
+button.advance { background: var(--accent); color: #10131c; font-weight: 600; text-align: center; }
+button.picked { outline: 2px solid var(--accent); }
+
+/* 地图:区域分组行 + 可横滑的地点块 */
+.map-grid { background: var(--panel); border-radius: 10px; padding: 10px; max-height: 34vh; overflow-y: auto; }
+.region-label { color: var(--muted); font-size: .8rem; margin: 6px 0 4px; }
+.region-row { display: flex; flex-wrap: wrap; gap: 6px; }
+button.loc { padding: 8px 10px; min-height: 44px; font-size: .9rem; }
+button.here { border-color: var(--accent); background: var(--panel-2); }
+button.far { color: var(--off); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.actions .hint, .actions .class-note, .actions .ended {
+  width: 100%; margin: 0; color: var(--muted); font-size: .9rem; }
+.actions .ended { color: var(--accent); font-size: 1.1rem; }
+
+/* 抽屉:dev/backlog 折叠在底部,展开占半屏 */
+.settings { display: flex; gap: 8px; }
+.dev, .backlog { background: var(--panel); border-radius: 8px; padding: 8px;
+  max-height: 45vh; overflow-y: auto; }
+.dev-line, .backlog-line { font-size: .82rem; color: var(--muted); border-bottom: 1px solid var(--off); padding: 3px 0; }
+.backlog-line { color: var(--fg); }
+
+@media (min-width: 760px) {
+  #app { max-width: 720px; margin: 0 auto; padding: 20px; }
+  .scene { min-height: 30vh; }
+}

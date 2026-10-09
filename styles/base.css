@@ -1,16 +1,23 @@
-:root { color-scheme: light dark; }
+/* styles/base.css — 重置 + 变量 + 字体(系统栈,不引外部资源) */
 * { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
 body {
-  margin: 0; min-height: 100vh;
-  font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
-  display: flex; align-items: center; justify-content: center;
-  padding: 16px;
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  line-height: 1.7;
+  background: var(--bg);
+  color: var(--fg);
+  -webkit-text-size-adjust: 100%;
 }
-#app { width: 100%; max-width: 560px; text-align: center; }
-#status { font-size: 1.25rem; margin: 24px 0; }
-#next {
-  font-size: 1.1rem; padding: 14px 28px; border-radius: 12px;
-  border: 1px solid #888; background: #f2f2f2; cursor: pointer;
-  touch-action: manipulation;
+:root {
+  --bg: #12141a;
+  --fg: #e8e6e3;
+  --muted: #9aa0aa;
+  --panel: #1b1e27;
+  --panel-2: #232735;
+  --accent: #7aa2e8;
+  --energy: #5fbf8a;
+  --stress: #d97e7e;
+  --money: #d9b45f;
+  --off: #3a3f4d;
 }
-#next:active { background: #ddd; }
+button { font: inherit; color: inherit; }
