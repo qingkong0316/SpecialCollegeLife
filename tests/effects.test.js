@@ -65,5 +65,52 @@ test('effects: 未知原子名与未知资源都抛', () => {
   assert.throws(() => c.Game.effects.apply(s, [{fireball: 1}]), /unknown effect atom/);
   assert.throws(() => c.Game.effects.apply(s, [{addResource:['hp', 1]}]), /unknown resource/);
 });
+// —— 审查修复环 R1 钉测（I-1/I-2/I-3/M-1/M-2）——
+test('effects: I-1 addResource 原型链键(constructor/__proto__)抛且不伤 fatigue', () => {
+  const c = loadFx(); const s = c.Game.state.createInitialState(1);
+  assert.throws(() => c.Game.effects.apply(s, [{addResource:['constructor', 1]}]), /unknown resource/);
+  assert.strictEqual(s.resources.fatigue, 0);   // 不得被写成 'function…'+1 之类的污染值
+  assert.throws(() => c.Game.effects.apply(s, [{addResource:['__proto__', 1]}]), /unknown resource/);
+  assert.strictEqual(s.resources.fatigue, 0);
+});
+test('effects: I-1 附带 addResource 显式点名三资源，第四 own 键也抛(自报 concern #1)', () => {
+  const c = loadFx(); const s = c.Game.state.createInitialState(1);
+  s.resources.hp = 5;                            // 模拟未来扩资源集
+  assert.throws(() => c.Game.effects.apply(s, [{addResource:['hp', 1]}]), /unknown resource/);
+  assert.strictEqual(s.resources.fatigue, 0);    // 静默走 fatigue 的旧路径已闭死
+});
+test('effects: I-2 energy 退化区间(fatigue=250→cap=-25)与 scenes 三元钳逐字一致', () => {
+  const c = loadFx(); const s = c.Game.state.createInitialState(1);
+  s.resources.fatigue = 250;                     // energyCap = 100 - 250/2 = -25 < 0
+  s.resources.energy = 50;
+  c.Game.effects.apply(s, [{addResource:['energy', 10]}]);
+  // 4e64276:js/scenes.js 实跑值(已验证): v=60, clamp(60,0,-25)=60<0?0:(60>-25?-25:60)=-25
+  assert.strictEqual(s.resources.energy, -25);
+});
+test('effects: I-3 addAttr/setAttr 白名单——五维可用，stress 与白名单外键抛', () => {
+  const c = loadFx(); const s = c.Game.state.createInitialState(1);
+  ['academic', 'network', 'experience', 'self', 'selfreliance'].forEach(k => {
+    c.Game.effects.apply(s, [{addAttr:[k, 1]}, {setAttr:[k, 5]}]);
+    assert.strictEqual(s.attrs[k], 5);
+  });
+  assert.throws(() => c.Game.effects.apply(s, [{setAttr:['stress', 9]}]), /unknown attr/);
+  assert.throws(() => c.Game.effects.apply(s, [{addAttr:['stress', 9]}]), /unknown attr/);
+  assert.strictEqual(s.attrs.stress, 0);         // 改 stress 只走 addStress
+  assert.throws(() => c.Game.effects.apply(s, [{addAttr:['constructor', 1]}]), /unknown attr/);
+  assert.throws(() => c.Game.effects.apply(s, [{addAttr:['chinese', 1]}]), /unknown attr/);
+});
+test('effects: M-1 addStress 上限 100 独立钉测', () => {
+  const c = loadFx(); const s = c.Game.state.createInitialState(1);
+  s.attrs.stress = 50;
+  c.Game.effects.apply(s, [{addStress: 200}]);
+  assert.strictEqual(s.attrs.stress, 100);
+});
+test('effects: M-2 flag 与 setFlag 别名各断一条同语义', () => {
+  const c = loadFx(); const s = c.Game.state.createInitialState(1);
+  c.Game.effects.apply(s, [{flag: 'via_old_name'}]);
+  assert.strictEqual(s.flags.via_old_name, true);
+  c.Game.effects.apply(s, [{setFlag: 'via_new_name'}]);
+  assert.strictEqual(s.flags.via_new_name, true);
+});
 
 module.exports = { cases };
