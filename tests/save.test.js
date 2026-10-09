@@ -1,6 +1,8 @@
 // tests/save.test.js
 'use strict';
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 const H = require('./harness');
 const cases = [];
 function test(name, fn){ cases.push([name, fn]); }
@@ -77,6 +79,47 @@ test('save: 决定论——存→读→续跑 20 段 与 不中断跑逐位一�
     return JSON.stringify(live);
   }
   assert.strictEqual(run(false), run(true));
+});
+
+// ---- Task 9 修复环第 1 轮 ----
+test('save: setItem 抛错(配额/隐私模式)→ save/auto 返回 false 不抛', () => {
+  const c = loadSv();
+  const st = fakeStore();
+  st.setItem = () => { throw new Error('QuotaExceededError'); };
+  c.localStorage = st;
+  const s = c.Game.state.createInitialState(3);
+  assert.doesNotThrow(() => c.Game.save.save(s));
+  assert.strictEqual(c.Game.save.save(s), false);
+  assert.strictEqual(c.Game.save.auto(s), false);
+});
+test('save: getItem 抛读错 → load 返回 null、has 返回 false,不抛', () => {
+  const c = loadSv();
+  const st = fakeStore();
+  st.getItem = () => { throw new Error('SecurityError'); };
+  c.localStorage = st;
+  assert.strictEqual(c.Game.save.load(), null);
+  assert.strictEqual(c.Game.save.has(), false);
+});
+test('save: byte-stable 真钉——同一 state 连存两次 dump 逐字节全等', () => {
+  const c = loadSv(); c.localStorage = fakeStore();
+  const s = c.Game.state.createInitialState(5);
+  assert.strictEqual(c.Game.save.save(s), true);
+  const a = c.localStorage._dump['ucls:save:v1'];
+  assert.strictEqual(c.Game.save.save(s), true);
+  const b = c.localStorage._dump['ucls:save:v1'];
+  assert.strictEqual(a, b, '两次 stringify 必须逐字节一致(无时钟/随机内嵌)');
+});
+test('save: 源码级契约——save.js 无 Date.now/Math.random/new Date(照 styles.test 风格)', () => {
+  const src = fs.readFileSync(path.join(H.ROOT, 'js/save.js'), 'utf8');
+  assert.ok(!/Date\.now|Math\.random|new Date/.test(src),
+    'save.js 序列化路径不得引用时钟或随机源(D-P2-10 byte-stable 根因)');
+});
+test('save: 在场+无 localStorage+step 跨周 → 不抛(Task 8 try/catch auto 静默行为钉)', () => {
+  const c = loadSv();                                  // 刻意不挂 fakeStore
+  const s = c.Game.state.createInitialState(6);
+  s.day = 7; s.slot = 3;                               // 黄金段末步:这一步必跨周
+  assert.doesNotThrow(() => c.Game.main.step(s, {}));
+  assert.strictEqual(s.week, 2);                        // 跨周确实发生了
 });
 
 module.exports = { cases };
