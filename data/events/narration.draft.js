@@ -1,0 +1,62 @@
+// data/events/narration.draft.js — W-事件草稿池 C 档一句旁白（约 40 条, status:draft, 待人工审改）
+// 用途: 上课段/空置段/黄金时段自动旁白素材。tone ∈ class | vacant | golden。
+// 不接 index.html、不接引擎; NPC 全占位身份（§15）; {TA}/{她}/{他} 为待替换标记。
+(function (root) {
+  'use strict';
+  root.Game = root.Game || {};
+  root.Game.data = root.Game.data || {};
+  root.Game.data.narrationDraft = [
+    { id: 'nar-001', layer: 'narration', status: 'draft', tone: 'class', text: '老师翻页的速度,和记笔记的速度,今天是同一首歌的两个声部。' },
+    { id: 'nar-002', layer: 'narration', status: 'draft', tone: 'class', text: '投影仪的光柱里,粉笔灰和尘埃一起排队上班。' },
+    { id: 'nar-003', layer: 'narration', status: 'draft', tone: 'class', text: '前面同学的笔帽,今天第三次滚到你的桌角。' },
+    { id: 'nar-004', layer: 'narration', status: 'draft', tone: 'class', text: '下课铃是全世界最准时的掌声。' },
+    { id: 'nar-005', layer: 'narration', status: 'draft', tone: 'class', text: '黑板写满了,值日的同学默默去拿板擦,像接一棒接力。' },
+    { id: 'nar-006', layer: 'narration', status: 'draft', tone: 'class', text: '老师讲到一个例子,全班同时低头记,那一定是考点。' },
+    { id: 'nar-007', layer: 'narration', status: 'draft', tone: 'class', text: '教室的钟走得很响,响过老师的音量半格。' },
+    { id: 'nar-008', layer: 'narration', status: 'draft', tone: 'class', text: '你的笔记停在半空——刚才那一句,已经翻篇了。' },
+    { id: 'nar-009', layer: 'narration', status: 'draft', tone: 'class', text: '点名册合上的一刻,教室的空气集体松了一口气。' },
+    { id: 'nar-010', layer: 'narration', status: 'draft', tone: 'class', text: '课件的最后一页写着「答疑到下课」,没有人真的去答疑。' },
+    { id: 'nar-011', layer: 'narration', status: 'draft', tone: 'class', text: '实验要的数据,仪器给得比预期慷慨,反而让人心里打鼓。' },
+    { id: 'nar-012', layer: 'narration', status: 'draft', tone: 'class', text: '同桌把耳机分你一半,老师说这只是自习课。' },
+    { id: 'nar-013', layer: 'narration', status: 'draft', tone: 'class', text: '这门课的签到码,今天的难度像一道简答题。' },
+    { id: 'nar-014', layer: 'narration', status: 'draft', tone: 'class', text: '窗外的鸟在屋檐上旁听,比多数同学认真。' },
+    { id: 'nar-015', layer: 'narration', status: 'draft', tone: 'class', text: '下课前的最后三分钟,教室里的椅子开始排练散场。' },
+    { id: 'nar-016', layer: 'narration', status: 'draft', tone: 'class', text: '你把「重点」两个字圈了三层,红得像警告标志。' },
+    { id: 'nar-017', layer: 'narration', status: 'draft', tone: 'class', text: '教室后排的窗,是走神时唯一的风景频道。' },
+    { id: 'nar-018', layer: 'narration', status: 'draft', tone: 'vacant', text: '空置的教室亮着灯,像给下一节课留的座。' },
+    { id: 'nar-019', layer: 'narration', status: 'draft', tone: 'vacant', text: '走廊空了,回声替你走完了全程。' },
+    { id: 'nar-020', layer: 'narration', status: 'draft', tone: 'vacant', text: '空自习室的白板还留着上一批人的字迹,像一封没署名的信。' },
+    { id: 'nar-021', layer: 'narration', status: 'draft', tone: 'vacant', text: '楼层的饮水机「咕咚」一声,在没人说话的中午格外像人话。' },
+    { id: 'nar-022', layer: 'narration', status: 'draft', tone: 'vacant', text: '空位上放着一本书占座,书的主人大概和你想到一块儿去了。' },
+    { id: 'nar-023', layer: 'narration', status: 'draft', tone: 'vacant', text: '午休的图书馆,翻书声变成稀疏的雨点。' },
+    { id: 'nar-024', layer: 'narration', status: 'draft', tone: 'vacant', text: '没排课的这一节,时间在课表上凹出一个小小的避风港。' },
+    { id: 'nar-025', layer: 'narration', status: 'draft', tone: 'vacant', text: '楼下小卖部的门铃响了一下,又一下,像有人在打摩斯电码。' },
+    { id: 'nar-026', layer: 'narration', status: 'draft', tone: 'vacant', text: '空荡的阶梯教室,你咳嗽一声,得到了全场掌声般的回声。' },
+    { id: 'nar-027', layer: 'narration', status: 'draft', tone: 'vacant', text: '打印机预热完了,发现整个打印间只有你和它。' },
+    { id: 'nar-028', layer: 'narration', status: 'draft', tone: 'vacant', text: '快递点没人,店家趴在台面上,和你互相吓了一跳。' },
+    { id: 'nar-029', layer: 'narration', status: 'draft', tone: 'vacant', text: '雨把课间压得很低,走廊上的人开始研究雨滴的路线。' },
+    { id: 'nar-030', layer: 'narration', status: 'draft', tone: 'vacant', text: '空教室的键盘声:一只麻雀在讲台上巡视了一圈,评点相当苛刻。' },
+    { id: 'nar-031', layer: 'narration', status: 'draft', tone: 'vacant', text: '水房的龙头在没人的时段滴得最有节奏。' },
+    { id: 'nar-032', layer: 'narration', status: 'draft', tone: 'vacant', text: '这节课没作业,你在本子上写下这一行,反而不安心起来。' },
+    { id: 'nar-033', layer: 'narration', status: 'draft', tone: 'vacant', text: '楼道口的风铃没挂,一片书签代替了它的工作。' },
+    { id: 'nar-034', layer: 'narration', status: 'draft', tone: 'vacant', text: '无课的下午,操场的影子比你先到了两点钟的方向。' },
+    { id: 'nar-035', layer: 'narration', status: 'draft', tone: 'golden', text: '光线倾斜,靠窗那一排被镀上金边,你翻页的手也沾了光。' },
+    { id: 'nar-036', layer: 'narration', status: 'draft', tone: 'golden', text: '黄昏把教学楼的影子拉长,长到盖住了早八的困。' },
+    { id: 'nar-037', layer: 'narration', status: 'draft', tone: 'golden', text: '路灯比天先醒,一盏一盏,给晚归的人标好了数。' },
+    { id: 'nar-038', layer: 'narration', status: 'draft', tone: 'golden', text: '傍晚的风穿堂过,把晾了一天的被单吹出海浪的声音。' },
+    { id: 'nar-039', layer: 'narration', status: 'draft', tone: 'golden', text: '食堂的灯全亮时,人气比菜品先一步出锅。' },
+    { id: 'nar-040', layer: 'narration', status: 'draft', tone: 'golden', text: '操场的灯打到半场,剩下的半截黑,是给影子留的替补席。' },
+    { id: 'nar-041', layer: 'narration', status: 'draft', tone: 'golden', text: '自习区的台灯连成一排,像一支安静点名的队伍。' },
+    { id: 'nar-042', layer: 'narration', status: 'draft', tone: 'golden', text: '夜里的湖把路灯吞进去,还你一片更碎的。' },
+    { id: 'nar-043', layer: 'narration', status: 'draft', tone: 'golden', text: '晚归的路段,梧桐叶在灯下排队,像等着点名入睡。' },
+    { id: 'nar-044', layer: 'narration', status: 'draft', tone: 'golden', text: '宿舍楼道应急灯亮着,每个人的脚步都不自觉放轻。' },
+    { id: 'nar-045', layer: 'narration', status: 'draft', tone: 'golden', text: '远处传来关门声、笑声、水管声,夜的音量被一层层调小。' },
+    { id: 'nar-046', layer: 'narration', status: 'draft', tone: 'golden', text: '月亮挂在水房上方的铁架上,像一盏不用申请的长明灯。' },
+    { id: 'nar-047', layer: 'narration', status: 'draft', tone: 'golden', text: '黄金时段结束前,你把今天最亮的那一分钟留给了路边的一树花。' },
+    { id: 'nar-048', layer: 'narration', status: 'draft', tone: 'golden', text: '夜市收摊的动静很轻,像城市在折叠它热闹的那一面。' },
+    { id: 'nar-049', layer: 'narration', status: 'draft', tone: 'golden', text: '图书馆闭馆的音乐响了,一天的书签各自回到自己的页数。' },
+    { id: 'nar-050', layer: 'narration', status: 'draft', tone: 'golden', text: '你在路灯下数自己的影子,今晚只有两个,合格。' },
+    { id: 'nar-051', layer: 'narration', status: 'draft', tone: 'class', text: '老师念到{TA}的名字,{TA}起身回答,声音比平时高半格,全班都懂了这半格。' },
+    { id: 'nar-052', layer: 'narration', status: 'draft', tone: 'vacant', text: '课间的自动贩卖机前,两个人同时伸手又同时缩回,像一场微型礼让。' }
+  ];
+})(typeof globalThis !== 'undefined' ? globalThis : this);
