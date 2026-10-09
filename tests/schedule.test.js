@@ -1,0 +1,48 @@
+// tests/schedule.test.js
+'use strict';
+const assert = require('node:assert');
+const H = require('./harness');
+const cases = [];
+function test(name, fn){ cases.push([name, fn]); }
+
+function loadGame() {
+  const c = H.makeContext();
+  ['data/config.js','data/courses.js','data/locations.js','data/activities.js',
+   'js/state.js','js/rng.js','js/clock.js','js/schedule.js'].forEach(f => H.load(c, f));
+  return c;
+}
+function pick(c, ids){ const s = c.Game.state.createInitialState(1); s.courses = ids; return s; }
+
+test('schedule: courseAt 命中课表落点', () => {
+  const c = loadGame(); const s = pick(c, ['math']);
+  assert.strictEqual(c.Game.schedule.courseAt(s, 1, 'morning').id, 'math');
+  assert.strictEqual(c.Game.schedule.courseAt(s, 1, 'midday'), undefined);
+});
+
+test('schedule: golden 恒不被课占（总纲 §2.1）', () => {
+  const c = loadGame(); const s = pick(c, ['math','phys','lab','elec']);
+  [1,2,3,4,5,6,7].forEach(d =>
+    assert.strictEqual(c.Game.schedule.isOccupiedByCourse(s, d, 'golden'), false));
+});
+
+test('schedule: weeklyClassSlots 累加 meets 段数', () => {
+  const c = loadGame(); const s = pick(c, ['math','phys','cs']);   // 2+2+1 = 5
+  assert.strictEqual(c.Game.schedule.weeklyClassSlots(s), 5);
+});
+
+test('schedule: weeklyClassLoad 按硬度求和（hard2+normal1=3）', () => {
+  const c = loadGame(); const s = pick(c, ['math','cs']);
+  assert.strictEqual(c.Game.schedule.weeklyClassLoad(s), 3.0);
+});
+
+test('schedule: attendCourse 扣精力、累疲劳、记出勤', () => {
+  const c = loadGame(); const s = pick(c, ['math']);
+  const before = s.resources.energy;
+  const r = c.Game.schedule.attendCourse(s, 1, 'morning');
+  assert.strictEqual(r.category, 'class');
+  assert.strictEqual(s.resources.energy, before - 20);   // math.energyCost=20
+  assert.strictEqual(s.weekFatigueAccum, 3);              // math.fatigueWeek=3
+  assert.strictEqual(s.attendance.math, 1);
+});
+
+module.exports = { cases };

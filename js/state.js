@@ -2,19 +2,25 @@
 (function (root) {
   'use strict';
   function createInitialState(seed) {
+    // 引擎/内容分离：初始资金与精力取自 data/config.js（载入顺序保证 config 先于 state）
+    var cfg = root.Game.data.config;
     return {
       seed: seed >>> 0,
       week: 1, day: 1, slot: 0,
       ended: false,
       settledCount: 0,
       attrs: { stress: 0 },
-      resources: { money: 2000, energy: 100, fatigue: 0 },
+      resources: { money: cfg.ALLOWANCE, energy: cfg.ENERGY_BASE, fatigue: 0 },
       courses: [],
       npcRelations: {},
       flags: {},
       consumedEvents: [],
       readNodes: {},
       location: 'dorm',
+      pendingAction: null,
+      weekFatigueAccum: 0,
+      history: [],
+      attendance: {},
       intel: [],
       appointments: []
     };

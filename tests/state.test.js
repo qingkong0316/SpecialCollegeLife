@@ -5,7 +5,7 @@ const H = require('./harness');
 const cases = [];
 function test(name, fn){ cases.push([name, fn]); }
 
-function initial(seed){ const ctx = H.makeContext(); H.load(ctx, 'js/state.js'); return ctx.Game.state.createInitialState(seed); }
+function initial(seed){ const ctx = H.makeContext(); H.load(ctx, 'data/config.js'); H.load(ctx, 'js/state.js'); return ctx.Game.state.createInitialState(seed); } // createInitialState 现从 config 取初值，config 必须先载入
 
 test('state: initial cursor is week1 day1 slot0, not ended', () => {
   const s = initial(42);
@@ -34,6 +34,17 @@ test('state: fully JSON-serializable round-trip', () => {
   assert.deepStrictEqual(clone.resources, { money: 2000, energy: 100, fatigue: 0 });
   assert.deepStrictEqual(clone.attrs, { stress: 0 });
   assert.ok(Array.isArray(clone.courses) && Array.isArray(clone.intel) && Array.isArray(clone.appointments));
+});
+
+test('state: P1a 新字段存在且可 JSON 往返', () => {
+  const c = H.makeContext(); H.load(c, 'data/config.js'); H.load(c, 'js/state.js'); // config 先于 state（同 index.html 载入顺序）
+  const s = c.Game.state.createInitialState(7);
+  const clone = JSON.parse(JSON.stringify(s));            // 归一到宿主 realm，规避跨 realm 深比较（P0 同 realm 惯例）
+  assert.strictEqual(clone.pendingAction, null);
+  assert.strictEqual(clone.weekFatigueAccum, 0);
+  assert.deepStrictEqual(clone.history, []);
+  assert.deepStrictEqual(clone.attendance, {});
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(clone)), clone); // 纯 JSON 可序列化
 });
 
 module.exports = { cases };

@@ -13,10 +13,21 @@
     <button id="next" type="button">下一段</button>
   </main>
 
+  <!-- 内容数据：可替换的占位 .js 文件（file:// 下不用 fetch） -->
+  <script src="data/config.js"></script>
+  <script src="data/courses.js"></script>
+  <script src="data/locations.js"></script>
+  <script src="data/activities.js"></script>
+
   <!-- 引擎：普通 <script> + IIFE 全局注册，按依赖顺序 -->
   <script src="js/state.js"></script>
   <script src="js/rng.js"></script>
   <script src="js/clock.js"></script>
+  <script src="js/schedule.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/economy.js"></script>
+  <script src="js/fatigue.js"></script>
+  <script src="js/activities.js"></script>
   <script src="js/main.js"></script>
   <script src="js/ui.js"></script>
 </body>
