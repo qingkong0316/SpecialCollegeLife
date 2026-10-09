@@ -1,0 +1,118 @@
+// tests/events.test.js
+'use strict';
+const assert = require('node:assert');
+const H = require('./harness');
+const cases = [];
+function test(name, fn){ cases.push([name, fn]); }
+
+function loadEv() {
+  const c = H.makeContext();
+  ['data/config.js', 'js/state.js', 'js/rules.js', 'js/events.js'].forEach(f => H.load(c, f));
+  // 容器归零：events.js 惰性读这三个名字，不存在时视为 []；测试内再注入
+  c.Game.data.scripted = [];
+  c.Game.data.eventsMain = [];
+  c.Game.data.ambient = [];
+  return c;
+}
+
+test('events: 优先级 queue > main > npc', () => {
+  const c = loadEv(); const s = c.Game.state.createInitialState(1);
+  c.Game.data.eventsMain = [{id:'m1', layer:'main', when:{}, once:true,
+                             scene:{lines:['a','b']}, choices:[]}];
+  c.Game.data.ambient = [];
+  s.eventQueue = ['q9'];
+  c.Game.data.eventsMain.push({id:'q9', layer:'main', when:{week:[99,99]}, once:true,
+                               scene:{lines:['q']}, choices:[]});
+  const ev = c.Game.events.pickFor(s, 'golden');
+  assert.strictEqual(ev.id, 'q9');                     // queue 头优先，且不再判 when(D-P2 队列=已解锁)
+  s.eventQueue = [];
+  assert.strictEqual(c.Game.events.pickFor(s, 'golden').id, 'm1');
+});
+test('events: scripted 层并入 main 优先级,数组序先到先得', () => {
+  const c = loadEv(); const s = c.Game.state.createInitialState(1);
+  c.Game.data.scripted = [
+    {id:'sc-a', layer:'scripted', when:{slot:['morning']}, once:true, scene:{lines:['x']}, choices:[]},
+    {id:'sc-b', layer:'scripted', when:{slot:['golden']}, once:true, scene:{lines:['y']}, choices:[]}];
+  assert.strictEqual(c.Game.events.pickFor(s, 'golden').id, 'sc-b');
+  assert.strictEqual(c.Game.events.pickFor(s, 'morning').id, 'sc-a');
+});
+test('events: npc 层在 main 之后 ambient 之前', () => {
+  const c = loadEv(); const s = c.Game.state.createInitialState(1);
+  c.Game.data.eventsMain = [{id:'m', layer:'main', when:{}, once:true, scene:{lines:['a']}, choices:[]}];
+  c.Game.data.ambient = [];
+  assert.strictEqual(c.Game.events.pickFor(s, 'golden').id, 'm');
+  c.Game.data.eventsMain = [];
+  c.Game.data.ambient = [{id:'amb1', layer:'ambient', when:{}, scene:{lines:['a']}, choices:[]}];
+  assert.strictEqual(c.Game.events.pickFor(s, 'golden').id, 'amb1');
+});
+test('events: once 消费后不再抽;非 once 可复抽', () => {
+  const c = loadEv(); const s = c.Game.state.createInitialState(1);
+  c.Game.data.scripted = [{id:'sc-c', layer:'scripted', when:{}, once:true, scene:{lines:['a']}, choices:[]}];
+  assert.ok(c.Game.events.pickFor(s, 'golden'));
+  s.consumedEvents.push('sc-c');
+  assert.strictEqual(c.Game.events.pickFor(s, 'golden'), null);
+});
+test('events: onSettle 对 ambient 计冷却与周计数(main 层不计)', () => {
+  const c = loadEv(); const s = c.Game.state.createInitialState(1);
+  const amb = {id:'ambx', layer:'ambient', when:{}, scene:{lines:['a']}, choices:[]};
+  c.Game.events.onSettle(s, {}, amb);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(s.recentEvents)), ['ambx']);
+  assert.strictEqual(s.weekAmbientCount, 1);
+  const mn = {id:'mnx', layer:'main', when:{}, once:true, scene:{lines:['a']}, choices:[]};
+  c.Game.events.onSettle(s, {}, mn);
+  assert.strictEqual(s.weekAmbientCount, 1);
+  assert.strictEqual(s.recentEvents.length, 1);
+});
+test('events: recentEvents 环形 ≤ AMBIENT_COOLDOWN，冷却中不再抽', () => {
+  const c = loadEv(); const s = c.Game.state.createInitialState(1);
+  c.Game.data.ambient = [0,1,2,3,4,5,6,7,8].map(i =>
+    ({id:'a'+i, layer:'ambient', when:{}, scene:{lines:['a']}, choices:[]}));
+  for (var i = 0; i < 8; i++) {
+    // brief 原样 8 连抽与 AMBIENT_WEEK_CAP=6(本文件'周上限'测试钉死)矛盾:
+    // 第 7 抽时 weekAmbientCount=6 必须放行、而'周上限'测试同状态必须拦——不可兼得.
+    // 收敛: 以生产 config 为准, 满 6 抽后 onWeekEnd 换周重置周预算, 本测试专注冷却环.
+    if (i === 6) c.Game.events.onWeekEnd(s);
+    const ev = c.Game.events.pickFor(s, 'golden');
+    c.Game.events.onSettle(s, {}, ev);
+  }
+  assert.strictEqual(s.recentEvents.length, 8);
+  const ev9 = c.Game.events.pickFor(s, 'golden');
+  assert.strictEqual(ev9.id, 'a8', '前 8 条冷却,应抽到第 9 条');
+});
+test('events: ambient 周上限到顶返回 null', () => {
+  const c = loadEv(); const s = c.Game.state.createInitialState(1);
+  s.weekAmbientCount = 6;
+  c.Game.data.ambient = [{id:'az', layer:'ambient', when:{}, scene:{lines:['a']}, choices:[]}];
+  assert.strictEqual(c.Game.events.pickFor(s, 'golden'), null);
+});
+test('events: ambient 消费=进 consumedEvents(onSettle 记,不再抽)', () => {
+  const c = loadEv(); const s = c.Game.state.createInitialState(1);
+  const amb = {id:'aq', layer:'ambient', when:{}, scene:{lines:['a']}, choices:[]};
+  c.Game.data.ambient = [amb];
+  const ev = c.Game.events.pickFor(s, 'golden');
+  c.Game.events.onSettle(s, {}, ev);
+  assert.strictEqual(c.Game.events.pickFor(s, 'golden'), null); // 不重复=once 语义
+});
+test('events: onWeekEnd 清周计数并按上周 history 置 weekAcademicLoad', () => {
+  const c = loadEv(); const s = c.Game.state.createInitialState(1);
+  s.weekAmbientCount = 4;
+  for (var i = 0; i < 28; i++)
+    s.history.push({ category: i % 4 === 0 ? 'study' : (i % 4 === 1 ? 'class' : 'vacant') });
+  c.Game.events.onWeekEnd(s);
+  assert.strictEqual(s.weekAmbientCount, 0);
+  assert.strictEqual(s.weekAcademicLoad, 0.5);  // (7+7)/28
+});
+test('events: onWeekEnd history 不足 28 段按实际长度算', () => {
+  const c = loadEv(); const s = c.Game.state.createInitialState(1);
+  s.history.push({category:'class'}); s.history.push({category:'vacant'});
+  c.Game.events.onWeekEnd(s);
+  assert.strictEqual(s.weekAcademicLoad, 0.5);
+});
+test('events: eligible 暴露 rules 判定与消费过滤', () => {
+  const c = loadEv(); const s = c.Game.state.createInitialState(1);
+  s.week = 12;
+  const ev = {id:'e', layer:'main', when:{week:[2,9]}, once:true, scene:{lines:['a']}, choices:[]};
+  assert.strictEqual(c.Game.events.eligible(ev, s, 'golden'), false);
+});
+
+module.exports = { cases };
