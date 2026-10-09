@@ -73,4 +73,43 @@ test('main: 同种子 runHeadless 两次结果完全一致（重复性）', () =
   assert.strictEqual(a.resources.money, b.resources.money);
 });
 
+test('main: settle 返回本段明细(段/类别/资源增量)', () => {
+  const c = loadGame(); const s = c.Game.state.createInitialState(1);
+  const log = c.Game.main.settle(s);                                // 空置段
+  assert.strictEqual(log.category, 'vacant');
+  assert.strictEqual(log.slot, 'morning');
+  assert.strictEqual(log.deltas.money, 0);
+  s.pendingAction = 'study';                                         // study 在 lib,dorm 之外——先站位
+  s.location = 'lib';
+  const log2 = c.Game.main.settle(s);
+  assert.strictEqual(log2.category, 'study');
+  assert.strictEqual(log2.activityId, 'study');
+  assert.ok(log2.deltas.energy < 0);
+});
+
+test('main: 上课段 settle 记 class 且 deltas 含精力下降', () => {
+  const c = loadGame(); const s = c.Game.state.createInitialState(1);
+  s.courses = ['math'];                                              // 沿用既有测试:math 周一 morning 有课
+  assert.ok(c.Game.schedule.courseAt(s, 1, 'morning'), '前置:确认 math 占周一早段');
+  const log = c.Game.main.settle(s);
+  assert.strictEqual(log.category, 'class');
+  assert.ok(log.deltas.energy < 0);
+});
+
+test('main: step(state, report) 填 report.settleLog,返回值仍是 state', () => {
+  const c = loadGame(); const s = c.Game.state.createInitialState(1);
+  const report = {};
+  const ret = c.Game.main.step(s, report);
+  assert.strictEqual(ret, s);
+  assert.ok(report.settleLog && report.settleLog.category);
+  assert.strictEqual(s.settledCount, 1);
+});
+
+test('main: ended 后 step 不产生 settleLog', () => {
+  const c = loadGame(); const s = c.Game.main.runHeadless(7);
+  const report = {};
+  c.Game.main.step(s, report);
+  assert.strictEqual(report.settleLog, undefined);
+});
+
 module.exports = { cases };
