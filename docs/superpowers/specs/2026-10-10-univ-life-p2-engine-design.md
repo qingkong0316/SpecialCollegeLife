@@ -29,6 +29,7 @@
 
 `Game.rules.eval(when, state, slotName) → { ok, reasons: [string] }`
 （reasons 逐条供 checker 解释「为什么没触发」）。
+（终审勘注：实际实现名 `Game.rules.evalWhen`，历史文本以代码为准。）
 
 支持的 `when` 字段（白名单，未知字段 → ok:false + reason，checker 报 warning）：
 
@@ -74,7 +75,9 @@
   3. npc 层：`when.npc` 由 rules 求值，通道存在即绿。
   4. ambient 层：对全部 rules 通过的候选做**加权抽样**：权重 = `weight × 倾斜因子`；倾斜因子（D-P2-7）：`state.examWindow`（P2 恒 0，字段与读路径先立，exam 模块 P3 接线）下 study 源 ×2、leisure 源 ×0.5；`source` 双池分路：读 `state.weekAcademicLoad`（events 在 `tickWeek` 时按上周 history 的 class/study 占比置 0..1），同质池（source:"academic"）权重 ×(1+load)、异质池 ×(1−0.5·load)——课多事件变**同质**不变多（§6.1/§7.2）。
 - ambient 治理（§6.1 硬数字进 `config`）：`AMBIENT_WEEK_CAP: 6`、`SLOT_EVENT_MAX: 1`（本段已有任何事件即不再抽 ambient——pickFor 每段只被调一次天然满足，测试钉住）、`AMBIENT_COOLDOWN: 8`（`state.recentEvents` 环形 ≤8，冷却期内同 id 不再抽）、不重复 = ambient 一律 once 语义消费（进 `consumedEvents`）。
+  （终审勘注：常数已随修复波进 `data/config.js`；"每段只被调一次"从调用方约定升格为引擎闸——`SLOT_EVENT_MAX=1` 时 pickFor 同段幂等复返，见 D-P2-21。）
 - `onSettle(state, log)` / `onWeekEnd(state)`：维护 `recentEvents`、`weekAmbientCount`、`weekAcademicLoad`；由 main.step 在结算后调用（新增挂点，P0 回归不许坏：无事件数据时行为恒等）。
+  （终审勘注：实际签名 `onSettle(state, log, ev)`——第三参为待治理事件对象，非 ambient 层首行直接返回；`onSettle(state, log)` 为历史文本，以代码为准。）
 - 抽取必须走 `Game.rng` 种子序列：`state.rngCounter` 持久进 state（D-P2-8），load 后续接可复现。
 
 ### 3.4 `js/scenes.js` — 改造为薄委托（UI 零改动）
@@ -93,14 +96,17 @@
 
 引擎侧可测核心（vm 跑）：
 - `checkRefs(dataBundles, world) → errors[]`：事件 id 唯一；`when.location` ∈ locations；`scene.bg/portrait/reply.portrait` 走 `assets/manifest.js` 键存在性（manifest 缺席则跳过——本分支没有 W-美术时仍可跑）；`queueEvent`/引用型 flag 的 id 存在；`source` ∈ {academic, external, none}；`when.slot` ∈ SLOTS 命名。
+  （终审勘注：实际实现名/签名 `Game.checker.checkAll(events, world) → errors[]`，reply 硬约束折进同函数 missing-reply code，历史文本以代码为准。终审 I2 落地口径：scene.portrait 与 bg/reply.portrait 同款 manifest 检查，裁定并入 manifest-gap；`when.attrs` 键白名单 = {stress}∪ATTR_KEYS 五维，违例复用 bad-attr-key（拼错键运行期走 numOf→undefined 永不满足且零报错的静默失效）；"引用型 flag 的 id 存在"裁定为——when.flags（含 `!` 取反按裸名）引用必须 ∈ 传入池全部事件 effects 原子的 flag/setFlag 写入名集合，违例新增 code `missing-flag-ref`。error code 集共十四种，见 checker.js 头注释。）
 - `checkReply(ev) → errors[]`：每 choice 必有 `reply.lines` 2–5 行（硬约束 §6.2）。
 - `explain(ev, state, slotName) → reasons[]`：rules.eval 的 reasons 直出（「为什么没触发」）。
+  （终审 Minor6/I1 增注：缺顶层 when 的事件在头部补一条"该事件缺顶层 when，引擎不抽"，与 events.eligible R-P2-4b 抽取闸对齐，消除空 reasons 错位；另交付 `explainAll(events, state, slotName) → [{id, reasons[]}]`，逐条 reason 翻译为"中文头 + 原文回显"——中文翻译全在引擎侧，tools/checker.html 壳只 map+渲染，spec §3.6 三项结果自此齐面。）
 - 结局分布模拟器（§13.2-3）**推 P3/P4**（需要五维与结局引擎；P2 只留 TODO 注释在 checker.js 顶部，记入 D-P2-11）。
 - `tools/checker.html`：纯静态壳——载入全部 data+js，把三项结果渲染成中文列表；无逻辑（逻辑全在 js/checker.js，保证可测）。file:// 双击可用。
 
 ## 4. 数据与接线变更
 
 - `data/config.js` += `AMBIENT_WEEK_CAP/SLOT_EVENT_MAX/AMBIENT_COOLDOWN/ATTR_CAP:[0,10]/AFFECTION_CAP:[0,100]`。
+  （终审 I4 补注：SLOT_EVENT_MAX:1 已随唯一修复波落地并被 events.pickFor 同段闸消费；`js/state.js` 初始态另补纯 JSON 字符串标记 `lastEventSeg`（'w-d-slot|id'，D-P2-21）。）
 - `data/events/scripted.js`：10 条补 `layer:"scripted"` + `when`（等价现 `where`）；checker 全绿是验收 1 的一部分。
 - `data/events/main.js`、`data/events/ambient.js`：P2 只放**测试 fixture 级**各 1–2 条占位（A 档内容属 P3/P4），文件进 index.html 载入链。
 - `index.html`：rules/effects/events/save/checker 按依赖插队（rules→effects→events→scenes 之后、main 之前）；`js/state.js` 初始态 += `eventQueue, recentEvents, weekAmbientCount, weekAcademicLoad, rngCounter, lastReturnHour`（全纯 JSON；老测试 JSON round-trip 断言自动兼容）。
@@ -138,4 +144,6 @@ checker：缺 reply fixture 报错、坏引用 fixture 逐类报错、explain �
 - **D-P2-18**（Task 11 修复环 L1）manifest-gap 的 bg 键命名对齐留 P3：mn-001 `scene.bg:'dorm'`（裸地点 id）与 W-美术分支 manifest 的 `bg-` 前缀键（`bg-dorm` 系）命名不一，W-美术合流时统一命名；届时的先红落在 checker.test，属既有账（数据面命名遗留，task-11-report §6 已预记），不属引擎面，不为对齐预改 checker/事件数据。
 - **D-P2-19**（Task 11 修复环 L2）checker 返回值裁定：`checkAll` 返回的 errors 数组上挂 `warnings` 属性（`errors.warnings = [...]`）是 P2 同时满足 brief Produces 契约（消费面 `.map(e=>e.code)`、JSON 往返后 `deepStrictEqual []`——数组的非索引属性在 JSON 序列化中自然脱落，不污染 error 判定面）与 warning 面（once-mismatch 需可见）的唯一解；出现 warning 需序列化传输的需求时再迁 `{errors, warnings}` 出参式，不在 P2 预迁。
 - **D-P2-20**（Task 11 修复环 L3）missing-field 的 weight 必填限 ambient 池：weight 的唯一运行期消费面是 `events.ambientPick` 加权抽样；main/scripted 顶层 weight 无运行期消费（firstTier 通道不抽样），必填项跟消费面走——无消费面不立账，否则 checker 对现网 main/scripted 报出引擎自身不使用的字段缺口。
+- **D-P2-21**（整枝终审 I4）同段闸语义 = pickFor 同段幂等复返：总纲 §6.1"一段最多一发"落为引擎闸——config `SLOT_EVENT_MAX: 1`；state 记纯 JSON 字符串标记 `lastEventSeg = 'w-d-slot|id'`（week/day/slot 全同即同段）；同段重复调 pickFor **幂等复返首抽事件**，不二次烧 rng、不再出队（闸在队列兑现之前）；破闸两路：① clock 推进使段标识自然变化（比较标记即可，无需 clock 侧改动），② 标记内 id 已进 `consumedEvents`（"结算后同段即时复抽"的既有消费链语义保留）。闸在引擎 `events.pickFor` 侧，不进 UI 自动抽事件呈现路径（ui.js 零改动）；`SLOT_EVENT_MAX` 非 1 时闸停用（段内第 n 发的泛化属 P3+）。既有测试适配：events.test 两条单 state 连验通道的用例与 events-ambient run() 连抽循环各加一行 `s.lastEventSeg=''` 破闸（手动等效 clock 推进，断言面不动）；冻结面（scenes.test/events-e2e）实测零改全绿。新钉三条见 events.test（同段幂等+rngCounter 不变、跨段复抽、消费释放）。
+- **D-P2-22**（整枝终审遗留）读档 merge 的 `createInitialState` 缺省面防御留 P3：ui 读档现为"清空活体 + 原样灌入存档键"，手造/残档若缺 `eventQueue`、`attrs.stress`、`lastEventSeg` 等引擎字段，运行期依赖各处守卫（flags 已有兜底，其余没有）；P3 把 load 收敛为"createInitialState 缺省面 merge + 存档覆盖"的事务式灌入，不在 P2 预做。
 - PR 编号：P2 = GitHub **#7**（base=feat/p1b-presentation，stacked；#5 P1b、#6 W-美术、#4 W-事件、#2/#1 已占用）。合并一律等人。
