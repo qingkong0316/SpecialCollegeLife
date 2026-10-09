@@ -4,6 +4,7 @@
   function boot() {
     var G = root.Game;
     var index = null;
+    G.content.register(function () { index = null; });
     function buildIndex() {
       if (index) return;
       index = {};

@@ -8,7 +8,7 @@ function test(name, fn){ cases.push([name, fn]); }
 function loadGame() {
   const c = H.makeContext();
   ['data/config.js','data/courses.js','data/locations.js','data/activities.js',
-   'js/state.js','js/rng.js','js/clock.js','js/schedule.js'].forEach(f => H.load(c, f));
+   'js/state.js','js/rng.js','js/clock.js','js/content.js','js/schedule.js'].forEach(f => H.load(c, f));
   return c;
 }
 function pick(c, ids){ const s = c.Game.state.createInitialState(1); s.courses = ids; return s; }

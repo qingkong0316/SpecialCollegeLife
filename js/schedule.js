@@ -4,10 +4,17 @@
   function boot() {
     var G = root.Game;
     function courses() { return G.data.courses; }
+    var courseIdx = null;
+    G.content.register(function () { courseIdx = null; });
+    function courseById(id) {
+      if (!courseIdx) {
+        courseIdx = {};
+        courses().forEach(function (c) { courseIdx[c.id] = c; });
+      }
+      return courseIdx[id];
+    }
     function enrolled(state) {
-      var byId = {}; courses().forEach(function (c) { byId[c.id] = c; });
-      return (state.courses || []).map(function (id) { return byId[id]; })
-                                  .filter(Boolean);
+      return (state.courses || []).map(courseById).filter(Boolean);
     }
     function courseAt(state, day, slotName) {
       if (slotName === 'golden') return undefined;         // 黄金段不排课
