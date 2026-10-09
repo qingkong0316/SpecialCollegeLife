@@ -14,6 +14,11 @@
     FATIGUE_CAP: 80,
     ENERGY_BASE: 100,              // 精力上限基数（总纲 §4.1/§4.2）
     ENERGY_CAP_DIVISOR: 2,         // 精力上限 = ENERGY_BASE − 疲劳/ENERGY_CAP_DIVISOR
-    HARDNESS_SLOTS: { soft: 0.5, normal: 1.0, lab: 1.5, hard: 2.0 }
+    HARDNESS_SLOTS: { soft: 0.5, normal: 1.0, lab: 1.5, hard: 2.0 },
+    TEXT_SPEED: { slow: 1, mid: 3, fast: 8, off: 0 },  // 每 tick 出字数；off=整句即出
+    TEXT_TICK_MS: 33,                                  // 打字机帧间隔
+    SPEED_ORDER: ['slow', 'mid', 'fast', 'off'],       // 设置按钮循环序
+    DEFAULT_TEXT_SPEED: 'mid',
+    BACKLOG_MAX: 200                                   // 会话回看缓冲上限（行）
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
