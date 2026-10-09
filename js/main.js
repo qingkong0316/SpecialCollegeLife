@@ -3,7 +3,6 @@
   'use strict';
   function boot() {
     var G = root.Game;
-    function currentDay(state) { return state.day; }
     function settle(state) {
       var day = state.day, slot = G.clock.slotName(state);
       if (G.schedule.isOccupiedByCourse(state, day, slot)) {
@@ -23,10 +22,15 @@
       if (state.ended) return state;
       var beforeDay = state.day, beforeWeek = state.week;
       settle(state);
-      var before = { day: beforeDay, week: beforeWeek };
       G.clock.advance(state);
-      if (state.day !== before.day && state.slot === 0) G.economy.tickDay(state);
-      if (state.week !== before.week && state.day === 1 && state.slot === 0) {
+      // 日/周账目按“为刚结束的一天/一周计费”模型在跨界时触发；
+      // 但最后一段（week18/day7/golden）consumed 后 advance 会把游标钳回原地并置 ended，
+      // 跨界永不显现——此时补计刚结束的一天与一周，凑满 126 天 / 18 周账目。
+      var termEnded = state.ended;
+      var crossedDay = termEnded || (state.day !== beforeDay && state.slot === 0);
+      var crossedWeek = termEnded || (state.week !== beforeWeek && state.day === 1 && state.slot === 0);
+      if (crossedDay) G.economy.tickDay(state);
+      if (crossedWeek) {
         G.economy.tickWeek(state);
         G.fatigue.tickWeek(state);
       }

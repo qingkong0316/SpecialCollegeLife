@@ -44,4 +44,19 @@ test('activities: 每个 location 都在 locations 里存在', () => {
   c.Game.data.activities.forEach(a => assert.ok(ids.has(a.location), a.id + ' 指向未知地点 ' + a.location));
 });
 
+// 正向数据契约：activity.location 所指地点的 unlockedActions 必须列出该 activity.id
+// （P1b 地点行动菜单依赖此 seam）。反向不查：locations 里允许列出 P1b 未来行动 id。
+// 注：attend 天然通过——teach_new.unlockedActions 已含 'attend'，无需特殊排除。
+test('activities: location 的 unlockedActions 正向列出该行动', () => {
+  const c = loadAllData();
+  const byId = {};
+  c.Game.data.locations.forEach(l => { byId[l.id] = l; });
+  c.Game.data.activities.forEach(a => {
+    const loc = byId[a.location];
+    assert.ok(loc, a.id + ' 的地点 ' + a.location + ' 不存在');
+    assert.ok(loc.unlockedActions.indexOf(a.id) >= 0,
+      loc.id + ' 的 unlockedActions 未列出 ' + a.id);
+  });
+});
+
 module.exports = { cases };

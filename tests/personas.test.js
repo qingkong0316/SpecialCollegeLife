@@ -64,6 +64,9 @@ Object.keys(PERSONAS).forEach(function (key) {
     assert.strictEqual(t.work, cfg.work);
     assert.strictEqual(t.rest, cfg.rest);
     assert.strictEqual(t.vacant, cfg.free);
+    // class 目标与选课集测试同式（每周 28 段恒等式）
+    const targetClass = 28 - cfg.free - cfg.study - cfg.work - cfg.rest;
+    assert.strictEqual(t.class, targetClass);
   });
 
   test('persona ' + key + ': 学期累计真自由 = 每周 × 18', () => {
@@ -87,7 +90,6 @@ test('有效黄金段公式: 126×(1−侵占率) ≈ 50/88/113（总纲 §3.6.1
 });
 
 test('无支配策略(最小前置): 上课占用与真自由反序', () => {
-  const c = loadGame();
   function freeOf(cfg) {
     const c = loadGame();
     const s = c.Game.main.runPersona(1, persona(c, cfg));

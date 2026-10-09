@@ -20,6 +20,10 @@ test('main: P0 回归——无课无行动也跑满 504 段并结束', () => {
   assert.strictEqual(s.ended, true);
   assert.strictEqual(s.week, 18);
   assert.strictEqual(c.Game.clock.slotName(s), 'golden');
+  // 学期末账目：126 次日结 + 18 次周结（含最后一日/一周补计），
+  // 总账 2000 初始 + 4×2000 发放（第5/9/13/17周）− 462×18 = 1684
+  assert.strictEqual(s.resources.money, 10000 - 462 * 18);
+  assert.strictEqual(s.resources.money, 1684);
 });
 
 test('main: 被课占的段自动上课、进 history 记 class', () => {
@@ -47,6 +51,26 @@ test('main: step 跨周边界触发 fatigue 清零 weekFatigueAccum', () => {
   c.Game.main.step(s);                             // settle(黄金) -> advance 跨周
   assert.strictEqual(s.week, 2);
   assert.strictEqual(s.weekFatigueAccum, 0);       // fatigue.tickWeek 已清
+});
+
+test('main: step after ended is a no-op', () => {
+  const c = loadGame();
+  const s = c.Game.main.runHeadless(2026);
+  assert.strictEqual(s.ended, true);
+  const settled = s.settledCount, hist = s.history.length, money = s.resources.money;
+  c.Game.main.step(s);                             // ended 后再 step 应原样返回
+  assert.strictEqual(s.settledCount, settled);
+  assert.strictEqual(s.history.length, hist);
+  assert.strictEqual(s.resources.money, money);
+  assert.strictEqual(s.ended, true);
+});
+
+test('main: runHeadless is deterministic across seeds', () => {
+  const c = loadGame();
+  const a = c.Game.main.runHeadless(42);
+  const b = c.Game.main.runHeadless(42);
+  assert.strictEqual(a.settledCount, b.settledCount);
+  assert.strictEqual(a.resources.money, b.resources.money);
 });
 
 module.exports = { cases };

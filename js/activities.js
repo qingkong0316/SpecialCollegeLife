@@ -21,6 +21,11 @@
       if (a.slotType.indexOf(slotName) < 0) return { ok: false, reason: 'slotType' };
       if (!G.map.isReachable(state, a.location, slotName)) return { ok: false, reason: 'location' };
       state.resources.energy = Math.max(0, state.resources.energy - a.cost.energy);
+      if (a.cost.energy < 0) {
+        // 负消耗 = 回精力：结果钳到疲劳推导的精力上限（总纲 §5，energyCap 生效）
+        var cap = G.fatigue.energyCap(state);
+        state.resources.energy = Math.min(cap, state.resources.energy);
+      }
       state.resources.money -= a.cost.money;
       if (a.income) state.resources.money += a.income;
       state.weekFatigueAccum += a.fatigueWeek;

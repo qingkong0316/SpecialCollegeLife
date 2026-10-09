@@ -5,7 +5,7 @@ const H = require('./harness');
 const cases = [];
 function test(name, fn){ cases.push([name, fn]); }
 
-function ctx(){ const c = H.makeContext(); H.load(c, 'js/state.js'); H.load(c, 'js/clock.js'); return c; }
+function ctx(){ const c = H.makeContext(); H.load(c, 'data/config.js'); H.load(c, 'js/state.js'); H.load(c, 'js/clock.js'); return c; } // config 先于 state（createInitialState 依赖 config）
 function fresh(){ const c = ctx(); return { clock: c.Game.clock, s: c.Game.state.createInitialState(1) }; }
 
 test('clock: term is 504 slots', () => {

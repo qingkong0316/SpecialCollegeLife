@@ -12,6 +12,8 @@
     FLEX_PER_WEEK: 217,
     FATIGUE_RECOVERY: 10,
     FATIGUE_CAP: 80,
+    ENERGY_BASE: 100,              // 精力上限基数（总纲 §4.1/§4.2）
+    ENERGY_CAP_DIVISOR: 2,         // 精力上限 = ENERGY_BASE − 疲劳/ENERGY_CAP_DIVISOR
     HARDNESS_SLOTS: { soft: 0.5, normal: 1.0, lab: 1.5, hard: 2.0 }
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -13,7 +13,10 @@
       state.weekFatigueAccum = 0;
       return f;
     }
-    function energyCap(state) { return 100 - state.resources.fatigue / 2; }
+    function energyCap(state) {
+      var c = cfg();
+      return c.ENERGY_BASE - state.resources.fatigue / c.ENERGY_CAP_DIVISOR;
+    }
     G.fatigue = { tickWeek: tickWeek, energyCap: energyCap };
   }
   root.Game = root.Game || {};
