@@ -12,7 +12,7 @@
 1. checker 对当前全部引用校验零错；对故意缺 `reply` 的 fixture 事件报「缺 reply」。
 2. checker 能输出「事件 X 为什么没触发」逐条件解释。
 3. save round-trip：save→load 后状态 deep-equal（测试侧 JSON 化比较）。
-4. 10 条脚本事件在真引擎下仍走通（`tests/events-e2e.test.js` 一字不改仍全绿）。
+4. 10 条脚本事件在真引擎下仍走通：`tests/events-e2e.test.js` **断言面一字不改**，允许机械修改其 loadGame 载入清单（追加 rules/effects/events 等新模块；裁定 D-P2-13，同步适用于 scenes.test 与 ui-smoke 的载入清单）。
 5. P0 504 段回归、personas、ui-smoke 全绿；全套 ≥137/0。
 6. 同 seed 同操作序列两次跑出逐位一致的状态（种子 RNG 决定论扩展到事件抽取）。
 
@@ -126,8 +126,9 @@ checker：缺 reply fixture 报错、坏引用 fixture 逐类报错、explain �
 - **D-P2-6** endGame 只置位不算结局；五维/特征匹配明确属 P3（§14 表 P2 行不含结局）。
 - **D-P2-7** 权重倾斜的 examWindow 因子字段先立、恒 0，P3 exam 模块接数据源——避免 P2 依赖 exam。
 - **D-P2-8** rngCounter 进 state：决定论跨 save/load 成立（验收 6 的前提）。
-- **D-P2-9** 10 条 scripted 补 when 改写属数据文件小手术，schema 测试同步改；e2e/ui 测试面零改动。
+- **D-P2-9** 10 条 scripted 补 `layer+when` 改写（`where` 字段暂留作 e2e 数据锚点，P3 清）；schema 测试同步改；e2e/ui 断言面零改动。
 - **D-P2-10** 存档不写时钟，byte-stable 可测优先。
 - **D-P2-11** 结局分布模拟器推后（§13.2 第 3 项），P2 的 checker 只交付前两项 + W-模拟器已交付的批量人格雏形并存。
 - **D-P2-12** lastReturnHour 只做记录+条件求值通道；锁门/外宿结算链属 P3。
+- **D-P2-13** scenes 委托不设旧路 fallback：旧 where 匹配器删除，测试载入清单机械追加新模块（断言不动），保证"真引擎下走通"是硬事实。
 - PR 编号：P2 = GitHub **#7**（base=feat/p1b-presentation，stacked；#5 P1b、#6 W-美术、#4 W-事件、#2/#1 已占用）。合并一律等人。
