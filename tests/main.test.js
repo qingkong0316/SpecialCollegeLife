@@ -65,7 +65,7 @@ test('main: step after ended is a no-op', () => {
   assert.strictEqual(s.ended, true);
 });
 
-test('main: runHeadless is deterministic across seeds', () => {
+test('main: 同种子 runHeadless 两次结果完全一致（重复性）', () => {
   const c = loadGame();
   const a = c.Game.main.runHeadless(42);
   const b = c.Game.main.runHeadless(42);

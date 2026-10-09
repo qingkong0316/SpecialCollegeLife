@@ -99,4 +99,35 @@ test('无支配策略(最小前置): 上课占用与真自由反序', () => {
   assert.ok(freeOf(PERSONAS.balanced) < freeOf(PERSONAS.social));
 });
 
+// R-G-2：黄金段偏好投放（study/rest 只投 golden），实测 §3.6.1 侵占方向（自习口径）
+function goldenPersona(c, cfg) {
+  var wk = null, used = { study: 0, rest: 0 }, init = false;
+  return function (state, day, slotName) {
+    if (!init) { init = true; if (cfg.courses) state.courses = cfg.courses; }  // 同 persona()：runPersona 自建 state
+    if (state.week !== wk) { wk = state.week; used = { study: 0, rest: 0 }; }
+    if (slotName !== 'golden') return null;          // 只投黄金段
+    if (used.study < cfg.study) { used.study++; return 'study'; }
+    if (used.rest < cfg.rest) { used.rest++; return 'rest'; }
+    return null;
+  };
+}
+
+test('golden 侵占率实测：学业 > 平衡 > 社交（总纲 §3.6.1 方向）', () => {
+  // 侵占 = 黄金段被自习占用（对齐 §3.6.1 与 tools/simulate.js 的"被自习侵占"口径）。
+  // 实测注：若把 rest 也计入侵占，三人格每周 study+rest 配额均 ≥7 黄金段 → 全部饱和为 1，
+  // 无方向可言（brief 推演"社交 study3+rest3=6/7"实误，PERSONAS.social.rest=4 → 7/7）。
+  function occ(cfg) {
+    const c = loadGame();
+    const s = c.Game.main.runPersona(1, goldenPersona(c, cfg));   // 返回态才是实测载体（外部态 history 恒空）
+    const invaded = s.history.filter(h => h.s === 'golden' && h.category === 'study').length;
+    return invaded / 126;                             // 7 golden × 18 周
+  }
+  const a = occ(PERSONAS.academic), b = occ(PERSONAS.balanced), d = occ(PERSONAS.social);
+  assert.ok(a > b && b > d, 'academic ' + a + ' > balanced ' + b + ' > social ' + d);
+  // 实测：学业 126/126=1（周 study9≥7 → 黄金全侵）、平衡 90/126=5/7、社交 54/126=3/7
+  assert.strictEqual(a, 1);
+  assert.strictEqual(b, PERSONAS.balanced.study / 7);
+  assert.strictEqual(d, PERSONAS.social.study / 7);
+});
+
 module.exports = { cases };
