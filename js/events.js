@@ -17,6 +17,11 @@
     }
     function eligible(ev, state, slotName) {
       if (consumed(state, ev) || cooling(state, ev)) return false;
+      // R-P2-4b 防御闸（审查修复环 R1-I1）：非 queued 层若无顶层 when 字段，
+      // 不得落入 evalWhen(undefined)——rules.js:26 对 falsy when 恒 {ok:true}，
+      // 而现网 data/events/scripted.js 带 layer:'scripted' 但缺 when（条件藏在
+      // where），无闸时每段恒合格并堵死 main/scripted 通道。Task 6 补 when 后自然放行。
+      if (ev.layer !== 'queued' && !ev.when) return false;
       if (ev.layer !== 'queued') return G.rules.evalWhen(ev.when, state, slotName).ok;
       return true;
     }

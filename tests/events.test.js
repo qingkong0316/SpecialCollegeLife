@@ -114,5 +114,28 @@ test('events: eligible 暴露 rules 判定与消费过滤', () => {
   const ev = {id:'e', layer:'main', when:{week:[2,9]}, once:true, scene:{lines:['a']}, choices:[]};
   assert.strictEqual(c.Game.events.eligible(ev, s, 'golden'), false);
 });
+// 修复环 R1-I1 钉测: P1b 真实数据形状(data/events/scripted.js 带 layer:'scripted'
+// 但无顶层 when,条件藏在 where)不得因 evalWhen(undefined) 恒 ok 而每段恒合格堵死通道.
+test('events: 防御闸——带 layer 缺顶层 when 的 scripted 不入选(evalWhen(undefined) 地雷)', () => {
+  const c = loadEv(); const s = c.Game.state.createInitialState(1);
+  c.Game.data.scripted = [{id:'sc-real-shape', layer:'scripted',
+                           where:{location:'dorm', slot:['golden'], week:[2,9], once:true},
+                           once:true, scene:{lines:['x']}, choices:[]}];
+  assert.strictEqual(c.Game.events.eligible(c.Game.data.scripted[0], s, 'golden'), false,
+    '非 queued 层缺 when 必须直接不合格');
+  assert.strictEqual(c.Game.events.pickFor(s, 'golden'), null,
+    '该 scripted 不可占死 main/scripted 通道');
+});
+// 修复环 R1-I2 钉测: onSettle 冷却环修剪分支(js/events.js:58-59)淘汰序=FIFO 挤最老.
+test('events: onSettle 连续 9 条不同 ambient, recentEvents 恰为最后 8 条(最老被挤)', () => {
+  const c = loadEv(); const s = c.Game.state.createInitialState(1);
+  const ids = ['r1','r2','r3','r4','r5','r6','r7','r8','r9'];
+  ids.forEach(id => c.Game.events.onSettle(s, {},
+    {id:id, layer:'ambient', when:{}, scene:{lines:['a']}, choices:[]}));
+  assert.strictEqual(s.recentEvents.length, 8);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(s.recentEvents)),
+    ['r2','r3','r4','r5','r6','r7','r8','r9']);
+  assert.strictEqual(s.recentEvents.indexOf('r1'), -1, '最老 r1 应被 FIFO 挤出');
+});
 
 module.exports = { cases };
