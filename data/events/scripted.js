@@ -4,7 +4,10 @@
   root.Game = root.Game || {};
   root.Game.data = root.Game.data || {};
   function ev(id, location, slot, week, once, sceneLines, choices) {
+    // Task 6 / R-P2-4：引擎新契约读顶层 when（rules.evalWhen）；where 保留不删，
+    // 作既有 e2e 走查测试的数据锚点（D-P2-9 修订口径）。when = where 的等价镜像。
     return { id: id, layer: 'scripted',
+             when: { week: week, slot: slot, location: location, once: once },
              where: { location: location, slot: slot, week: week, once: once },
              scene: { bg: null, portrait: null, lines: sceneLines },
              choices: choices };
