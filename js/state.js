@@ -22,6 +22,13 @@
       history: [],
       attendance: {},
       intel: [],
+      eventQueue: [],
+      recentEvents: [],
+      weekAmbientCount: 0,
+      weekAcademicLoad: 0,
+      examWindow: 0,
+      rngCounter: 0,
+      lastReturnHour: -1,
       appointments: []
     };
   }

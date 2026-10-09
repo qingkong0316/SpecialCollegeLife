@@ -14,6 +14,12 @@
     FATIGUE_CAP: 80,
     ENERGY_BASE: 100,              // 精力上限基数（总纲 §4.1/§4.2）
     ENERGY_CAP_DIVISOR: 2,         // 精力上限 = ENERGY_BASE − 疲劳/ENERGY_CAP_DIVISOR
+    AMBIENT_WEEK_CAP: 6,           // 每周 ambient 事件上限（D-P2 治理）
+    AMBIENT_COOLDOWN: 8,           // 同 id ambient 冷却时段数
+    ATTR_CAP: [0, 10],             // 属性钳制区间
+    AFFECTION_CAP: [0, 100],       // 好感钳制区间
+    SAVE_KEY: 'ucls:save:v1',      // localStorage 存档键
+    SAVE_VERSION: 1,               // 存档 schema 版本
     HARDNESS_SLOTS: { soft: 0.5, normal: 1.0, lab: 1.5, hard: 2.0 },
     TEXT_SPEED: { slow: 1, mid: 3, fast: 8, off: 0 },  // 每 tick 出字数；off=整句即出
     TEXT_TICK_MS: 33,                                  // 打字机帧间隔

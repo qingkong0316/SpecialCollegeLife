@@ -47,4 +47,27 @@ test('state: P1a 新字段存在且可 JSON 往返', () => {
   assert.deepStrictEqual(JSON.parse(JSON.stringify(clone)), clone); // 纯 JSON 可序列化
 });
 
+test('state: P2 事件引擎字段存在且为纯 JSON 默认值', () => {
+  const c = H.makeContext(); H.load(c, 'data/config.js'); H.load(c, 'js/state.js');
+  const s = c.Game.state.createInitialState(7);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(s.eventQueue)), []);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(s.recentEvents)), []);
+  assert.strictEqual(s.weekAmbientCount, 0);
+  assert.strictEqual(s.weekAcademicLoad, 0);
+  assert.strictEqual(s.examWindow, 0);
+  assert.strictEqual(s.rngCounter, 0);
+  assert.strictEqual(s.lastReturnHour, -1);
+});
+
+test('config: P2 常数就位', () => {
+  const c = H.makeContext(); H.load(c, 'data/config.js');
+  const cfg = c.Game.data.config;
+  assert.strictEqual(cfg.AMBIENT_WEEK_CAP, 6);
+  assert.strictEqual(cfg.AMBIENT_COOLDOWN, 8);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(cfg.ATTR_CAP)), [0, 10]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(cfg.AFFECTION_CAP)), [0, 100]);
+  assert.strictEqual(cfg.SAVE_KEY, 'ucls:save:v1');
+  assert.strictEqual(cfg.SAVE_VERSION, 1);
+});
+
 module.exports = { cases };
