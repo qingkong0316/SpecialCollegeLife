@@ -13,6 +13,8 @@
 
 /* 对话区:占屏主体,点击推进 */
 .scene { background: var(--panel); border-radius: 10px; padding: 16px; min-height: 38vh; }
+/* 场景底图:路径由 js/ui.js 经 assets/manifest.js 内联写入行内样式;本文件保持零外链 */
+.scene.has-bg { background-size: cover; background-position: center; background-blend-mode: multiply; }
 .scene-lines { font-size: 1.06rem; margin: 0 0 12px; white-space: pre-wrap; }
 .choices { display: flex; flex-direction: column; gap: 8px; }
 button {

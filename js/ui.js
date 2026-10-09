@@ -57,6 +57,25 @@
       wrap.appendChild(fill); barStats.appendChild(wrap); bars[k] = fill;
     });
 
+    // ---- 场景底图(占位美术接入,W-美术) ----
+    // 仅当 Game.assets 注册表存在时生效;测试 vm 环境不加载 assets/manifest.js 则整段跳过,UI 行为不变。
+    var bgShownKey = null;
+    function syncSceneBg() {
+      var a = G.assets;
+      if (!a || !a.manifest) return;
+      var key = a.bgKeyForLocation ? a.bgKeyForLocation(state.location) : ('bg-' + state.location);
+      var entry = key && a.manifest[key];
+      if (entry && entry.kind === 'image') {
+        if (bgShownKey !== key) {
+          panelScene.style.backgroundImage = 'url("' + entry.path + '")'; // 显式路径,file:// 可解析
+          bgShownKey = key;
+        }
+      } else if (bgShownKey) {
+        panelScene.style.backgroundImage = '';
+        bgShownKey = null;
+      }
+    }
+
     // ---- 打字机 ----
     function chars() { return cfg.TEXT_SPEED[state.flags.ui.speed || cfg.DEFAULT_TEXT_SPEED]; }
     function cycleSpeed() {
@@ -230,11 +249,11 @@
     }
 
     function render() {
-      renderStatus(); renderStats(); renderSettings();
+      renderStatus(); renderStats(); renderSettings(); syncSceneBg();
       var planning = !state.ended && phase === 'plan';
       panelMap.className = 'map-grid' + (planning ? '' : ' off');
       panelActs.className = 'actions' + (phase === 'scene' ? ' off' : '');
-      panelScene.className = 'scene' + (phase === 'scene' ? '' : ' off');
+      panelScene.className = 'scene' + (bgShownKey ? ' has-bg' : '') + (phase === 'scene' ? '' : ' off');
       btnNextLine.className = 'next-line' + (phase === 'scene' ? '' : ' off');
       btnAdvance.className = 'advance' + (phase === 'scene' ? ' off' : '');
       if (phase !== 'scene') clear(boxChoices);
