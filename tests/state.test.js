@@ -57,6 +57,7 @@ test('state: P2 事件引擎字段存在且为纯 JSON 默认值', () => {
   assert.strictEqual(s.examWindow, 0);
   assert.strictEqual(s.rngCounter, 0);
   assert.strictEqual(s.lastReturnHour, -1);
+  assert.strictEqual(s.lastEventSeg, '', '同段闸纯 JSON 字符串标记（D-P2-21，终审 I4 补字段）');
 });
 
 test('config: P2 常数就位', () => {

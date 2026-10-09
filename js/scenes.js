@@ -7,12 +7,9 @@
   'use strict';
   function boot() {
     var G = root.Game;
-    // once 位形兼容(Task 6 数据迁移产物):scripted 在 when.once,main 层 fixture 在
-    // 顶层 ev.once,旧形数据在 where.once。消费判定只在写入侧做;events.consumed()
-    // 门(R-P2-6a 收敛口径)只认 consumedEvents 成员资格,两侧位形不必逐一对齐。
-    function onceFlag(ev) {
-      return !!(ev.once || (ev.when && ev.when.once) || (ev.where && ev.where.once));
-    }
+    // once 位形判定改单源（终审 I3）：Game.events.onceFlag——顶层||when||where 三位形，
+    // 与本文件迁移前自持口径逐字一致；本文件不再留第二套判定式。载入契约保证
+    // events.js 先于本文件装载（index.html/各测试装载清单同款）。
     function pick(state, slotName) {
       return G.events.pickFor(state, slotName);
     }
@@ -20,7 +17,7 @@
       G.effects.apply(state, effects);   // 原子全集与三原子语义见 effects.js(差分对拍过)
     }
     function consume(state, ev) {
-      if (onceFlag(ev) && state.consumedEvents.indexOf(ev.id) < 0)
+      if (G.events.onceFlag(ev) && state.consumedEvents.indexOf(ev.id) < 0)
         state.consumedEvents.push(ev.id);
       G.dialogue.markRead(state, ev.id);
     }

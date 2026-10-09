@@ -172,7 +172,7 @@ test('ui: 活体 state JSON 往返(flags.ui 经交互更新后仍可序列化)',
 });
 
 // Task 9: dev 抽屉存/读档按钮。修复环后 mountUI 已载 save.js+fakeStore:此处按钮走通也不炸。
-test('ui: dev 抽屉存/读档按钮存在,存储缺席时点击软失败不炸', () => {
+test('ui: dev 抽屉存/读档按钮存在,在场存储下点击不炸(修复环后 mountUI 已接 fakeStore,走的是在场路径)', () => {
   const { c, api } = mountUI();
   const ui = c.document.getElementById('app');
   const toggle = dom.findButton(ui, '结算明细');

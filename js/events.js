@@ -22,6 +22,11 @@
     function cooling(state, ev) {
       return ev.layer === 'ambient' && state.recentEvents.indexOf(ev.id) >= 0;
     }
+    // once 位形判定单源（终审 I3）：顶层 || when || where 三位形，与 scenes.js 迁移前
+    // 自持口径逐字一致——scenes.consume 与本文件 seedMainline 都改调此函数，不留第二套码路。
+    function onceFlag(ev) {
+      return !!(ev.once || (ev.when && ev.when.once) || (ev.where && ev.where.once));
+    }
     function eligible(ev, state, slotName) {
       if (consumed(state, ev) || cooling(state, ev)) return false;
       // R-P2-4b 防御闸（审查修复环 R1-I1）：若无顶层 when 字段，
@@ -81,8 +86,37 @@
       }
       return cand[cand.length - 1];
     }
+    // 同段闸（终审 I4，D-P2-21，总纲 §6.1"一段最多一发"= config SLOT_EVENT_MAX:1）：
+    // state 记纯 JSON 字符串标记 lastEventSeg='w-d-slot|id'（week/day/slot 全同即同段）。
+    // 同段重复调 pickFor → 幂等复返首抽事件、不二次烧 rng、不再出队；破闸两路——
+    // ①clock 推进使段标识自然变化（无需 clock 侧改动），②标记内 id 已进
+    // consumedEvents（既有"结算后即时复抽"测试面/语义保留，闸释放重抽）。
+    // 闸在引擎 pickFor 侧，ui.js 自动抽事件呈现路径零改动（D-P2-21 注记）。
+    // SLOT_EVENT_MAX>1 的泛化"段内第 n 发"语义属 P3+；P2 常数钉死 1，非 1 时闸停用。
+    function segMark(state, slotName) {
+      return state.week + '-' + state.day + '-' + slotName;
+    }
+    function gated(state, slotName, list) {
+      if (cfg().SLOT_EVENT_MAX !== 1) return null;
+      var m = state.lastEventSeg;
+      if (!m || typeof m !== 'string') return null;
+      var sep = m.indexOf('|');
+      if (sep < 0 || m.slice(0, sep) !== segMark(state, slotName)) return null;
+      var id = m.slice(sep + 1);
+      if (state.consumedEvents.indexOf(id) >= 0) { state.lastEventSeg = ''; return null; }
+      for (var i = 0; i < list.length; i++)
+        if (list[i].id === id) return list[i];
+      state.lastEventSeg = '';   // 池已变/悬空标记：同样破闸，不静默复放
+      return null;
+    }
     function pickFor(state, slotName) {
       var list = pool();
+      var held = gated(state, slotName, list);
+      if (held) return held;
+      var mark = function (ev) {
+        if (ev) state.lastEventSeg = segMark(state, slotName) + '|' + ev.id;
+        return ev;
+      };
       if (state.eventQueue.length) {
         var id = state.eventQueue.shift();
         for (var i = 0; i < list.length; i++)
@@ -90,15 +124,17 @@
             // R-P2-4a：队列兑现=已解锁(D-P2)，直接返回事件对象、跳过 when 判定；
             // 严禁原地改写共享数据对象的 layer（Game.data.* 跨局共享），故不做
             // list[i].layer='queued' 突变。
-            return list[i];
+            return mark(list[i]);
           }
+        // 悬空 id 容忍（见 effects.js queueEvent 注）：查无此事件即静默出队，
+        // 继续走分层抽取（既有运行期语义，静态拦截归 checker missing-event-ref）。
       }
       var top = firstTier(state, slotName, list, ['main', 'scripted']);
-      if (top) return top;
+      if (top) return mark(top);
       var npc = firstTier(state, slotName, list, ['npc']);
-      if (npc) return npc;
+      if (npc) return mark(npc);
       if (state.weekAmbientCount >= cfg().AMBIENT_WEEK_CAP) return null;
-      return ambientPick(state, slotName, list);
+      return mark(ambientPick(state, slotName, list));
     }
     function onSettle(state, log, ev) {
       if (!ev || ev.layer !== 'ambient') return;
@@ -126,8 +162,9 @@
     // 跨周时触发(state.week≥2),无法在 week1 首个 pick 前注入,而 mn-001 的 when 与
     // 文案锁死 week1——必发只能落在 step 尾每步调用的独立 seed。语义守恒:seed 只排队、
     // 不抽取、不烧 rng(step 不自动抽事件,pre-flight#7);events 缺席/空池零副作用。
-    // 数据驱动不硬编码 id:扫 eventsMain 的 main 层 once 事件(once 位形兼容顶层/when,
-    // 同 scenes.onceFlag 口径),when.week 覆盖当前周即候补。
+    // 数据驱动不硬编码 id:扫 eventsMain 的 main 层 once 事件(once 位形走本文件
+    // onceFlag 单源,顶层||when||where 三位形,终审 I3 收口——旧"同 scenes.onceFlag
+    // 口径"的第二套判定式已删)。when.week 覆盖当前周即候补。
     // 防重双闸:consumedEvents 成员资格(兑现后经 Task7 消费链闭合,不再复注)
     //          + eventQueue 成员资格(未兑现前不重复入队)。
     function seedMainline(state) {
@@ -135,7 +172,7 @@
       for (var i = 0; i < list.length; i++) {
         var ev = list[i];
         if (ev.layer !== 'main') continue;
-        if (!(ev.once || (ev.when && ev.when.once))) continue;
+        if (!onceFlag(ev)) continue;
         if (state.consumedEvents.indexOf(ev.id) >= 0) continue;
         if (state.eventQueue.indexOf(ev.id) >= 0) continue;
         var wk = ev.when && ev.when.week;
@@ -145,6 +182,7 @@
     }
     G.events = { pool: pool, pickFor: pickFor, onSettle: onSettle,
                  onWeekEnd: onWeekEnd, eligible: eligible, seedMainline: seedMainline,
+                 onceFlag: onceFlag,   // 终审 I3：once 位形判定单源，scenes.consume 改调
                  // brief Produces 面：供测试直接注入候选的 ambient 抽样入口
                  __ambientPick: ambientPick };
   }

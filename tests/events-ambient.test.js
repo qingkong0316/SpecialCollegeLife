@@ -20,6 +20,7 @@ function run(c, s, pool, n) {
   const hits = {};
   for (var i = 0; i < n; i++) {
     s.consumedEvents = []; s.recentEvents = []; s.weekAmbientCount = 0;
+    s.lastEventSeg = '';   // 同段闸(D-P2-21)破闸：单 state 连抽 n 段需手动等效 clock 推进（终审 I4 测试适配）
     c.Game.data.ambient = pool();
     const ev = c.Game.events.pickFor(s, 'golden');
     hits[ev.id] = (hits[ev.id] || 0) + 1;
@@ -79,6 +80,7 @@ test('ambient: 同 seed 同序列两次抽 → id 序列逐位一致,且每次�
     const out = [];
     for (var i = 0; i < 30; i++) {
       s.consumedEvents = []; s.recentEvents = []; s.weekAmbientCount = 0;
+      s.lastEventSeg = '';   // 同段闸破闸（D-P2-21，run() 同款适配）
       c.Game.data.ambient = mk();
       out.push(c.Game.events.pickFor(s, 'golden').id);
     }

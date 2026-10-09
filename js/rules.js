@@ -30,7 +30,10 @@
       if (when.week && !(state.week >= when.week[0] && state.week <= when.week[1]))
         reasons.push('week=' + state.week + ' not in ' + when.week[0] + '-' + when.week[1]);
       if (when.slot && !inSet(slotName, when.slot))
-        reasons.push('slot=' + slotName + ' not in ' + when.slot.join(','));
+        // 终审 Minor（join 地雷一行类型防）：when.slot 若为畸形字符串，旧式
+        // when.slot.join(',') 必抛 TypeError——String() 化后数组文本逐字不变
+        // （Array.toString 即 join(',')），字符串不再抛，仅落 reason。
+        reasons.push('slot=' + slotName + ' not in ' + String(when.slot));
       if (when.location && !inSet(state.location, when.location))
         reasons.push('location=' + state.location);
       if (when.attrs) Object.keys(when.attrs).forEach(function (key) {

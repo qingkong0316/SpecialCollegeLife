@@ -29,6 +29,7 @@
       examWindow: 0,
       rngCounter: 0,
       lastReturnHour: -1,
+      lastEventSeg: '',            // 同段闸纯 JSON 标记 'w-d-slot|id'（D-P2-21，终审 I4）
       appointments: []
     };
   }

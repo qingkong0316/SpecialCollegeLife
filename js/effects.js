@@ -50,6 +50,9 @@
           var r = rel(state, a.addAffection[0]);
           r.affection = clamp(r.affection + a.addAffection[1], fc[0], fc[1]);
         } else if (a.queueEvent) {
+          // 悬空 queueEvent id 运行期容忍（终审 Minor，拦截职责在 checker 静态面
+          // missing-event-ref）：只入队不校验；pickFor 队列兑现查无此 id 时静默
+          // 出队、照常走分层抽取，运行期永不因坏引用抛。
           state.eventQueue.push(a.queueEvent);
         } else if (a.revealNpc) {
           rel(state, a.revealNpc).met = true;

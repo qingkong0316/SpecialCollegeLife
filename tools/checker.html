@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>大学生活模拟器 — 内容引用校验器</title>
-  <!-- 零逻辑壳：全部校验判断在 js/checker.js；本页只做 载入 → 调 checkAll → 逐条渲染。 -->
+  <!-- 零逻辑壳：全部校验判断与中文翻译在 js/checker.js；本页只做 载入 →
+       调 checkAll/explainAll（+warnings）→ 逐条渲染（spec §3.6 三项结果）。 -->
   <style>
     body { font-family: system-ui, sans-serif; margin: 1.5rem; }
     .ok { color: #1a7f37; } .bad { color: #b91c1c; } .warn { color: #92400e; }
@@ -14,7 +15,7 @@
   <h1>内容引用校验</h1>
   <div id="out"><p>载入中…</p></div>
 
-  <!-- 数据（index 同款清单） -->
+  <!-- 数据（事件与 world 消费面全量） -->
   <script src="../data/config.js"></script>
   <script src="../data/courses.js"></script>
   <script src="../data/locations.js"></script>
@@ -23,29 +24,32 @@
   <script src="../data/events/main.js"></script>
   <script src="../data/events/ambient.js"></script>
 
-  <!-- 引擎（index 同款清单，去 ui.js/scenes.js/dialogue.js；checker 不依赖呈现层） -->
+  <!-- 引擎（终审 Minor 裁剪清单：checker 不依赖的 js 模块已移除——
+       rng/schedule/map/economy/fatigue/activities/save/main 共 8 行；本壳只调
+       checkAll/explain/explainAll，不跑抽取与结算。state.js 不裁：explain 入口的
+       "开局态"必须走 Game.state.createInitialState 单源，裁掉就得在壳里手造
+       state 对象——那才是壳侧第二套真源，比多载一行更糟。
+       clock(SLOTS)/rules(evalWhen)/effects(ATTR_KEYS)/events(pool) 为 checkAll
+       硬依赖，fail-loud 装载链。checker.js 不进 index.html，只在壳侧装载(D-P2-17)。 -->
   <script src="../js/state.js"></script>
-  <script src="../js/rng.js"></script>
   <script src="../js/clock.js"></script>
   <script src="../js/content.js"></script>
-  <script src="../js/schedule.js"></script>
-  <script src="../js/map.js"></script>
-  <script src="../js/economy.js"></script>
-  <script src="../js/fatigue.js"></script>
-  <script src="../js/activities.js"></script>
   <script src="../js/rules.js"></script>
   <script src="../js/effects.js"></script>
   <script src="../js/events.js"></script>
-  <script src="../js/save.js"></script>
-  <script src="../js/main.js"></script>
   <script src="../js/checker.js"></script>
 
+  <h2>逐事件未触发解释（开局态 · morning 段）</h2>
+  <div id="out-explain"><p>载入中…</p></div>
+
   <script>
-  // 渲染壳：无分支判断（校验判定全在 Game.checker.checkAll），只用
+  // 渲染壳：无分支判断（校验判定与中文翻译全在 Game.checker），只用
   // createElement/textContent，禁 innerHTML。
   document.addEventListener('DOMContentLoaded', function () {
     var out = document.getElementById('out');
+    var outEx = document.getElementById('out-explain');
     out.textContent = '';
+    outEx.textContent = '';
     function el(cls, text) {
       var d = document.createElement('div');
       d.className = cls;
@@ -55,17 +59,22 @@
     var locs = {}, acts = {};
     Game.data.locations.forEach(function (l) { locs[l.id] = l; });
     Game.data.activities.forEach(function (a) { acts[a.id] = a; });
-    var world = { locations: locs, activities: acts, events: Game.events.pool() };
-    var errs = Game.checker.checkAll(Game.events.pool(), world);
+    var pool = Game.events.pool();
+    var world = { locations: locs, activities: acts, events: pool };
+    var errs = Game.checker.checkAll(pool, world);
     errs.warnings.forEach(function (wn) {
       out.appendChild(el('warn', 'warning ' + wn.code + ': ' + wn.id + ' — ' + wn.msg));
     });
-    if (!errs.length) {
-      out.appendChild(el('ok', '全部事件引用校验通过'));
-      return;
-    }
+    if (!errs.length) out.appendChild(el('ok', '全部事件引用校验通过'));
     errs.forEach(function (e) {
       out.appendChild(el('bad', e.code + ': ' + e.id + ' — ' + e.msg));
+    });
+    // spec §3.6 三项结果之 explain 入口（终审 I1）：逐事件对开局态跑 explain，
+    // 渲染中文 reason 列表——Game.checker.explainAll 已把逐条 reason 翻译为
+    // "中文头 + 原文回显"，壳只做 map+渲染，零判断逻辑。
+    var opening = Game.state.createInitialState(1);
+    Game.checker.explainAll(pool, opening, 'morning').forEach(function (row) {
+      outEx.appendChild(el('', row.id + '：' + row.reasons.join('；')));
     });
   });
   </script>

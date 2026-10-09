@@ -28,6 +28,7 @@ test('events: 优先级 queue > main > npc', () => {
   const ev = c.Game.events.pickFor(s, 'golden');
   assert.strictEqual(ev.id, 'q9');                     // queue 头优先，且不再判 when(D-P2 队列=已解锁)
   s.eventQueue = [];
+  s.lastEventSeg = '';   // 同段闸(D-P2-21)破闸：本测试单 state 连验两条通道，手动等效 clock 推进破闸
   assert.strictEqual(c.Game.events.pickFor(s, 'golden').id, 'm1');
 });
 test('events: scripted 层并入 main 优先级,数组序先到先得', () => {
@@ -43,6 +44,7 @@ test('events: npc 层在 main 之后 ambient 之前', () => {
   c.Game.data.eventsMain = [{id:'m', layer:'main', when:{}, once:true, scene:{lines:['a']}, choices:[]}];
   c.Game.data.ambient = [];
   assert.strictEqual(c.Game.events.pickFor(s, 'golden').id, 'm');
+  s.lastEventSeg = '';   // 同段闸(D-P2-21)破闸：换池复抽需新段语义，手动等效 clock 推进
   c.Game.data.eventsMain = [];
   c.Game.data.ambient = [{id:'amb1', layer:'ambient', when:{}, scene:{lines:['a']}, choices:[]}];
   assert.strictEqual(c.Game.events.pickFor(s, 'golden').id, 'amb1');
@@ -151,6 +153,49 @@ test('events: onSettle 连续 9 条不同 ambient, recentEvents 恰为最后 8 �
   assert.deepStrictEqual(JSON.parse(JSON.stringify(s.recentEvents)),
     ['r2','r3','r4','r5','r6','r7','r8','r9']);
   assert.strictEqual(s.recentEvents.indexOf('r1'), -1, '最老 r1 应被 FIFO 挤出');
+});
+
+test('events: onceFlag 单源导出——顶层||when||where 三位形逐字口径(终审 I3,scenes/seedMainline 共用)', () => {
+  const c = loadEv();
+  const F = c.Game.events.onceFlag;
+  assert.strictEqual(typeof F, 'function', 'events.js 须导出 onceFlag(单源,scenes.consume 改调)');
+  assert.strictEqual(F({ once: 1 }), true);
+  assert.strictEqual(F({ when: { once: 1 } }), true);
+  assert.strictEqual(F({ where: { once: 1 } }), true);   // 旧形位(三位形与 scenes 现口径逐字一致)
+  assert.strictEqual(F({}), false);
+  assert.strictEqual(F({ when: { once: 0 } }), false);
+});
+test('events: config SLOT_EVENT_MAX=1 进治理常数(终审 I4,§6.1 一段最多一发)', () => {
+  const c = loadEv();
+  assert.strictEqual(c.Game.data.config.SLOT_EVENT_MAX, 1);
+});
+test('events: 同段闸 D-P2-21——同段二次 pickFor 幂等复返同 id 且不二次烧 rng;跨段复抽正常', () => {
+  const c = loadEv(); const s = c.Game.state.createInitialState(3);
+  c.Game.data.ambient = ['a','b','c','d','e'].map(id =>
+    ({ id:id, layer:'ambient', when:{}, weight:1, scene:{lines:['x']}, choices:[] }));
+  const ev1 = c.Game.events.pickFor(s, 'golden');
+  assert.ok(ev1, '首抽应中 ambient');
+  const rc = s.rngCounter;
+  assert.ok(rc > 0, '首抽应烧 rng');
+  const ev2 = c.Game.events.pickFor(s, 'golden');        // 同段(week/day/slot 全同)重复调
+  assert.strictEqual(ev2.id, ev1.id, '同段复返同一事件(幂等)');
+  assert.strictEqual(s.rngCounter, rc, '幂等复返不二次烧 rng');
+  assert.strictEqual(typeof s.lastEventSeg, 'string', '段标记为纯 JSON 字符串');
+  assert.strictEqual(s.lastEventSeg.indexOf('1-1-golden|'), 0, 'w-d-slot 拼接前缀');
+  s.day = 2;                                            // clock 推进式破闸(比较标记即自然破)
+  const ev3 = c.Game.events.pickFor(s, 'golden');
+  assert.ok(ev3, '跨段应重新抽取');
+  assert.strictEqual(s.rngCounter, rc + 1, '跨段复抽再烧恰一次 rng');
+});
+test('events: 同段闸消费释放——stashed 事件进 consumedEvents 后同段可复抽(既有消费即复抽面不回归)', () => {
+  const c = loadEv(); const s = c.Game.state.createInitialState(3);
+  c.Game.data.scripted = [{id:'g1', layer:'scripted', when:{}, once:true,
+                           scene:{lines:['a']}, choices:[]}];
+  assert.strictEqual(c.Game.events.pickFor(s, 'golden').id, 'g1');
+  assert.strictEqual(c.Game.events.pickFor(s, 'golden').id, 'g1', '未消费:同段幂等复返');
+  s.consumedEvents.push('g1');
+  assert.strictEqual(c.Game.events.pickFor(s, 'golden'), null,
+    '已消费:闸释放后正常重抽(g1 被消费门拦下 → null)');
 });
 
 module.exports = { cases };

@@ -76,4 +76,15 @@ test('rules: once/weight 字段被忽略不判', () => {
   const c = loadRules(); const s = st(c);
   assert.strictEqual(c.Game.rules.evalWhen({once:true, weight:5}, s, 'golden').ok, true);
 });
+test('rules: 畸形 slot 字符串不抛——reason 构造 String() 化(终审 Minor join 地雷排雷)', () => {
+  const c = loadRules(); const s = st(c);
+  // when.slot 为字符串(Task2 移交地雷):旧实现 reason 拼接 when.slot.join(',') 必抛 TypeError。
+  // 排雷后:不抛、ok=false、reason 含实际值与列表文本(数组 String() 化即 join(',') 逐字同文)。
+  const r = c.Game.rules.evalWhen({ slot: 'golden' }, s, 'midday');
+  assert.strictEqual(r.ok, false);
+  assert.ok(r.reasons.join('|').indexOf('not in golden') >= 0, JSON.stringify(r.reasons));
+  const a = c.Game.rules.evalWhen({ slot: ['golden', 'midday'] }, s, 'morning');
+  assert.ok(a.reasons.join('|').indexOf('not in golden,midday') >= 0, JSON.stringify(a.reasons));
+});
+
 module.exports = { cases };

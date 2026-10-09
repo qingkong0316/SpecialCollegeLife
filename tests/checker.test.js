@@ -180,4 +180,88 @@ test('checker: 现网 warnings 零钉 + ATTR_KEYS 单源来自 effects.js', () =
                          { academic: 1, network: 1, experience: 1, self: 1, selfreliance: 1 });
 });
 
+// ── 整枝终审修复波（Important 1/2 + Minor 批）──────────────────
+test('checker: scene.portrait 与 scene.bg 同款 manifest 检查(终审 I2a,裁定并入 manifest-gap)', () => {
+  const c = loadCk();
+  const evs = [{ id: 'pt1', layer: 'main', when: {},
+                 scene: { bg: 'bg-a', portrait: 'p-ghost', lines: ['a', 'b'] },
+                 choices: [{ text: 'x', reply: { lines: ['一', '二'] }, effects: [] }] }];
+  // manifest 缺席 → 同 bg 口径跳过（spec §3.6：本分支没有 W-美术时仍可跑）
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(
+    c.Game.checker.checkAll(evs, c.world()))), []);
+  // manifest 在场、只有 bg → scene.portrait 缺键报 manifest-gap
+  c.Game.assets = { manifest: { 'bg-a': { path: 'a.png' } } };
+  assert.ok(c.Game.checker.checkAll(evs, c.world())
+    .some(e => e.code === 'manifest-gap' && e.msg === 'p-ghost'));
+  // portrait 键在场 → 零 error（与 bg 同判据，不误伤）
+  c.Game.assets = { manifest: { 'bg-a': { path: 'a.png' }, 'p-ghost': { path: 'p.png' } } };
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(
+    c.Game.checker.checkAll(evs, c.world()))), []);
+  delete c.Game.assets;
+});
+test('checker: when.attrs 键 ∉ {stress}∪ATTR_KEYS → bad-attr-key(终审 I2b 静默失效闸,复用既有 code)', () => {
+  const c = loadCk();
+  // 拼错的属性/资源键在运行期走 numOf→undefined → 条件永不满足且零报错——
+  // 静默失效必须静态面拦截。
+  const codes = codesOf(c, mkEv({ when: { attrs: { acedmic: '>=1' } } }));
+  assert.ok(codes.indexOf('bad-attr-key') >= 0, JSON.stringify(codes));
+  const codes2 = codesOf(c, mkEv({ when: { attrs: { money: '>=100' } } }));
+  assert.ok(codes2.indexOf('bad-attr-key') >= 0, 'money 属资源键,when.attrs 白名单不含(终审裁定 {stress}∪五维)');
+  // 合法口径不误伤：五维键与 stress 键均可
+  const ok = codesOf(c, mkEv({ when: { attrs: { stress: '<=80', academic: '>=1' } } }));
+  assert.strictEqual(ok.length, 0, JSON.stringify(ok));
+});
+test('checker: when.flags 引用的 flag 必须曾被池内事件写入 → missing-flag-ref(终审 I2c,spec §3.6 引用型 flag)', () => {
+  const c = loadCk();
+  // 口径（report 注明）：spec §3.6 "引用型 flag 的 id 存在"裁定为——when.flags（含 ! 取反）
+  // 引用的 flag 名，必须 ∈ 传入池全部事件 effects 原子的 flag/setFlag 写入名集合。
+  const writer = { id: 'f-w', layer: 'main', when: {}, choices: [
+    { text: 'a', reply: { lines: ['一', '二'] },
+      effects: [{ setFlag: 'f_set' }, { flag: 'f_plain' }] }] };
+  const good = { id: 'f-g', layer: 'main', when: { flags: { f_set: true, '!f_plain': true } },
+                 choices: [{ text: 'a', reply: { lines: ['一', '二'] }, effects: [] }] };
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(
+    c.Game.checker.checkAll([writer, good], c.world()))), [], '池内有写入的引用必须零错');
+  const ghost = { id: 'f-b', layer: 'main', when: { flags: { f_ghost: true, '!f_ghost2': true } },
+                  choices: [{ text: 'a', reply: { lines: ['一', '二'] }, effects: [] }] };
+  const got = c.Game.checker.checkAll([writer, ghost], c.world());
+  assert.strictEqual(got.filter(e => e.code === 'missing-flag-ref').length, 2,
+    JSON.stringify(got));  // ! 取反同样按裸名对账
+});
+test('checker: explain 缺顶层 when → 头部中文 reason(终审 Minor6,与 R-P2-4b 抽取闸对齐)', () => {
+  const c = loadCk();
+  const s = c.Game.state.createInitialState(1);
+  const rs = c.Game.checker.explain({ id: 'n0', layer: 'main', choices: [] }, s, 'golden');
+  assert.strictEqual(rs.length, 1, JSON.stringify(rs));
+  assert.ok(rs[0].indexOf('缺顶层 when') >= 0 && rs[0].indexOf('引擎不抽') >= 0, rs[0]);
+});
+test('checker: explainAll 逐事件对开局态出中文 reason 行(终审 I1,壳只 map+渲染)', () => {
+  const c = loadCk();
+  const s = c.Game.state.createInitialState(1); s.week = 12;
+  const rows = c.Game.checker.explainAll([
+    { id: 'x1', layer: 'main', when: { week: [2, 9] }, choices: [] },
+    { id: 'x2', layer: 'main', choices: [] }
+  ], s, 'golden');
+  assert.strictEqual(rows.length, 2);
+  assert.strictEqual(rows[0].id, 'x1');
+  assert.ok(rows[0].reasons.join('|').indexOf('周数') >= 0, JSON.stringify(rows[0]));    // 中文头
+  assert.ok(rows[0].reasons.join('|').indexOf('week=12') >= 0, JSON.stringify(rows[0])); // 条件名与实际值(§5 brief)
+  assert.ok(rows[1].reasons.join('|').indexOf('缺顶层 when') >= 0);
+});
+test('checker: effects/clock 装载链缺席 → fail-loud 即抛(终审 Minor,兜底枚举已删)', () => {
+  // ATTR_FALLBACK/SLOT_FALLBACK 删除：装载链必先行，缺依赖不再静默走兜底表。
+  const noFx = H.makeContext();
+  ['data/config.js', 'js/clock.js', 'js/state.js', 'js/rules.js', 'js/events.js',
+   'data/locations.js', 'data/activities.js'].forEach(f => H.load(noFx, f));
+  H.load(noFx, 'js/checker.js');
+  assert.throws(() => noFx.Game.checker.checkAll([], { locations: {}, activities: {} }),
+                /ATTR_KEYS/);
+  const noClk = H.makeContext();
+  ['data/config.js', 'js/state.js', 'js/rules.js', 'js/effects.js', 'js/events.js',
+   'data/locations.js', 'data/activities.js'].forEach(f => H.load(noClk, f));
+  H.load(noClk, 'js/checker.js');
+  assert.throws(() => noClk.Game.checker.checkAll([], { locations: {}, activities: {} }),
+                /SLOTS/);
+});
+
 module.exports = { cases };
