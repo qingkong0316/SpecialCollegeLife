@@ -213,6 +213,17 @@
         if (!s) return;
         Object.keys(state).forEach(function (k) { delete state[k]; });
         Object.keys(s).forEach(function (k) { state[k] = s[k]; });
+        // flags 兜底:旧档/外部档可能缺 flags 或 flags.ui——renderSettings/cycleSpeed/chars
+        // 都直读 state.flags.ui.speed,缺席会抛;默认速度走 cfg.DEFAULT_TEXT_SPEED。
+        state.flags = s.flags || {};
+        state.flags.ui = state.flags.ui || { speed: cfg.DEFAULT_TEXT_SPEED };
+        // 呈现态重置(修复环:scene 演到一半读档,afterPlay/选项/timer 是旧场景 closure,
+        // 不清会把已弃流程继续跑完造成双结算):停表、断回调、phase 回 plan、清选项、清明细。
+        stopTimer();
+        afterPlay = null;
+        devEntries.length = 0;
+        clear(boxChoices);
+        phase = state.ended ? 'ended' : 'plan';
         render();
       }));
       devEntries.slice(-30).forEach(function (log) {

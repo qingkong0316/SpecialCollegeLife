@@ -6,14 +6,22 @@ const dom = require('./fake-dom');
 const cases = [];
 function test(name, fn){ cases.push([name, fn]); }
 
+function fakeStore() {
+  const m = {};
+  return { getItem: k => (k in m ? m[k] : null),
+           setItem: (k, v) => { m[k] = String(v); },
+           removeItem: k => { delete m[k]; },
+           _dump: m };
+}
 function mountUI() {
   const c = H.makeContext();
   const doc = dom.makeDom();
   c.document = doc;                     // 无 setInterval:打字机走"点击补全"路径(P-e)
+  c.localStorage = fakeStore();         // Task 9 修复环:ctx 挂 fakeStore,dev 存/读档真走通
   ['data/config.js','data/courses.js','data/locations.js','data/activities.js',
    'data/events/scripted.js','js/state.js','js/rng.js','js/clock.js','js/content.js',
    'js/schedule.js','js/map.js','js/economy.js','js/fatigue.js','js/activities.js',
-   'js/dialogue.js','js/rules.js','js/effects.js','js/events.js','js/scenes.js','js/main.js','js/ui.js'].forEach(f => H.load(c, f));
+   'js/dialogue.js','js/rules.js','js/effects.js','js/events.js','js/scenes.js','js/save.js','js/main.js','js/ui.js'].forEach(f => H.load(c, f));
   return { c, doc: doc.getElementById('app'), api: c.Game.ui };
 }
 function tapLine(ui) {
@@ -163,7 +171,7 @@ test('ui: 活体 state JSON 往返(flags.ui 经交互更新后仍可序列化)',
   assert.strictEqual(round.flags.ui.speed, api.state.flags.ui.speed);  // 跨 realm 只比值(vm 上下文原型不同)
 });
 
-// Task 9: dev 抽屉存/读档按钮。vm 无 localStorage 且未载 save.js——点击走缺席/软失败路径,不炸即过。
+// Task 9: dev 抽屉存/读档按钮。修复环后 mountUI 已载 save.js+fakeStore:此处按钮走通也不炸。
 test('ui: dev 抽屉存/读档按钮存在,存储缺席时点击软失败不炸', () => {
   const { c, api } = mountUI();
   const ui = c.document.getElementById('app');
@@ -175,6 +183,62 @@ test('ui: dev 抽屉存/读档按钮存在,存储缺席时点击软失败不炸'
   dom.findButton(ui, '存档').click();      // vm 无 localStorage:软失败
   dom.findButton(ui, '读档').click();      // null → 不动作
   assert.ok(true);
+});
+
+// ---- Task 9 修复环第 1 轮 ----
+// 引用保持钉测:存档→改活体 money→点读档→api.state 仍是挂载时同一引用、money 回滚、
+// 读档后"推进本段"的 step 作用在同一对象上(history 增长)。
+test('ui: 存→读档引用保持——api.state 同一对象、money 回滚、读档后 step 同对象生效', () => {
+  const { c, api } = mountUI();
+  const ui = c.document.getElementById('app');
+  const st = api.state;
+  st.courses = [];
+  st.resources.money = 999;
+  dom.findButton(ui, '结算明细').click();          // 开 dev 抽屉
+  dom.findButton(ui, '存档').click();
+  st.resources.money = 1;                          // 篡改活体账本
+  dom.findButton(ui, '读档').click();
+  assert.strictEqual(api.state, st, '读档后 Game.ui.state 必须仍是挂载时同一引用');
+  assert.strictEqual(st.resources.money, 999, 'money 应回滚到存档值');
+  const before = st.history.length;
+  dom.findButton(ui, '图书馆主馆').click();
+  dom.findButtonExact(ui, '自习').click();
+  dom.findButton(ui, '推进本段').click();
+  assert.strictEqual(st.history.length, before + 1, '读档后 step 应作用于同一对象');
+  assert.strictEqual(api.state, st);
+});
+
+// scene 中读档的呈现态重置钉:旧事件选项必须被清空(防 afterPlay 残留双结算)。
+test('ui: scene 中读档重置呈现态——旧事件选项清空,不再残留可点的 choice 按钮', () => {
+  const { c, api } = mountUI();
+  const ui = c.document.getElementById('app');
+  const s = api.state;
+  s.courses = []; s.location = 'dorm'; s.week = 2; s.day = 7; s.slot = 3;  // golden: sc-001
+  s.flags.ui.speed = 'off';
+  dom.findButton(ui, '结算明细').click();
+  dom.findButton(ui, '存档').click();              // 存于进 scene 之前
+  dom.findButton(ui, '推进本段').click();          // 命中 sc-001 → scene 态
+  drainScene(c, ui);                               // 放完台词出选项
+  assert.ok(dom.findButton(ui, '点杯奶茶压一压'), '前置: 应出 sc-001 选项');
+  dom.findButton(ui, '读档').click();              // scene 中读档
+  assert.ok(!dom.findButton(ui, '点杯奶茶压一压'), '读档后旧事件选项应被清空(phase 回 plan)');
+});
+
+// 灌回 flags 兜底钉:存档缺 flags(手造)→ 读档后速度按钮不抛、speed 回默认。
+test('ui: 读档 flags 兜底——存档缺 flags 时读档后速度点击不抛且回默认速度', () => {
+  const { c, api } = mountUI();
+  const ui = c.document.getElementById('app');
+  const st = api.state;
+  st.courses = [];
+  const saved = JSON.parse(JSON.stringify(st));
+  delete saved.flags;                              // 模拟缺 flags 的旧档/外部档
+  c.localStorage.setItem('ucls:save:v1',
+    JSON.stringify({ version: c.Game.data.config.SAVE_VERSION, state: saved }));
+  dom.findButton(ui, '结算明细').click();
+  assert.doesNotThrow(() => dom.findButton(ui, '读档').click());
+  assert.strictEqual(st.flags.ui.speed, c.Game.data.config.DEFAULT_TEXT_SPEED,
+    'flags 缺失应兜底为默认打字速度');
+  assert.doesNotThrow(() => dom.findButton(ui, '速度').click());
 });
 
 module.exports = { cases };
