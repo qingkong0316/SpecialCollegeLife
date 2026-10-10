@@ -1097,7 +1097,6 @@ test('resolve：具体优先 → 兜底恒达 → minFails 硬闸覆盖 → 数�
   s.courseGrades.math = { score: 96, gpa: 4, fail: false, bonus: 0 };
   s.courseGrades.art = { score: 88, gpa: 4, fail: false, bonus: 0 };
   assert.strictEqual(G.endings.resolve(s, list).id, 'specific');
-  assert.strictEqual(s.endingId, 'specific');
   const s2 = S();
   s2.courseGrades.math = { score: 50, gpa: 0, fail: true, bonus: 0 };
   s2.courseGrades.eng = { score: 40, gpa: 0, fail: true, bonus: 0 };
@@ -1229,7 +1228,6 @@ test('resolve：具体优先 → 兜底恒达 → minFails 硬闸覆盖 → 数�
           if (matches(sorted[i], d, state)) { hit = sorted[i]; break; }
       }
       if (!hit) hit = builtinFallback();
-      state.endingId = hit.id;
       return hit;
     }
     G.endings = { dims: dims, resolve: resolve, builtinFallback: builtinFallback,
