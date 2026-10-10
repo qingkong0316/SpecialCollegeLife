@@ -41,9 +41,35 @@
         return { cramming: true, cap: Math.round(full * cfg().CRAM_PREP_CAP) };
       return { cramming: false, cap: full };
     }
+    // D-P3a-16：考试事件 id 命名 = 'mn-exam-<mid|final>-<courseId>'（Task11 数据工厂同式）。
+    // 主循环出分驱动：期中第 8 周、期末第 18 周把「已选未考」课程按课序排队。
+    // 双闸同 events.seedMainline（consumedEvents + eventQueue 成员资格）；
+    // enrolled 闸守 242 基线（persona 直写 courses 的旧 headless 路零扰动）。
+    // 数据缺席（vm 旧清单/Task11 前）查无此 id 静默——queue 兑现侧本就容忍悬空。
+    function settlePending(state) {
+      if (!state.enrolled) return;
+      var phase = state.week === G.clock.WEEKS ? 'final' : (state.week === 8 ? 'mid' : null);
+      if (!phase) return;
+      var list = (G.data.eventsMain || []).concat(G.data.scripted || []);
+      state.courses.forEach(function (cid) {
+        var id = 'mn-exam-' + phase + '-' + cid;
+        if (state.consumedEvents.indexOf(id) >= 0) return;
+        if (state.eventQueue.indexOf(id) >= 0) return;
+        if (!list.some(function (e) { return e.id === id; })) return;
+        state.eventQueue.push(id);
+      });
+    }
+    // 治理记账入口（main.step 尾调，守卫风格同 events）。零抽样：不碰 rngCounter。
+    function onStep(state) {
+      if (state.attrs.stress > state.peakStress) state.peakStress = state.attrs.stress;
+      state.placesSeen[state.location] = true;
+      state.examWindow = inWindow(state.week) ? 1 : 0;
+      settlePending(state);
+    }
     G.exams = { prepPct: prepPct, gpaOf: gpaOf, failCount: failCount,
                 inWindow: inWindow, cramInfo: cramInfo,
-                enrolledCourse: enrolledCourse };
+                enrolledCourse: enrolledCourse,
+                onStep: onStep, settlePending: settlePending };
   }
   root.Game = root.Game || {};
   boot();

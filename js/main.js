@@ -25,6 +25,7 @@
         state.history.push({ w: state.week, d: day, s: slot, category: 'vacant', activityId: null });
       }
       state.pendingAction = null;
+      state.pendingTarget = null;   // D-P3a-6：目标与行动同步清空（settle 尾，spec §2.2）
       state.settledCount = (state.settledCount || 0) + 1;
       var after = snap(state);
       return { week: state.week, day: day, slot: slot, category: category, activityId: activityId,
@@ -51,6 +52,9 @@
           try { G.save.auto(state); } catch (e) { /* 存储不可用:静默跳过 */ }
         }
       }
+      // P3a 治理挂点（同 events 守卫风格：模块缺席零副作用，vm 旧清单兼容）：
+      // peakStress/placesSeen/examWindow 记账 + 期中/期末出分队列注入（D-P3a-11/16）。
+      if (G.exams && G.exams.onStep) G.exams.onStep(state);
       // R-P2-8a 周初必发=eventQueue 注入(详见 events.js seedMainline 注释)。每步尾调用:
       // step 不自动抽事件,seed 只排队不兑现(兑现由调用方 pickFor 驱动),段数/rng 语义零变化;
       // events 模块缺席 / 空池时恒等(缺席守卫 + 数据驱动扫描)。

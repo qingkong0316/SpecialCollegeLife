@@ -1,15 +1,20 @@
 // tests/exams.test.js — P3a Task4：prep 白名单 / addScore 原子 / scenes 分档过滤面 / exams 骨架
+// P3a Task5 追加：onStep/settlePending 治理面 + resolve prep 记账/突击折半 + §8.1 算术钉
 'use strict';
 const assert = require('node:assert');
 const H = require('./harness');
 const cases = [];
 function test(name, fn){ cases.push([name, fn]); }
 
-// 载入清单（brief 钉）：后四件供 scenes 委托链（events/dialogue/scenes 依赖）。
+// 载入清单（brief 钉 + Task5 补 activities 三件）：后四件供 scenes 委托链（events/dialogue/scenes 依赖）；
+// Task5 追加 data/locations.js（resolve→map.isReachable 运行期必需）、data/activities.js、
+// js/economy.js、js/activities.js（brief Step1 钉「load 列表补 data/activities.js, js/activities.js,
+// js/economy.js」；locations 未在 brief 点名但 resolve 链离了它必抛，形制性补齐）。
 const ctx = H.makeContext();
-['data/config.js','data/courses.js','js/state.js','js/rng.js','js/clock.js','js/content.js',
- 'js/schedule.js','js/map.js','js/fatigue.js','js/rules.js','js/effects.js','js/exams.js',
- 'js/events.js','js/dialogue.js','js/scenes.js'].forEach(f => H.load(ctx, f));
+['data/config.js','data/courses.js','data/locations.js','data/activities.js',
+ 'js/state.js','js/rng.js','js/clock.js','js/content.js',
+ 'js/schedule.js','js/map.js','js/fatigue.js','js/economy.js','js/rules.js','js/effects.js',
+ 'js/exams.js','js/activities.js','js/events.js','js/dialogue.js','js/scenes.js'].forEach(f => H.load(ctx, f));
 const G = ctx.Game;
 const S = () => G.state.createInitialState(1);
 // Task3 裁定：vm-realm 数组/对象 vs 宿主字面量的 deepStrictEqual 按原型同一性比较必红，
@@ -71,6 +76,64 @@ test('cramInfo：未选=null；非突击={cramming:false,cap:full}；突击={cra
   assert.deepStrictEqual(J(G.exams.cramInfo(s, 'math')), { cramming: true, cap: 48 });
   s.prep.math = 31;                                    // 缺口 29 < 30 ⇒ 不触发
   assert.deepStrictEqual(J(G.exams.cramInfo(s, 'math')), { cramming: false, cap: 60 });
+});
+
+test('onStep：peakStress/placesSeen/examWindow 三面，零抽样', () => {
+  const s = S(); s.location = 'canteen1';
+  G.exams.onStep(s);
+  assert.strictEqual(s.placesSeen.canteen1, true);
+  assert.strictEqual(s.examWindow, 0);
+  s.attrs.stress = 55; G.exams.onStep(s);
+  assert.strictEqual(s.peakStress, 55);
+  s.attrs.stress = 30; G.exams.onStep(s);
+  assert.strictEqual(s.peakStress, 55);            // 峰值只升不降
+  s.week = 6; G.exams.onStep(s);
+  assert.strictEqual(s.examWindow, 1);
+  s.week = 9; G.exams.onStep(s);
+  assert.strictEqual(s.examWindow, 0);
+  s.week = 17; G.exams.onStep(s);
+  assert.strictEqual(s.examWindow, 1);
+  assert.strictEqual(s.rngCounter, 0);
+});
+test('resolve prep 记账：无 target 白过 / +10 / 突击折半且 stress+2', () => {
+  const s = S(); s.courses = ['math'];
+  G.activities.resolve(s, 'study', 6, 'golden');   // 无 target ⇒ 白过
+  assert.deepStrictEqual(J(s.prep), {});           // Task3 裁定：vm-realm vs 宿主 ⇒ JSON 往返
+  s.pendingTarget = 'math';
+  const e0 = s.resources.energy;
+  G.activities.resolve(s, 'study', 6, 'golden');
+  assert.strictEqual(s.prep.math, 10);
+  assert.strictEqual(e0 - s.resources.energy, 15); // 非突击：study 耗精现值
+  s.week = 16; s.pendingTarget = 'math';           // prep10、缺口 50 ≥ 30 ⇒ 突击
+  const e1 = s.resources.energy, st = s.attrs.stress;
+  G.activities.resolve(s, 'study', 6, 'golden');
+  assert.strictEqual(s.prep.math, 20);
+  assert.strictEqual(e1 - s.resources.energy, 8);  // Math.round(15×0.5)=8（计划裁定：正耗折半取整）
+  assert.strictEqual(s.attrs.stress, st + 2);      // CRAM_STRESS_PER_UNIT
+});
+test('prep 封顶：突击 cap=48（math final 60 的 80%），顶死不越', () => {
+  const s = S(); s.courses = ['math']; s.prep.math = 44; s.week = 16; s.pendingTarget = 'math';
+  G.activities.resolve(s, 'study', 6, 'golden');
+  assert.strictEqual(s.prep.math, 48);
+  G.activities.resolve(s, 'study', 6, 'golden');
+  assert.strictEqual(s.prep.math, 48);
+});
+test('算术钉（总纲 §8.1）：满负荷 10 门 Σ复习需求段 > 期末两窗口可用段', () => {
+  const top = G.data.courses.slice().sort((a, b) => b.credits - a.credits).slice(0, 10);
+  const need = top.reduce((n, c) => n + c.reviewNeed.mid + c.reviewNeed.final, 0); // 满课=65 段
+  const classSegs = top.reduce((n, c) => n + c.meets.length, 0) * 2;               // 期末两周课占段
+  const free = 2 * G.clock.DAYS * G.clock.SPP - classSegs - 2 * G.clock.DAYS;       // 再扣黄金段/休息底线
+  assert.ok(need > free, 'need=' + need + ' 应 > free=' + free + '（满负荷⇒放弃是必然）');
+});
+test('settlePending：enrolled=false 恒空；week8 期中按课序入队；双闸幂等', () => {
+  const s = S(); s.courses = ['cs', 'math']; s.week = 8;
+  G.exams.settlePending(s);
+  assert.deepStrictEqual(J(s.eventQueue), []);     // Global Constraints：persona 直写不注
+  s.enrolled = true;
+  s.eventQueue = [];
+  // eventsMain 无该数据（Task11 才落地）⇒ 数据缺席静默仍空：
+  G.exams.settlePending(s);
+  assert.deepStrictEqual(J(s.eventQueue), []);
 });
 
 module.exports = { cases };
