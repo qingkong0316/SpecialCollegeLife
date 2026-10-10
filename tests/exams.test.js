@@ -12,6 +12,7 @@ function test(name, fn){ cases.push([name, fn]); }
 // js/economy.js」；locations 未在 brief 点名但 resolve 链离了它必抛，形制性补齐）。
 const ctx = H.makeContext();
 ['data/config.js','data/courses.js','data/locations.js','data/activities.js',
+ 'data/events/scripted.js','data/events/main.js',
  'js/state.js','js/rng.js','js/clock.js','js/content.js',
  'js/schedule.js','js/map.js','js/fatigue.js','js/economy.js','js/rules.js','js/effects.js',
  'js/exams.js','js/activities.js','js/events.js','js/dialogue.js','js/scenes.js'].forEach(f => H.load(ctx, f));
@@ -131,9 +132,13 @@ test('settlePending：enrolled=false 恒空；week8 期中按课序入队；双�
   assert.deepStrictEqual(J(s.eventQueue), []);     // Global Constraints：persona 直写不注
   s.enrolled = true;
   s.eventQueue = [];
-  // eventsMain 无该数据（Task11 才落地）⇒ 数据缺席静默仍空：
+  // Task11 A→B 内容改钉：本文件载入链已补 data/events/main.js（考试 28 条落地，
+  // 原注释「数据缺席静默仍空」为 Task11 前预制口径）——enrolled+week8 按课序注入，
+  // 再调一次走 eventQueue 成员资格闸证幂等。
   G.exams.settlePending(s);
-  assert.deepStrictEqual(J(s.eventQueue), []);
+  assert.deepStrictEqual(J(s.eventQueue), ['mn-exam-mid-cs', 'mn-exam-mid-math']);
+  G.exams.settlePending(s);
+  assert.deepStrictEqual(J(s.eventQueue), ['mn-exam-mid-cs', 'mn-exam-mid-math']);
 });
 
 test('settleExam：公式钉 + 微扰烧 1 + 幂等冻结', () => {
@@ -188,6 +193,56 @@ test('phase 冻结：mid 被 final 覆盖、mid 盖 mid 与 final 后任何事�
   const rc2 = s.rngCounter;
   G.exams.settleExam(s, { examFor: 'math', examPhase: 'mid' });
   assert.strictEqual(s.rngCounter, rc2);                   // final 后再来 mid 也不动
+});
+
+// ── Task11：事件数据工厂 + seedMainline enrolled 闸 + settleFromPhase 兜底 ──
+// brief Step1 三条钉逐字；仅 midW 一处按 Task3 裁定加 J() 形制（vm-realm 数组
+// vs 宿主字面量 deepStrictEqual 必红），断言语义不变。
+test('考试事件工厂契约：28 条 id 形制/once/gpaCap 满分/星课名挂 econs|writing', () => {
+  const ex = G.data.eventsMain.filter(e => e.id.indexOf('mn-exam-') === 0);
+  assert.strictEqual(ex.length, 28);                       // 14 门 × mid/final
+  ex.forEach(e => {
+    assert.ok(G.exams && e.examFor && e.examPhase, e.id);
+    assert.strictEqual(e.once, true);
+    assert.strictEqual(e.layer, 'main');
+    const c = G.data.courses.find(x => x.id === e.examFor);
+    assert.ok(c, e.id + ' 引用课存在');
+    e.choices.forEach(ch => {
+      assert.ok(ch.reply && ch.reply.lines.length >= 2 && ch.reply.lines.length <= 5, e.id);
+      (ch.effects || []).forEach(a => {
+        if (a.addScore) assert.strictEqual(a.addScore[0], e.examFor, e.id + ' addScore 必须本课');
+      });
+    });
+  });
+  const midW = ex.filter(e => e.examPhase === 'mid')[0].when.week;
+  assert.deepStrictEqual(J(midW), [8, 8]);
+});
+
+test('seedMainline enrolled 闸：enrolled=false 时考试/仪式事件永不入队（守 242 基线）', () => {
+  const s = G.state.createInitialState(1);
+  s.courses = ['math']; s.week = 8;
+  G.events.seedMainline(s);                                 // enrolled 未走 ⇒ 零注入
+  assert.strictEqual(s.eventQueue.filter(id => id.indexOf('mn-exam-') === 0).length, 0);
+  assert.strictEqual(s.eventQueue.indexOf('mn-grade-mid') < 0, true);
+  s.enrolled = true;
+  G.events.seedMainline(s);
+  assert.ok(s.eventQueue.indexOf('mn-exam-mid-math') >= 0, 'math 在选 ⇒ mid 注入');
+  assert.strictEqual(s.eventQueue.indexOf('mn-exam-mid-eng'), -1);   // eng 未选
+  assert.ok(s.eventQueue.indexOf('mn-grade-mid') >= 0);
+});
+
+test('settleFromPhase：只补未出 final 的选课；重复调用幂等', () => {
+  const s = G.state.createInitialState(3);
+  s.courses = ['math', 'eng']; s.enrolled = true;
+  s.prep.math = 60;
+  G.exams.settleFromPhase(s, 'mid');
+  assert.ok(s.courseGrades.math && s.courseGrades.math.phase === 'mid');
+  assert.ok(s.courseGrades.eng.phase === 'mid');
+  const rc = s.rngCounter;
+  G.exams.settleFromPhase(s, 'mid');                        // mid 盖 mid ⇒ 冻结零烧
+  assert.strictEqual(s.rngCounter, rc);
+  G.exams.settleFromPhase(s, 'final');
+  assert.strictEqual(s.courseGrades.math.phase, 'final');   // final 覆盖
 });
 
 module.exports = { cases };

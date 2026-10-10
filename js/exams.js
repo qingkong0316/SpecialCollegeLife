@@ -88,6 +88,13 @@
                                   fail: score < cfg().FAIL_SCORE, bonus: g.bonus || 0,
                                   phase: ev.examPhase };
     }
+    // 出分仪式兜底批量（D-P3a-16 headless 路）：把选课中尚未拿到本 phase 的课逐个出分。
+    // 冻结语义完全复用 settleExam（mid 盖 mid 不重烧、final 覆盖 mid）——本函数只是驱动器。
+    function settleFromPhase(state, phase) {
+      (state.courses || []).forEach(function (cid) {
+        settleExam(state, { examFor: cid, examPhase: phase });
+      });
+    }
     // 治理记账入口（main.step 尾调，守卫风格同 events）。零抽样：不碰 rngCounter。
     function onStep(state) {
       if (state.attrs.stress > state.peakStress) state.peakStress = state.attrs.stress;
@@ -98,7 +105,8 @@
     G.exams = { prepPct: prepPct, gpaOf: gpaOf, failCount: failCount,
                 inWindow: inWindow, cramInfo: cramInfo,
                 enrolledCourse: enrolledCourse,
-                onStep: onStep, settlePending: settlePending, settleExam: settleExam };
+                onStep: onStep, settlePending: settlePending, settleExam: settleExam,
+                settleFromPhase: settleFromPhase };
   }
   root.Game = root.Game || {};
   boot();

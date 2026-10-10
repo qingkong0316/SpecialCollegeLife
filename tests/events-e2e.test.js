@@ -55,7 +55,14 @@ loadGame().Game.data.scripted.forEach(function (proto) {
       assert.strictEqual(s.readNodes[proto.id], true);
       if (proto.where.once) {
         assert.ok(s.consumedEvents.indexOf(proto.id) >= 0);
-        assert.strictEqual(c.Game.scenes.pick(s, proto.where.slot[0]), null);
+        // Task11 A→B 内容改钉（D-P2-21 复验）：golden 段消费后复抽原钉 null
+        // （彼时 main 桶仅 week1 的 mn-001）；mn-002（once:false、week[1,18] 宽窗
+        // golden）入池后该位确定性终值变为 mn-002——"once 不复命中 proto 自身"语义
+        // 不变、决定论不变；非 golden 段终值维持 null。
+        const again = c.Game.scenes.pick(s, proto.where.slot[0]);
+        assert.strictEqual(again ? again.id : null,
+                           proto.where.slot[0] === 'golden' ? 'mn-002' : null,
+                           proto.id + ' 消费后复抽应落新确定性终值且不命中自身');
       }
       c.Game.main.step(s, {});                                   // 事件后能正常推进本段
       JSON.parse(JSON.stringify(s));

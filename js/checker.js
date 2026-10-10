@@ -36,8 +36,11 @@
     // brief ⚠ 裁定:伪 state 调 evalWhen 取 'unknown field' 前缀,已知字段的其他
     // reason(运行期数据差异)不计错。
     function pseudoState() {
+      // Task11 形制补齐：P3a 起 when.prep 经 rules.evalWhen→Game.exams.prepPct 读
+      // state.prep——伪 state 缺 prep 键时全装载 ctx（endings.test 同时载 exams+checker）
+      // 必抛 TypeError。prep:{} 后 pct=0，prep 条件只落 reason 不报错（零判定语义不变）。
       return { week: 0, slot: 0, location: '', resources: {}, attrs: {},
-               flags: {}, npcRelations: {}, lastReturnHour: -1 };
+               flags: {}, npcRelations: {}, lastReturnHour: -1, prep: {} };
     }
     function isNumArr2(a) {
       return Array.isArray(a) && a.length === 2 &&

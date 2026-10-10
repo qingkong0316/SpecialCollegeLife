@@ -29,7 +29,11 @@ test('钉: scripted when.once——applyChoice 消费后进 consumedEvents，复
   c.Game.scenes.applyChoice(s, ev, 0);
   assert.ok(s.consumedEvents.indexOf('sc-001') >= 0,
     'when.once 的 scripted 事件 applyChoice 后必须进 consumedEvents');
-  assert.strictEqual(c.Game.scenes.pick(s, 'golden'), null,
+  // Task11 A→B 内容改钉：main 桶 mn-002（once:false、golden 宽窗 [1,18]）入池后，
+  // 隔离面 golden 消费复抽的确定性终值由 null 变为 mn-002；once 门语义（sc-001
+  // 不再命中）不变——见 task-11-report 观察点复验表。
+  const again = c.Game.scenes.pick(s, 'golden');
+  assert.strictEqual(again && again.id, 'mn-002',
     '消费后复抽不得重触发 sc-001（R-P2-6a：once 位形在 when 下也要被门掉）');
 });
 
@@ -43,7 +47,10 @@ test('钉: main 层 mn-001 顶层 once——第 1 周触发一次后复抽返回
   assert.strictEqual(ev.id, 'mn-001', 'scripted 置空后 week1 任意段应命中 mn-001');
   c.Game.scenes.applyChoice(s, ev, 0);
   assert.ok(s.consumedEvents.indexOf('mn-001') >= 0);
-  assert.strictEqual(c.Game.scenes.pick(s, 'golden'), null,
+  // Task11 A→B 内容改钉：mn-002（once:false golden 宽窗）入 main 桶后，week1 同段
+  // 复抽确定性终值 null→mn-002；once 的 mn-001 本身仍被成员资格门拦下，不重触发。
+  const again = c.Game.scenes.pick(s, 'golden');
+  assert.strictEqual(again && again.id, 'mn-002',
     'once 的 mn-001 结算后同周后续段不得重触发');
 });
 
@@ -53,7 +60,10 @@ test('钉: 消费门只看 consumedEvents 成员资格——id 在册即拦，�
   const s = c.Game.state.createInitialState(1);
   s.location = 'dorm'; s.week = 2;
   s.consumedEvents.push('sc-001');               // 模拟写入侧已判定应消费（applyChoice/consume/onSettle 三写入口都只在 once 语义下写）
-  assert.strictEqual(c.Game.scenes.pick(s, 'golden'), null);
+  // Task11 A→B 内容改钉：在册的 sc-001 被成员资格门拦下后，golden 隔离段确定性
+  // 复抽终值 null→mn-002（once:false 宽窗常驻，非拦截对象）。
+  const again = c.Game.scenes.pick(s, 'golden');
+  assert.strictEqual(again && again.id, 'mn-002');
 });
 
 test('钉: applyChoice reply 校验先于一切状态变更（Task 3 移交 M-3 口径）', () => {

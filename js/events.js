@@ -173,6 +173,11 @@
         var ev = list[i];
         if (ev.layer !== 'main') continue;
         if (!onceFlag(ev)) continue;
+        // P3a Global Constraint「headless 兼容」：persona 直写 courses（enrolled=false）
+        // 的旧 headless 路不得被考试事件改写终态——含 examFor 的事件（考试 28 条）与
+        // 出分仪式（gradePhase 键，grade 依赖考试语义）只认 enrollment.settle 成功路径。
+        if ((ev.examFor || ev.gradePhase) && state.enrolled !== true) continue;
+        if (ev.examFor && (state.courses || []).indexOf(ev.examFor) < 0) continue;
         if (state.consumedEvents.indexOf(ev.id) >= 0) continue;
         if (state.eventQueue.indexOf(ev.id) >= 0) continue;
         var wk = ev.when && ev.when.week;

@@ -66,6 +66,9 @@ test('ui: 空闲段——选地点→选行动→推进→history 更新', () =>
   const { c, api } = mountUI();
   const ui = c.document.getElementById('app');
   api.state.courses = [];                       // 全周空闲,聚焦主循环
+  api.state.week = 14;                          // Task11 内容移位：lib morning 在 w1-7 会被
+                                                // sc-k-*（w4-13 还有 sc-003）插播 scene 态、
+                                                // step 被挂起；出窗保「step 即记段」原语义
   const before = api.state.history.length;
   dom.findButton(ui, '图书馆主馆').click();
   dom.findButtonExact(ui, '自习').click();
@@ -212,6 +215,9 @@ test('ui: 存→读档引用保持——api.state 同一对象、money 回滚、
   const ui = c.document.getElementById('app');
   const st = api.state;
   st.courses = [];
+  st.week = 14;                                 // Task11 内容移位：同「空闲段」钉，避开
+                                                // w1-13 lib morning 的 sc-k/sc-003 插播
+                                                // （须先于存档，读档回放的即是此周）
   st.resources.money = 999;
   dom.findButton(ui, '结算明细').click();          // 开 dev 抽屉
   dom.findButton(ui, '存档').click();

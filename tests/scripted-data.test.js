@@ -14,10 +14,10 @@ function loadGame() {
 
 const SLOTS = ['morning','midday','evening_class','golden'];
 
-test('scripted: 恰好 10 条、id 唯一、layer 正确', () => {
+test('scripted: 恰好 24 条（P1b 10 + P3a 知识 14）、id 唯一、layer 正确', () => {
   const evs = loadGame().Game.data.scripted;
-  assert.strictEqual(evs.length, 10);
-  assert.strictEqual(new Set(evs.map(e => e.id)).size, 10);
+  assert.strictEqual(evs.length, 24);              // Task11 A→B 内容改钉：10→24（sc-k-* 工厂 14 条入池）
+  assert.strictEqual(new Set(evs.map(e => e.id)).size, 24);
   evs.forEach(e => assert.strictEqual(e.layer, 'scripted'));
 });
 
@@ -97,7 +97,8 @@ test('scripted: 每条有 layer=scripted 与 when,when 与 where 等价', () => 
 test('fixtures: 主线与氛围占位事件形制合规(reply 必填 2-5 行)', () => {
   const c = loadGame();
   const all = c.Game.data.eventsMain.concat(c.Game.data.ambient);
-  assert.strictEqual(c.Game.data.eventsMain.length, 1);
+  assert.strictEqual(c.Game.data.eventsMain.length, 32); // Task11 A→B 内容改钉：1→32
+                                                          // （mn-001 + 考试 28 + 出分仪式 2 + mn-002）
   assert.ok(c.Game.data.ambient.length >= 2);
   all.forEach(function (ev) {
     assert.ok(['main','ambient'].indexOf(ev.layer) >= 0, ev.id);
@@ -111,7 +112,7 @@ test('fixtures: 主线与氛围占位事件形制合规(reply 必填 2-5 行)', 
 // （events.js:26 防御闸在 Task 5 挡住缺 when 的现网数据；本测试用真实生产数据链路证明放行）。
 test('scripted: 补 when 后经 Game.events.eligible 放行(R-P2-4 防御闸活证据)', () => {
   const c = H.makeContext();
-  ['data/config.js','data/locations.js','data/events/scripted.js',
+  ['data/config.js','data/courses.js','data/locations.js','data/events/scripted.js',
    'js/state.js','js/rules.js','js/rng.js','js/events.js'].forEach(f => H.load(c, f));
   c.Game.data.scripted.forEach(function (ev) {
     const s = c.Game.state.createInitialState(1);
