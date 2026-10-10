@@ -141,4 +141,53 @@ test('E2E：假 DOM 镜像 UI —— mount(state) 结局面板文案非空且走
   assert.ok(texts.some(t => t.indexOf('重开一局') >= 0), 'D-P3a-14 重开钮在场');
 });
 
+test('钉 R-P3a-γ：抽面/队面双闸对称——enrolled=false 直取面永不出 mn-exam-*/mn-grade-*；enrolled=true 仅在选课出', () => {
+  // 直取面（G.scenes.pick→pickFor firstTier，经 eligible）与队列面（seedMainline 注队）
+  // 是 main 桶事件入场仅有的两条非队列路——Task11 只闸了队注入侧，本钉把两面一起锁死。
+  const c = loadFull(); const G = c.Game;
+  const reExam = /^mn-(exam|grade)-/;
+  // ① 负跑：enrolled=false + 全 14 门直写 courses（镜像旧 headless 路，缺陷最大面）。
+  //    scripted/ambient 置空隔离 main 桶（scenes-once 同手面），防宽窗 scripted 遮位。
+  G.data.scripted = []; G.data.ambient = [];
+  const s = G.state.createInitialState(2026);
+  s.courses = G.data.courses.map(x => x.id);
+  for (let week = 1; week <= G.clock.WEEKS; week++) {
+    s.week = week;
+    for (let day = 1; day <= G.clock.DAYS; day++) {
+      s.day = day;
+      for (let si = 0; si < G.clock.SLOTS.length; si++) {
+        const slot = G.clock.SLOTS[si];
+        s.location = ['dorm', 'lib', 'tea_street', 'hall', 'field'][(week * 7 + day + si) % 5];
+        const ev = G.scenes.pick(s, slot);
+        assert.ok(!ev || !reExam.test(ev.id),
+          'week' + week + ' day' + day + ' ' + slot + ' 直取面不得出考试/仪式: ' + (ev && ev.id));
+        if (ev) G.scenes.applyChoice(s, ev, 0);
+      }
+    }
+  }
+  // ② 队列面 Task11 闸仍在（零注入），两面同钉；enrolled=true 对照证明闸只认 enrolled。
+  const q = G.state.createInitialState(2026);
+  q.courses = G.data.courses.map(x => x.id); q.week = 8;
+  G.events.seedMainline(q);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(q.eventQueue)), [],
+    'enrolled=false seedMainline 应零注入（Task11 闸）');
+  const q2 = G.state.createInitialState(2026);
+  q2.enrolled = true; q2.courses = ['math']; q2.week = 8;
+  G.events.seedMainline(q2);
+  assert.ok(JSON.parse(JSON.stringify(q2.eventQueue)).indexOf('mn-exam-mid-math') >= 0,
+    'enrolled=true+在选课 seedMainline 正常注队（闸只认 enrolled，非一刀切）');
+  // ③ 正面扫面：enrolled=true+courses=['math'] week8——公开导出面 G.events.eligible 逐个扫，
+  //    math 期中合格，eng/psycho 被闸拦；再走公共抽面 scenes.pick 直取钉终值。
+  const t = G.state.createInitialState(7);
+  t.enrolled = true; t.courses = ['math']; t.week = 8; t.day = 1;
+  const byId = id => G.data.eventsMain.filter(e => e.id === id)[0];
+  const scan = id => JSON.parse(JSON.stringify(G.events.eligible(byId(id), t, 'midday')));
+  assert.strictEqual(scan('mn-exam-mid-math'), true, 'math 期中应合格（enrolled+在选课）');
+  assert.strictEqual(scan('mn-exam-mid-eng'), false, 'eng 未选须拦');
+  assert.strictEqual(scan('mn-exam-mid-psycho'), false, 'psycho 未选须拦');
+  const ev2 = G.scenes.pick(t, 'midday');
+  assert.strictEqual(ev2 && ev2.id, 'mn-exam-mid-math',
+    'week8 非 golden 段直取面应落 mn-exam-mid-math（唯一合格 main 桶候补）');
+});
+
 module.exports = { cases };
