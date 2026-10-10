@@ -13,7 +13,10 @@ function fakeStore() {
            removeItem: k => { delete m[k]; },
            _dump: m };
 }
-function mountUI() {
+// Task 10：mountUI(opts) 注入口。默认（无 opts）= 旧形制：已选课直落 plan、rngCounter 0。
+// opts.seed 给新局种子；opts.enrolledCourses 手工注课（跳过选课界面）。
+function mountUI(opts) {
+  opts = opts || {};
   const c = H.makeContext();
   const doc = dom.makeDom();
   c.document = doc;                     // 无 setInterval:打字机走"点击补全"路径(P-e)
@@ -21,7 +24,23 @@ function mountUI() {
   ['data/config.js','data/courses.js','data/locations.js','data/activities.js',
    'data/events/scripted.js','js/state.js','js/rng.js','js/clock.js','js/content.js',
    'js/schedule.js','js/map.js','js/economy.js','js/fatigue.js','js/activities.js',
-   'js/dialogue.js','js/rules.js','js/effects.js','js/events.js','js/scenes.js','js/save.js','js/main.js','js/ui.js'].forEach(f => H.load(c, f));
+   'js/dialogue.js','js/rules.js','js/effects.js','js/events.js','js/scenes.js',
+   'js/enrollment.js','js/exams.js','js/save.js','js/main.js','js/ui.js'].forEach(f => H.load(c, f));
+  const state = c.Game.state.createInitialState(opts.seed == null ? 1 : opts.seed);
+  state.flags.ui = { speed: c.Game.data.config.DEFAULT_TEXT_SPEED };
+  if (opts.enrolledCourses) {
+    state.enrolled = true;
+    state.courses = opts.enrolledCourses.slice();
+  } else if (opts.seed == null) {
+    // 旧形制：等价现网直落 plan——手工注课。pool() 首抽烧 1 次 counter（之后再调即读
+    // enrollPool 缓存，幂等零烧），随即三行还原「未抽样」零偏移基线（rngCounter=0、
+    // enrollPool=[]），既有走查钉的 ambient 序列不破。
+    state.enrolled = true;
+    state.courses = c.Game.enrollment.pool(state).slice(0, 4);
+    state.rngCounter = 0;
+    state.enrollPool = [];
+  }
+  c.Game.ui.mount(state);               // mountWith 同函数别名；旧形制调用点 mountUI() 不动
   return { c, doc: doc.getElementById('app'), api: c.Game.ui };
 }
 function tapLine(ui) {
@@ -239,6 +258,70 @@ test('ui: 读档 flags 兜底——存档缺 flags 时读档后速度点击不�
   assert.strictEqual(st.flags.ui.speed, c.Game.data.config.DEFAULT_TEXT_SPEED,
     'flags 缺失应兜底为默认打字速度');
   assert.doesNotThrow(() => dom.findButton(ui, '速度').click());
+});
+
+// ---- Task 10：开局选课界面 / study 目标 chip / 分档选项渲染 ----
+test('enroll 界面：未选课挂 phase=enroll，点钮投豆→确认→进 plan 且 state.enrolled', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 3 });        // 新形态：fresh 未选课局
+  assert.ok(dom.findButton(ui, '确认选课'), '首屏应见选课确认钮');
+  const rows = c.Game.enrollment.pool(api.state);
+  // 每行「投豆」钮每击重新取节点（renderEnroll 每次 click 重建 DOM），点 6 下 = 60 豆全额
+  // （10×60=600 超总额 ⇒ 确认先报错不落 state）
+  rows.forEach(id => { for (let i = 0; i < 6; i++) dom.findButton(ui, '投豆 ' + id).click(); });
+  dom.findButton(ui, '确认选课').click();
+  assert.strictEqual(api.state.enrolled, false, '超总额应整单拒绝');
+  // 投豆循环面 = 0,10,20,…,BEAN_BET_MAX(60) 七值一轮（步进 10）。brief 旧注释「再点 6 下
+  // 循环归零」在 BEAN_BET_MAX=60 下不成立（60 再点 1 下即归零），故卸豆按"点到 0 为止"
+  // 逐字表意，重试面按学分降序取非爆款 4 门（30/30/20/20 = 总额 100）：
+  // Σ=100 过总额闸；出窗的 __credits 拒绝会烧 1 次 counter ⇒ 中签线重抽，反复确认必收敛。
+  const betOf = id => { const t = dom.findButton(ui, '投豆 ' + id).textContent;
+                        return +t.slice(t.indexOf('：') + 1); };
+  const setBet = (id, want) => {
+    for (let i = 0; i < 7 && betOf(id) !== want; i++) dom.findButton(ui, '投豆 ' + id).click();
+  };
+  rows.forEach(id => setBet(id, 0));                       // 逐行卸到 0
+  const by = id => c.Game.enrollment.courseById(id);
+  const retry = rows.filter(id => by(id).popularity !== 'star')   // star 线 61 > 上限，必失
+                    .sort((x, y) => by(y).credits - by(x).credits);
+  const wantBet = {};
+  retry.forEach((id, i) => { wantBet[id] = i < 2 ? 30 : (i < 4 ? 20 : 0); });
+  for (let a = 0; a < 40 && !api.state.enrolled; a++) {
+    rows.forEach(id => setBet(id, wantBet[id] || 0));
+    dom.findButton(ui, '确认选课').click();
+  }
+  assert.strictEqual(api.state.enrolled, true, '卸豆重试后应可过窗');
+  assert.ok(api.state.courses.length > 0);
+  assert.ok(!dom.findButton(ui, '确认选课'), '确认后选课面板应撤下');
+});
+
+test('study 目标 chip：pendingAction=study 时课程 chip 在场', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  const s = api.state;
+  s.pendingAction = 'study';                               // renderTargets 只认 pendingAction
+  s.pendingTarget = 'math';
+  api.render();
+  const texts = [];
+  (function walk(n) { (n.children || []).forEach(k => { texts.push(k.textContent); walk(k); }); })(ui);
+  assert.ok(texts.indexOf('math') >= 0 && texts.indexOf('eng') >= 0, 'chip 行应列两门目标课');
+});
+
+test('分档选项渲染：prep 不足的选项 disabled 不可点，够档可选', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 7, enrolledCourses: ['math'] });
+  const s = api.state;
+  const mk = () => ({ id: 'x-render', layer: 'main',
+    scene: { lines: ['第一行。', '第二行。'] },
+    choices: [
+      { text: '稳的', reply: { lines: ['一', '二'] } },
+      { text: '冲的', when: { prep: { math: '>=90' } }, reply: { lines: ['一', '二'] } } ] });
+  const grab = () => { const out = [];
+    (function walk(n) { (n.children || []).forEach(k => { if (k.tag === 'button') out.push(k); walk(k); }); })(ui);
+    return out.filter(b => (b.textContent || '').indexOf('冲的') === 0); };
+  s.prep.math = 0;
+  api.__test.renderSceneFor(mk());
+  assert.ok(grab()[0].disabled, 'prep 0 ⇒ ≥90 档选项应 disabled 并标注"（准备不足）"');
+  s.prep.math = 60;                                        // 60/60 = 100% ≥ 90
+  api.__test.renderSceneFor(mk());
+  assert.ok(!grab()[0].disabled, '够档应可点');
 });
 
 module.exports = { cases };

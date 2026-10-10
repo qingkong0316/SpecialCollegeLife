@@ -8,14 +8,21 @@
   var POP_CN = { cold: '冷门', normal: '普通', hot: '热门', star: '爆款' };
   var DIM_CN = { academic: '学业', network: '关系', experience: '体验',
                  self: '自我', selfreliance: '自立' };
-  function mount() {
+  function mount(state, opts) {
     var doc = root.document;
     if (!doc) return;
+    opts = opts || {};
     var G = root.Game;
     var cfg = G.data.config;
-    var state = G.state.createInitialState(1);
-    state.flags.ui = { speed: cfg.DEFAULT_TEXT_SPEED };
-    var phase = 'plan';
+    // P3a：seed 时基（浏览器每局新种子；假 DOM/测试经 mountWith 注入定值 seed 或整份
+    // state，决定论不破——Date.now 只作浏览器种子入口，非抽样路径零烧 rngCounter）。
+    if (!state) {
+      state = G.state.createInitialState(opts.seed != null ? opts.seed : Date.now());
+      state.flags.ui = { speed: cfg.DEFAULT_TEXT_SPEED };
+    }
+    // 开局选课闸：enrollment 模块在场（index 接线在 Task 12）且未选课才挂 enroll 面。
+    var phase = (!G.enrollment || state.enrolled) ? 'plan' : 'enroll';
+    var bets = {};
     var timer = null, afterPlay = null, devEntries = [], devOpen = false, backlogOpen = false, devMsg = '';
 
     function el(tag, cls, text) {
@@ -100,7 +107,7 @@
     function slotName() { return G.clock.slotName(state); }
     function isClass() { return G.schedule.isOccupiedByCourse(state, state.day, slotName()); }
     function onAdvance() {
-      if (state.ended || phase === 'scene') return;
+      if (state.ended || phase === 'scene' || phase === 'enroll') return;
       var ev = isClass() ? null : G.scenes.pick(state, slotName());
       if (!ev) { doStep(); return; }
       phase = 'scene';
@@ -110,8 +117,12 @@
     }
     function renderChoices(ev) {
       clear(boxChoices);
+      var ok = {};
+      G.scenes.choiceWhen(state, ev, slotName()).forEach(function (x) { ok[x.idx] = 1; });
       ev.choices.forEach(function (ch, i) {
-        boxChoices.appendChild(btn('choice', ch.text, function () { choose(ev, i); }));
+        var b = btn('choice', ch.text, function () { choose(ev, i); });
+        if (!ok[i]) { b.disabled = true; b.textContent = ch.text + '（准备不足）'; }
+        boxChoices.appendChild(b);
       });
     }
     function choose(ev, i) {
@@ -186,10 +197,64 @@
         panelActs.appendChild(btn('act' + (state.pendingAction === id ? ' picked' : ''),
           a.name, function () {
             state.pendingAction = (state.pendingAction === id ? null : id);
+            if (id !== 'study' && id !== 'review') state.pendingTarget = null;
             render();
           }));
       });
       if (!any) panelActs.appendChild(el('p', 'hint', '该地点此段暂无可用行动——可直接推进，空着也是活。'));
+    }
+    // 投豆交互全走 button（假 DOM 无 input 面）：点一次 +10，到 BEAN_BET_MAX 归零循环。
+    // pool() 幂等缓存于 state.enrollPool（首抽烧 1 次 counter，本面反复重渲染不再抽样）。
+    function renderEnroll() {
+      clear(panelActs);
+      var pool = G.enrollment.pool(state);
+      panelActs.appendChild(el('p', 'hint', '开局抢课：总额 ' + cfg.BEANS_TOTAL +
+        ' 豆，单门上限 ' + cfg.BEAN_BET_MAX + '。爆款课线在 61 以上——抢不到也是剧情。'));
+      var sum = 0;
+      pool.forEach(function (id) {
+        var co = G.enrollment.courseById(id);
+        var b = bets[id] || 0; sum += b;
+        var row = el('div', 'enroll-row');
+        row.appendChild(el('span', 'enroll-info', co.name + '（' + co.credits + '学分·' +
+          POP_CN[co.popularity] + '·复习' + co.reviewNeed.final + '段）'));
+        row.appendChild(btn('enroll-bet', '投豆 ' + id + '：' + b, function () {
+          bets[id] = b + 10 > cfg.BEAN_BET_MAX ? 0 : b + 10;
+          render();
+        }));
+        panelActs.appendChild(row);
+      });
+      panelActs.appendChild(el('p', 'enroll-total', '已投 ' + sum + '/' + cfg.BEANS_TOTAL));
+      panelActs.appendChild(btn('enroll-confirm', '确认选课', function () {
+        var r = G.enrollment.settle(state, bets);
+        if (!r.ok) {
+          devMsg = '选课未生效：' + Object.keys(r.reasons).map(function (k) {
+            return k === '__total' || k === '__credits' ? r.reasons[k] : k + '：' + r.reasons[k];
+          }).join('；');
+          render();                            // 不落 phase——spec §3「报错停留，不动 state」
+          return;
+        }
+        phase = 'plan'; render();
+      }));
+      // enroll-err：拒绝原因同屏给一份 class='enroll-err'（devMsg 是给 dev 面板的同一文案）
+      if (devMsg && devMsg.indexOf('选课未生效') === 0) {
+        panelActs.appendChild(el('p', 'enroll-err', devMsg));
+      }
+    }
+    // D-P3a-6：复习目标课 chip。文案英文键属"课程 id 即契约"豁免面——chip 以 id 定位，
+    // 课程名已在选课/课表面汉化呈现。
+    function renderTargets() {
+      var a = state.pendingAction;
+      if (a !== 'study' && a !== 'review') return;
+      var row = el('div', 'targets');
+      row.appendChild(el('span', 'hint', '目标课：'));
+      (state.courses || []).forEach(function (id) {
+        row.appendChild(btn('target-chip' + (state.pendingTarget === id ? ' picked' : ''),
+          id, function () {
+            state.pendingTarget = (state.pendingTarget === id ? null : id);
+            render();
+          }));
+      });
+      panelActs.appendChild(row);
     }
     function renderClass() {
       clear(panelActs);
@@ -288,6 +353,12 @@
 
     function render() {
       renderStatus(); renderStats(); renderSettings();
+      if (phase === 'enroll') {
+        panelMap.className = 'map-grid off'; panelActs.className = 'actions';
+        panelScene.className = 'scene off'; btnNextLine.className = 'next-line off';
+        btnAdvance.className = 'advance off';
+        renderEnroll(); renderDev(); renderBacklog(); return;
+      }
       var planning = !state.ended && phase === 'plan';
       panelMap.className = 'map-grid' + (planning ? '' : ' off');
       panelActs.className = 'actions' + (phase === 'scene' ? ' off' : '');
@@ -299,9 +370,19 @@
       else {
         renderMap();
         if (isClass()) renderClass(); else renderActs();
+        renderTargets();
       }
       renderDev(); renderBacklog();
     }
+
+    // 测试注入口（假 DOM 走查专用）：直落一个场景的选项渲染终态。
+    G.ui.__test = { renderSceneFor: function (ev) {
+      phase = 'scene'; render(); clear(boxChoices);
+      // 假 DOM 无 setInterval：speed 0 直放全量台词，绕开打字机面，只验选项渲染终态
+      G.dialogue.start(ev.scene.lines, { speed: 0 });
+      while (!G.dialogue.done()) G.dialogue.advance();
+      renderChoices(ev);
+    } };
 
     G.ui.state = state;
     G.ui.render = render;
@@ -309,11 +390,13 @@
   }
 
   root.Game = root.Game || {};
-  root.Game.ui = { mount: mount };
+  root.Game.ui = { mount: mount, mountWith: mount };   // mountWith=显式注入口，同函数别名
 
   if (root.document) {
     if (root.document.readyState === 'loading') {
-      root.document.addEventListener('DOMContentLoaded', mount);
+      // 包一层：直接把 mount 交给 addEventListener 会把 Event 对象当 state 传入，
+      // 破坏 Date.now 新局分支（file:// 双击即玩铁律）——空参调用才走 seed 时基面。
+      root.document.addEventListener('DOMContentLoaded', function () { mount(); });
     } else {
       mount();
     }
