@@ -38,7 +38,10 @@ function enrollFlow(c, seed) {
   const by = id => c.Game.enrollment.courseById(id);
   // 贪心（P3b 形制）：在池非 required 且非 star 条目上运作（保底 14 学分自动在场并前置
   // 计窗），按学分/豆比降序（热门低学分优先），保底+中签合计出 30 上限即跳过；
-  // star 恒 0 投（线档 [61,100] 上界 100 > BEAN_BET_MAX 60 ⇒ 天然必失不投）。
+  // star 恒 0 投（Task2 R-P3b-γ 档 [61,100]→[45,65] 后「恒 0 投注」结论数学不变：
+  // 稳赢价=带上界 65 > BEAN_BET_MAX 60 ⇒ 稳赢价买不起，顶格 60 仍有 5/21 落空面 ⇒
+  // 贪心面照旧不投，「重注可争取」留给玩测面；抽签只对投注项烧 next，star 不投 ⇒
+  // 不触 star band ⇒ E2E 终态与线档位移前逐字节同，五终态钉不动）。
   const L = winPrice(c.Game.data.config);
   const bids = { cold: L.cold[1], normal: L.normal[1], hot: L.hot[1], star: L.star[1] };
   const order = P.filter(id => !by(id).required && by(id).popularity !== 'star')

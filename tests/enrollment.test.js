@@ -81,15 +81,16 @@ test('pool：10 门、恒含 3 star 且零保底 id、soft ≥1、缓存幂等�
   }
 });
 
-test('star 必失+保底兜窗钉（R-P3b-1/2）：50 投 star 恒不中；全失后 credits=14 仍过窗', () => {
+test('star 轻注必失+保底兜窗钉（R-P3b-1/γ）：40 投 star 恒不中；60 重注有中有落；全失后 credits=14 仍过窗', () => {
   for (let seed = 0; seed < 60; seed++) {
     const s = fresh(seed);
     const starIds = G.enrollment.pool(s).filter(id =>
       G.data.courses.find(c => c.id === id).popularity === 'star');
-    const bets = {}; bets[starIds[0]] = 50; bets[starIds[1]] = 50;   // 50+50=100 不过总额
+    const bets = {}; bets[starIds[0]] = 40; bets[starIds[1]] = 40;   // 40+40=80 不过总额
     const r = G.enrollment.settle(s, bets);
-    // P3b A→B：旧版此路 0 中签 ⇒ credits=0 出窗整单拒；保底 14 兜窗后恒 ok（简报
-    // Step3「保底池兜窗」明文，旧 else/__credits 分支作废）。
+    // P3b Task2 位移（简报 Step4.5）：旧钉 50 投恒失依据 star 线档 [61,100] 下界 61；
+    // R-P3b-γ 改 [45,65] 后 50≥45 不再恒失 ⇒ 注面 50→40（40<下界 45，数学恒失不破），
+    // 兜窗断言体逐字不动（保底 14 兜窗面与线档无关）。
     assert.strictEqual(r.ok, true, 'seed' + seed + ' 保底兜窗必过：' + JSON.stringify(r.reasons));
     assert.ok(r.enrolled.indexOf(starIds[0]) < 0);
     assert.ok(r.enrolled.indexOf(starIds[1]) < 0);
@@ -99,6 +100,21 @@ test('star 必失+保底兜窗钉（R-P3b-1/2）：50 投 star 恒不中；全�
     assert.strictEqual(s.enrolled, true);
     assert.deepStrictEqual(J(s.courses), REQ);
   }
+  // R-P3b-γ「重注可争取」正面面：60 ≥ 下界 45 ⇒ 顶格注可中——逐 seed 确定性扫描
+  // （line∈[45,65] 均匀，P(中|60)=16/21；实测 seed0..59 中 53 / 落 7（3,29,35,40,42,43,47），
+  // 中有落为必然 ⇒ 双向钉死，非「恒中」亦非「恒失」）。
+  let hits = 0, misses = 0;
+  for (let seed = 0; seed < 60; seed++) {
+    const s = fresh(seed);
+    const starIds = G.enrollment.pool(s).filter(id =>
+      G.data.courses.find(c => c.id === id).popularity === 'star');
+    const bets = {}; bets[starIds[0]] = 60;
+    const r = G.enrollment.settle(s, bets);
+    assert.strictEqual(r.ok, true);                        // 14+3 恒在窗内
+    if (J(r.enrolled).indexOf(starIds[0]) >= 0) hits++; else misses++;
+  }
+  assert.ok(hits > 0 && misses > 0,
+    '60 投 star 应有中有落（重注可争取）：hits=' + hits + ' misses=' + misses);
 });
 
 test('空投注合法化（简报钉③）：settle({}) ⇒ ok、courses=6 保底、credits 14 过窗', () => {
@@ -172,7 +188,8 @@ test('上限拒绝支可达钉（Fix-Ring R1 Important-1/2）：rng 下界 monke
   // （pool() 首查即返缓存 ⇒ 抽样路径不经被 patch 的 rng），把 G.rng.create 换成恒返
   // next≡0 的工厂 ⇒ 中签线 line=floor(0×(b1-b0+1))+b0 恰落 band 下界（cold 5 / normal
   // 10 / hot 15），bets 逐门取该下界恰值、注面恰 80 豆（≤ BEANS_TOTAL）⇒ 非 star 全中；
-  // star 下界 61 > BEAN_BET_MAX=60 恒失（本例 star 三条不投注 = 未申请，故 lost 为空）。
+  // star 三条本例不投注 = 未申请，故 lost 为空（Task2 R-P3b-γ 后 star 档 [45,65]，
+  // 旧「下界 61 > 上限 60 恒失」依据作废；本钉构造 ds_w/comp/dist 注 0，逐条复验无位移）。
   // 中签学分和 history3+cs3+psycho2+econs2+ml2+ds_l3+eng2=17，保底 14 ⇒ 全表 31 >
   // CREDITS_WINDOW[1]=30 ⇒ 顶破上限走上限拒绝支（审查 findings：此支为活路径，非「不可达」）。
   const sb = H.makeContext();

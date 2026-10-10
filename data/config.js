@@ -29,12 +29,16 @@
     DEFAULT_TEXT_SPEED: 'mid',
     // ---- P3a 抢课/考试/结局常数（spec §2，全部引擎侧可调） ----
     BEANS_TOTAL: 100,              // 投豆总额（总纲 §3.1）
-    BEAN_BET_MAX: 60,              // 单门投注上限（star 下界 61 ⇒ 必失；P3b star=ds_w/comp/dist）
+    BEAN_BET_MAX: 60,              // 单门投注上限（P3b star=ds_w/comp/dist；Task2 后
+                                   // star 下界 45≤60 ⇒ 顶格重注可争取中签）
     ENROLL_POOL_SIZE: 10,          // 池 = 非 required 可抢条目抽 10（P3b：star 三条恒进 + soft≥1 保证）
     CREDITS_WINDOW: [10, 30],      // 入选学分和窗口（R-P3a-α 下限修正；R-P3b-1 全表口径：
                                    // 保底 14 学分前置计入 ⇒ 保底池兜窗，空投注合法），超限整单拒绝
     POPULARITY_LINES: { cold: [5, 12], normal: [10, 18],
-                        hot: [15, 25], star: [61, 100] },  // 中签线档（R-P3a-α）
+                        hot: [15, 25],
+                        // R-P3b-γ（用户 2026-10-10 拍板「重注可争取」：star [61,100]→[45,65]，
+                        // 60 豆上限下 P(中)=P(line≤60)≈65%，线档其余调平归 P4）
+                        star: [45, 65] },  // 中签线档（R-P3a-α）
     STUDY_PREP_UNIT: 10,           // 1 段复习 = prep 十分位 +10（D-P3a-5）
     CRAM_FROM_WEEK: 16,            // 突击窗口起始周（总纲 §8.2）
     CRAM_GAP_RATIO: 0.5,           // 缺口 ≥ 50% 期末需求 ⇒ 突击成立

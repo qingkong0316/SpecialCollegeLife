@@ -92,7 +92,9 @@ test('config: P3a 抢课/考试/结局常数就位（spec §2，值逐字钉）'
   assert.strictEqual(cfg.ENROLL_POOL_SIZE, 10);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(cfg.CREDITS_WINDOW)), [10, 30]);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(cfg.POPULARITY_LINES)),
-    { cold: [5, 12], normal: [10, 18], hot: [15, 25], star: [61, 100] });
+    // Task2 R-P3b-γ：star [61,100]→[45,65]（用户拍板「重注可争取」，简报 Step1 明文
+    // config 数值位移，本值钉随之重校；其余线档不动，调平归 P4）。
+    { cold: [5, 12], normal: [10, 18], hot: [15, 25], star: [45, 65] });
   assert.strictEqual(cfg.STUDY_PREP_UNIT, 10);
   assert.strictEqual(cfg.CRAM_FROM_WEEK, 16);
   assert.strictEqual(cfg.CRAM_GAP_RATIO, 0.5);
