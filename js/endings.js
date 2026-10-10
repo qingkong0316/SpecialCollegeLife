@@ -90,6 +90,7 @@
     // 唯一硬性负面（spec §2.3「挂科≥2 ⇒ 覆盖」）：先扫 require.minFails 行，
     // 命中即返回（覆盖常规匹配）；否则具体优先（specSize 降序、同数保数据序）
     // 取第一个全满足者；空池/全不满足 ⇒ 内置兜底恒达，resolve 永不抛。
+    // R-P3a-β：resolve 为纯查询不写 state；endingId 写入归 Task9 main 挂点。
     function resolve(state, list) {
       var pool = list || (G.data && G.data.endings) || [];
       var d = dims(state);
@@ -112,7 +113,6 @@
           if (matches(sorted[i], d, state)) { hit = sorted[i]; break; }
       }
       if (!hit) hit = builtinFallback();
-      state.endingId = hit.id;
       return hit;
     }
     G.endings = { dims: dims, resolve: resolve, builtinFallback: builtinFallback,

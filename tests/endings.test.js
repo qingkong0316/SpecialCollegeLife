@@ -63,7 +63,7 @@ test('resolve：具体优先 → 兜底恒达 → minFails 硬闸覆盖 → 数�
   s.courseGrades.math = { score: 96, gpa: 4, fail: false, bonus: 0 };
   s.courseGrades.art = { score: 88, gpa: 4, fail: false, bonus: 0 };
   assert.strictEqual(G.endings.resolve(s, list).id, 'specific');
-  assert.strictEqual(s.endingId, 'specific');
+  assert.strictEqual(s.endingId, '');   // R-P3a-β 反向钉：resolve 纯查询，不写 endingId（写入归 Task9）
   const s2 = S();
   s2.courseGrades.math = { score: 50, gpa: 0, fail: true, bonus: 0 };
   s2.courseGrades.eng = { score: 40, gpa: 0, fail: true, bonus: 0 };
