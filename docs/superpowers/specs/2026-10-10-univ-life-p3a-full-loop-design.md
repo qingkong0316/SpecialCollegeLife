@@ -124,6 +124,18 @@
 | D-P3a-16 | 考试每门课一条 queued 事件（周初注入） | 复用 P2 seedMainline/冷却机制，不新增挂点 | 段数消耗 = 选课门数，8 门课占 8 段 |
 | D-P3a-17 | 草稿池修复在 PR #4 分支，不并入 P3a | 各分支职责单一 | 审合顺序：#4 可与 P3a 并行 |
 
+### 6.1 执行期裁定（P3a 终审回填，「以代码为准」勘注；R-* 同表可否决）
+
+| # | 对 §2/§6 原行的勘正/收敛 | 内容与影响 |
+|---|---|---|
+| R-P3a-α | 修正 D-P3a-3 数值（结构不变） | 草案线档 cold[10,20]/normal[18,32]/hot[35,55] × CREDITS_WINDOW[15,30] × BEANS_TOTAL 100 合算不可行（star 必失挂 7 学分课上，100 豆稳不过窗，E2E 选课步死锁）。落地值：`POPULARITY_LINES = {cold:[5,12], normal:[10,18], hot:[15,25], star:[61,100]}`、`CREDITS_WINDOW:[10,30]`、star 两门改挂 econs/writing（2 学分通识热门，必失代价 7→4 学分，口径转「必抢不到 1-2 门」课程数）。代价=抢课手感偏松，数值平衡归 P4 模拟器。 |
+| R-P3a-β | 修正 §5「step 尾 endings.resolve → state.endingId」的写法面 | `G.endings.resolve` 为纯查询零写 state；`state.endingId` 全项目唯一写入方 = `main.step` 内 `settleEnding` **双位**：尾挂点只在翻 `ended` 的那一步执行一次（实机路），首行短路前的头挂点对已进入 ended 态（如读档）幂等补写。终局步 `save.auto` 先于尾挂点 ⇒ 盘上 ended 档 `endingId:''` 系设计，ui 读档路对 ended 态补调一次 step 补偿。endGame/endReason 通面仍留 P3b。 |
+| R-P3a-γ | §2.2 注入闸扩为双面对称 | 考试 28 条与出分仪式 2 条在 **seed 注入面（seedMainline）与直取抽面（eligible()）** 各带同一条闸：`(examFor||gradePhase) 只认 enrolled===true` 且 `examFor 必在 state.courses`。原因：firstTier 直取面曾为未选课出 fail 成绩劫持结局（seed2026 实录 14 门全入 grades）。settleExam 信任调用方不重复设闸；队列兑现面继承注入闸不复校。 |
+| R-P3a-δ | 收敛 D-P3a-4 投豆 UI + §2.1 流程 | 实现为「点一次 +10、到 `BEAN_BET_MAX` 归零循环」单钮投豆，确认后成功直落 plan、失败报错停留（无 ±1/±5/全押步进、无中签/掉课结果页）。属计划 baked 偏差，连同结果页一并移交玩测波（Task #55 真人手感）裁定。 |
+| R-P3a-ε | 收敛 §2.2「做题选项 when 分档 80/50 三档」 | 落地为单档 `prep>=90`（+3）+ 知识 flag 解锁档（`knowledge_<cid>`，+6，终审波补消费面与 checker `ch.when.flags` 校验面）。90/80 数值差归 P4 调参；flag 生产（sc-k 14 条）与消费（考试第 4 选项）已对账钉死。 |
+| R-P3a-ζ | §2.2 出分时序措辞以实现为准 | 期中事件窗=第 8 周（`EXAM_WINDOWS[0][1]`）、期末=第 18 周（`G.clock.WEEKS`），非「第 9 周」；数据窗与 config 同锁已由契约钉（tests/exams.test.js）锁死，改窗只改常数。 |
+| R-P3a-η | §2.3 experience 维deferred 行 | 实现仅 `placesSeen×10`；「旅行 flag +20 / 夜猫子 +15」未做，随人物内容批次（P3b+）补。另：期中作答 addScore bonus 带入期末不清零——机制锁死，数值去留判归 P4。 |
+
 ## 7. 后推清单（P3b+ 账单，原样保留）
 
 退课窗口（1-3 周）；多槽存档；读档 merge 防御；情报侧栏 + 预约 + 出没表；social.js 阶段推进/维护衰减；恋爱双线内容与摩擦事件；结局分布模拟器完整版（D-P2-11）；题库学科定制（P4）；人物具名化替换（等用户审 NPC 卡）。
