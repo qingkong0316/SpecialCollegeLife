@@ -5,6 +5,9 @@
   // 段名口径见总纲 §2：早段/中段/晚课段/黄金段。
   var SLOT_CN = { morning: '早段', midday: '中段', evening_class: '晚课段', golden: '黄金段' };
   var SPEED_CN = { slow: '慢', mid: '中', fast: '快', off: '立即' };
+  var POP_CN = { cold: '冷门', normal: '普通', hot: '热门', star: '爆款' };
+  var DIM_CN = { academic: '学业', network: '关系', experience: '体验',
+                 self: '自我', selfreliance: '自立' };
   function mount() {
     var doc = root.document;
     if (!doc) return;
@@ -13,7 +16,7 @@
     var state = G.state.createInitialState(1);
     state.flags.ui = { speed: cfg.DEFAULT_TEXT_SPEED };
     var phase = 'plan';
-    var timer = null, afterPlay = null, devEntries = [], devOpen = false, backlogOpen = false;
+    var timer = null, afterPlay = null, devEntries = [], devOpen = false, backlogOpen = false, devMsg = '';
 
     function el(tag, cls, text) {
       var n = doc.createElement(tag);
@@ -199,18 +202,46 @@
     }
     function renderEnded() {
       clear(panelMap); clear(panelActs); clear(panelScene);
-      panelActs.appendChild(el('p', 'ended', '本学期结束（已结算 ' + state.settledCount + ' 段）'));
+      var ed = null;
+      if (state.endingId && G.endings && G.data.endings) {
+        G.data.endings.forEach(function (e) { if (e.id === state.endingId) ed = e; });
+        if (!ed && state.endingId === 'ed-nothing') ed = G.endings.builtinFallback();
+      }
+      if (!ed) {
+        panelActs.appendChild(el('p', 'ended', '本学期结束（已结算 ' + state.settledCount + ' 段）'));
+        btnAdvance.disabled = true;
+        return;
+      }
+      panelActs.appendChild(el('p', 'end-title', ed.title));
+      (ed.lines || []).forEach(function (t) { panelActs.appendChild(el('p', 'end-line', t)); });
+      var dims = G.endings.dims(state);
+      G.data.config.DIM_KEYS.forEach(function (k) {
+        panelActs.appendChild(el('p', 'end-dim', (DIM_CN[k] || k) + ' ' + dims[k] + '/100'));
+      });
+      panelActs.appendChild(btn('restart', '重开一局', function () {
+        if (root.location && root.location.reload) root.location.reload();
+      }));
       btnAdvance.disabled = true;
     }
     function renderDev() {
       clear(devBox);
       if (!devOpen) return;
+      if (devMsg) { devBox.appendChild(el('div', 'dev-msg', devMsg)); devMsg = ''; }
       // Task 9: dev 抽屉存/读档。G.save 缺席或无 localStorage 均软失败;
       // 读档原地清空再灌入——保持 Game.ui.state 引用同一对象(main/ui 闭包共享)。
       devBox.appendChild(btn('toggle-save', '存档', function () { G.save && G.save.save(state); }));
       devBox.appendChild(btn('toggle-load', '读档', function () {
         var s = G.save && G.save.load();
-        if (!s) return;
+        if (!s) {
+          // D-P3a-15 不迁移：save.load 版本闸拒读即旧档；防御式直读原始 JSON 报文案。
+          // save.js 零改动——版本判定只走 SAVE_VERSION 字段一条路。
+          try {
+            var raw = root.localStorage && root.localStorage.getItem('ucls:save:v1');
+            if (raw && JSON.parse(raw).version !== cfg.SAVE_VERSION)
+              devMsg = '旧档不兼容（存档版本≠当前版本），已忽略';
+          } catch (e) { /* 解析失败视同无档 */ }
+          return;
+        }
         Object.keys(state).forEach(function (k) { delete state[k]; });
         Object.keys(s).forEach(function (k) { state[k] = s[k]; });
         // flags 兜底:旧档/外部档可能缺 flags 或 flags.ui——renderSettings/cycleSpeed/chars

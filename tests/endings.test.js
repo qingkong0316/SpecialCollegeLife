@@ -1,4 +1,4 @@
-// tests/endings.test.js — P3a Task7：五维纯函数 + 结局匹配引擎
+// tests/endings.test.js — P3a Task7：五维纯函数 + 结局匹配引擎；Task9 追加定局挂点两钉
 // 形制裁定（历次确立）：repo {cases} 包装 + H.makeContext()/H.load()，brief 断言体逐字。
 // RULING-7a（数据钉解，镜像 RULING-6a 先例）：brief Step1 首测注释
 //   "(192+24)/(192+44)=87.6 ⇒ 88" 为算术笔误——216/236=91.5⇒92，与其自身
@@ -13,11 +13,15 @@ function test(name, fn){ cases.push([name, fn]); }
 const ctx = H.makeContext();
 // Task8 补全 checker 装载链（brief Step1）：数据面 + 引擎链（clock/content/map/fatigue/
 // rules/effects/events/scenes/dialogue/checker）+ 三事件文件 + data/endings.js。
+// Task9 补齐 main.step 全链必需（schedule/economy/activities/main，形制同
+// p2-integration 装载清单）——runPersona 定局挂点两钉消费。
 // vm-realm 比较纪律（历次确立）走 JSON 往返，见下方现网零错钉。
 ['data/config.js','data/courses.js','data/locations.js','data/activities.js',
  'js/state.js','js/rng.js','js/exams.js','js/endings.js',
- 'js/clock.js','js/content.js','js/map.js','js/fatigue.js','js/rules.js',
+ 'js/clock.js','js/content.js','js/schedule.js','js/map.js','js/economy.js',
+ 'js/fatigue.js','js/activities.js','js/rules.js',
  'js/effects.js','js/events.js','js/scenes.js','js/dialogue.js','js/checker.js',
+ 'js/main.js',
  'data/events/scripted.js','data/events/main.js','data/events/ambient.js',
  'data/endings.js']
   .forEach(f => H.load(ctx, f));
@@ -111,6 +115,28 @@ test('checker：坏课程字段/坏引用/坏 prep/坏 ending cond 各中一钉'
   assert.ok(codes.includes('bad-choice-when-field'));  // ch.when.bogusField
   assert.ok(codes.includes('bad-ending-cond'));        // 未知维度 + min>max（两条都记）
   assert.ok(codes.includes('missing-ending-lines'));   // lines 行数越出 2-5
+});
+
+// ---- Task9：定局挂点两钉（brief Step1 逐字断言体）----
+test('main.step 尾定局挂点：runPersona 终态 endingId 非空且 ∈ 已知集，决定论复放一致', () => {
+  const known = {};
+  G.data.endings.forEach(e => { known[e.id] = 1; });
+  known['ed-nothing'] = 1;                       // 内置兜底不在 data 也算已知
+  const persona = () => 'rest';
+  const a = G.main.runPersona(5, persona);
+  assert.ok(a.ended);
+  assert.ok(a.endingId && known[a.endingId], 'endingId=' + a.endingId);
+  const b = G.main.runPersona(5, persona);
+  assert.strictEqual(JSON.stringify(a), JSON.stringify(b));   // 定局纯函数：复放逐字节同
+});
+
+test('enroll-less persona 不烧 rng：resolve 纯函数（rngCounter 终值 = 事件抽样预算内）', () => {
+  const s = G.state.createInitialState(11);
+  s.courses = ['math'];
+  const rc = s.rngCounter;
+  const e1 = G.endings.resolve(s), e2 = G.endings.resolve(s);
+  assert.strictEqual(s.rngCounter, rc);                       // 五维+匹配零抽样（spec §2.3）
+  assert.strictEqual(e1.id, e2.id);
 });
 
 module.exports = { cases };

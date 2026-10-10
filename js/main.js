@@ -59,6 +59,15 @@
       // step 不自动抽事件,seed 只排队不兑现(兑现由调用方 pickFor 驱动),段数/rng 语义零变化;
       // events 模块缺席 / 空池时恒等(缺席守卫 + 数据驱动扫描)。
       if (G.events && G.events.seedMainline) G.events.seedMainline(state);
+      // P3a 定局挂点（spec §2.3/D-P3a-14；守卫风格同 events：模块缺席零副作用，
+      // vm 旧清单不含 endings ⇒ endingId 永为 ''，P0/p2-integration 终态字节不变）。
+      // ended 后 step 首行短路直达此处：每个 ended 调用重算同值，覆写幂等。
+      // endReason（endGame 原子中途定局）不覆写——P3a 数据无 endGame，机制留通面
+      // 在 P3b 接结局 cond 时一并收口（ledger 备忘）。
+      if (state.ended && !state.endReason && G.endings && G.endings.resolve) {
+        var ed = G.endings.resolve(state);
+        if (ed && ed.id) state.endingId = ed.id;
+      }
       if (report) report.settleLog = log;
       return state;
     }
