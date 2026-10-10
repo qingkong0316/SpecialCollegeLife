@@ -32,7 +32,7 @@ test('save: round-trip 等价+版本包裹', () => {
   s.resources.money = 1234; s.flags.t = true;
   assert.strictEqual(c.Game.save.save(s), true);
   const raw = JSON.parse(c.localStorage._dump['ucls:save:v1']);
-  assert.strictEqual(raw.version, 1);
+  assert.strictEqual(raw.version, 2);
   const t = c.Game.save.load();
   assert.strictEqual(JSON.stringify(t.resources), JSON.stringify(s.resources));
   assert.strictEqual(t.flags.t, true);
@@ -47,6 +47,11 @@ test('save: 版本不符 → null(迁移钩子位)', () => {
   const c = loadSv(); c.localStorage = fakeStore();
   c.localStorage.setItem('ucls:save:v1', JSON.stringify({ version: 99, state: {} }));
   assert.strictEqual(c.Game.save.load(), null);
+});
+test('save: version:1 旧档拒读不迁移(D-P3a-15：SAVE_VERSION 1→2)', () => {
+  const c = loadSv(); c.localStorage = fakeStore();
+  c.localStorage.setItem('ucls:save:v1', JSON.stringify({ version: 1, state: { week: 1 } }));
+  assert.strictEqual(c.Game.save.load(), null, '旧档必须整单拒绝，load 返回 null');
 });
 test('save: clear/has 行为', () => {
   const c = loadSv(); c.localStorage = fakeStore();
@@ -65,7 +70,7 @@ test('save: 跨周自动存(main.step 挂点)+byte-stable(D-P2-10)', () => {
   const a = c.localStorage._dump['ucls:save:v1'];
   c.Game.main.step(s, rep);                                // 不跨周的下一步
   const b = c.localStorage._dump['ucls:save:v1'];
-  assert.ok(a && a.indexOf('"version":1') >= 0);
+  assert.ok(a && a.indexOf('"version":2') >= 0);
   assert.ok(b.indexOf('"savedAt"') < 0, '不写时钟,byte-stable');
 });
 test('save: 决定论——存→读→续跑 20 段 与 不中断跑逐位一致', () => {

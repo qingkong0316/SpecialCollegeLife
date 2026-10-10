@@ -60,6 +60,53 @@ test('state: P2 事件引擎字段存在且为纯 JSON 默认值', () => {
   assert.strictEqual(s.lastEventSeg, '', '同段闸纯 JSON 字符串标记（D-P2-21，终审 I4 补字段）');
 });
 
+test('state: 携带 P3a 八新字段且纯 JSON', () => {
+  const c = H.makeContext(); H.load(c, 'data/config.js'); H.load(c, 'js/state.js');
+  const G = c.Game;
+  const s = G.state.createInitialState(7);
+  assert.deepEqual(s.prep, {});
+  assert.deepEqual(s.courseGrades, {});
+  assert.strictEqual(s.pendingTarget, null);
+  assert.strictEqual(s.peakStress, 0);
+  assert.deepEqual(s.placesSeen, {});
+  assert.deepEqual(s.enrollPool, []);
+  assert.strictEqual(s.enrolled, false);
+  assert.strictEqual(s.endingId, '');
+  JSON.parse(JSON.stringify(s)); // 纯 JSON 自检不抛
+});
+
+test('SAVE_VERSION 升到 2', () => {
+  const c = H.makeContext(); H.load(c, 'data/config.js');
+  const G = c.Game;
+  assert.strictEqual(G.data.config.SAVE_VERSION, 2);
+});
+
+test('config: P3a 抢课/考试/结局常数就位（spec §2，值逐字钉）', () => {
+  const c = H.makeContext(); H.load(c, 'data/config.js');
+  const cfg = c.Game.data.config;
+  assert.strictEqual(cfg.BEANS_TOTAL, 100);
+  assert.strictEqual(cfg.BEAN_BET_MAX, 60);
+  assert.strictEqual(cfg.ENROLL_POOL_SIZE, 10);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(cfg.CREDITS_WINDOW)), [10, 30]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(cfg.POPULARITY_LINES)),
+    { cold: [5, 12], normal: [10, 18], hot: [15, 25], star: [61, 100] });
+  assert.strictEqual(cfg.STUDY_PREP_UNIT, 10);
+  assert.strictEqual(cfg.CRAM_FROM_WEEK, 16);
+  assert.strictEqual(cfg.CRAM_GAP_RATIO, 0.5);
+  assert.strictEqual(cfg.CRAM_ENERGY_MULT, 0.5);
+  assert.strictEqual(cfg.CRAM_PREP_CAP, 0.8);
+  assert.strictEqual(cfg.CRAM_STRESS_PER_UNIT, 2);
+  assert.strictEqual(cfg.EXAM_BASE_WEIGHT, 0.7);
+  assert.strictEqual(cfg.ATTEND_BONUS_PER_SEG, 0.1);
+  assert.strictEqual(cfg.ATTEND_BONUS_MAX, 10);
+  assert.strictEqual(cfg.EXAM_JITTER, 3);
+  assert.strictEqual(cfg.FAIL_SCORE, 60);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(cfg.EXAM_WINDOWS)), [[6, 8], [16, 18]]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(cfg.GPA_BANDS)), [[90, 4.0], [80, 3.0], [70, 2.0], [60, 1.0]]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(cfg.DIM_KEYS)),
+    ['academic', 'network', 'experience', 'self', 'selfreliance']);
+});
+
 test('config: P2 常数就位', () => {
   const c = H.makeContext(); H.load(c, 'data/config.js');
   const cfg = c.Game.data.config;
@@ -68,7 +115,7 @@ test('config: P2 常数就位', () => {
   assert.deepStrictEqual(JSON.parse(JSON.stringify(cfg.ATTR_CAP)), [0, 10]);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(cfg.AFFECTION_CAP)), [0, 100]);
   assert.strictEqual(cfg.SAVE_KEY, 'ucls:save:v1');
-  assert.strictEqual(cfg.SAVE_VERSION, 1);
+  assert.strictEqual(cfg.SAVE_VERSION, 2);
 });
 
 module.exports = { cases };
