@@ -276,7 +276,7 @@ test('课程池契约：14 门、字段齐、star 恰 2、soft ≥1', () => {
     { id: 'writing', name: '大学写作', credits: 2, hardness: 'soft',   gpaCap: 88,
       meets: [{day:4,slot:'midday'}],
       energyCost: 6,  fatigueWeek: 0, teacher: 't_luo(占位)',   rollcallTendency: 'low',
-      popularity: 'star', reviewNeed: {mid:2, final:4}, subjectGag: ['命题作文'] },
+      popularity: 'star', reviewNeed: {mid:0, final:1}, subjectGag: ['命题作文'] },
     { id: 'photo', name: '摄影基础',   credits: 1, hardness: 'soft',   gpaCap: 88,
       meets: [{day:6,slot:'midday'}],
       energyCost: 6,  fatigueWeek: 0, teacher: 't_yan(占位)',   rollcallTendency: 'low',
