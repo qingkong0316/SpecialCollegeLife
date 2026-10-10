@@ -121,7 +121,7 @@ test('prep 封顶：突击 cap=48（math final 60 的 80%），顶死不越', ()
 });
 test('算术钉（总纲 §8.1）：满负荷 10 门 Σ复习需求段 > 期末两窗口可用段', () => {
   const top = G.data.courses.slice().sort((a, b) => b.credits - a.credits).slice(0, 10);
-  const need = top.reduce((n, c) => n + c.reviewNeed.mid + c.reviewNeed.final, 0); // 满课=65 段
+  const need = top.reduce((n, c) => n + c.reviewNeed.mid + c.reviewNeed.final, 0); // 满课=81 段（P3b 23 条目位移）
   const classSegs = top.reduce((n, c) => n + c.meets.length, 0) * 2;               // 期末两周课占段
   const free = 2 * G.clock.DAYS * G.clock.SPP - classSegs - 2 * G.clock.DAYS;       // 再扣黄金段/休息底线
   assert.ok(need > free, 'need=' + need + ' 应 > free=' + free + '（满负荷⇒放弃是必然）');
@@ -198,9 +198,10 @@ test('phase 冻结：mid 被 final 覆盖、mid 盖 mid 与 final 后任何事�
 // ── Task11：事件数据工厂 + seedMainline enrolled 闸 + settleFromPhase 兜底 ──
 // brief Step1 三条钉逐字；仅 midW 一处按 Task3 裁定加 J() 形制（vm-realm 数组
 // vs 宿主字面量 deepStrictEqual 必红），断言语义不变。
-test('考试事件工厂契约：28 条 id 形制/once/gpaCap 满分/星课名挂 econs|writing', () => {
+test('考试事件工厂契约：46 条 id 形制/once/gpaCap 满分/star 课为 ds_w|comp|dist', () => {
   const ex = G.data.eventsMain.filter(e => e.id.indexOf('mn-exam-') === 0);
-  assert.strictEqual(ex.length, 28);                       // 14 门 × mid/final
+  assert.strictEqual(ex.length, 46);                       // P3b A→B：28→46（23 条目 ×mid/final，
+                                                           // 保底课恒在 ⇒「全套参与」工厂自动覆盖）
   ex.forEach(e => {
     assert.ok(G.exams && e.examFor && e.examPhase, e.id);
     assert.strictEqual(e.once, true);
@@ -248,7 +249,7 @@ test('settleFromPhase：只补未出 final 的选课；重复调用幂等', () =
 // ── 终审唯一修复波（I-1 / I-2）──
 test('终审 I-1 契约钉：每条考试事件恰有一条 knowledge flag 闸 +6 加分选项', () => {
   const ex = G.data.eventsMain.filter(e => e.id.indexOf('mn-exam-') === 0);
-  assert.strictEqual(ex.length, 28);                        // 事件数钉不减
+  assert.strictEqual(ex.length, 46);                        // P3b A→B：28→46，事件数钉不减
   ex.forEach(e => {
     assert.strictEqual(e.choices.length, 4, e.id + ' 选项数 3→4');
     // 严格形制钉：when.flags 键 = knowledge_<examFor>（true 值形制，同 rules/test 面），

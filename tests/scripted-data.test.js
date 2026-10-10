@@ -14,10 +14,10 @@ function loadGame() {
 
 const SLOTS = ['morning','midday','evening_class','golden'];
 
-test('scripted: 恰好 24 条（P1b 10 + P3a 知识 14）、id 唯一、layer 正确', () => {
+test('scripted: 恰好 33 条（P1b 10 + P3a/P3b 知识 23）、id 唯一、layer 正确', () => {
   const evs = loadGame().Game.data.scripted;
-  assert.strictEqual(evs.length, 24);              // Task11 A→B 内容改钉：10→24（sc-k-* 工厂 14 条入池）
-  assert.strictEqual(new Set(evs.map(e => e.id)).size, 24);
+  assert.strictEqual(evs.length, 33);              // P3b A→B：24→33（knowEv 工厂 map 全表，sc-k 14→23 条入池）
+  assert.strictEqual(new Set(evs.map(e => e.id)).size, 33);
   evs.forEach(e => assert.strictEqual(e.layer, 'scripted'));
 });
 
@@ -97,8 +97,8 @@ test('scripted: 每条有 layer=scripted 与 when,when 与 where 等价', () => 
 test('fixtures: 主线与氛围占位事件形制合规(reply 必填 2-5 行)', () => {
   const c = loadGame();
   const all = c.Game.data.eventsMain.concat(c.Game.data.ambient);
-  assert.strictEqual(c.Game.data.eventsMain.length, 32); // Task11 A→B 内容改钉：1→32
-                                                          // （mn-001 + 考试 28 + 出分仪式 2 + mn-002）
+  assert.strictEqual(c.Game.data.eventsMain.length, 50); // P3b A→B 内容改钉：32→50
+                                                          // （mn-001 + 考试 46 + 出分仪式 2 + mn-002）
   assert.ok(c.Game.data.ambient.length >= 2);
   all.forEach(function (ev) {
     assert.ok(['main','ambient'].indexOf(ev.layer) >= 0, ev.id);

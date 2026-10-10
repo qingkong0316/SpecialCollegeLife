@@ -36,13 +36,17 @@ function enrollFlow(c, seed) {
   s.flags.ui = { speed: c.Game.data.config.DEFAULT_TEXT_SPEED };
   const P = c.Game.enrollment.pool(s);
   const by = id => c.Game.enrollment.courseById(id);
-  // 贪心：非 star 按学分/豆比降序（热门低学分优先），出窗即跳过；star 恒 0（必失不投）
+  // 贪心（P3b 形制）：在池非 required 且非 star 条目上运作（保底 14 学分自动在场并前置
+  // 计窗），按学分/豆比降序（热门低学分优先），保底+中签合计出 30 上限即跳过；
+  // star 恒 0 投（线档 [61,100] 上界 100 > BEAN_BET_MAX 60 ⇒ 天然必失不投）。
   const L = winPrice(c.Game.data.config);
   const bids = { cold: L.cold[1], normal: L.normal[1], hot: L.hot[1], star: L.star[1] };
-  const order = P.filter(id => by(id).popularity !== 'star')
+  const order = P.filter(id => !by(id).required && by(id).popularity !== 'star')
     .sort((a, b) => by(b).credits / bids[by(b).popularity] - by(a).credits / bids[by(a).popularity]);
-  let budget = c.Game.data.config.BEANS_TOTAL, credits = 0;
-  const bets = {};
+  let budget = c.Game.data.config.BEANS_TOTAL;
+  const reqCredits = c.Game.enrollment.requiredCourses()
+    .reduce((n, cc) => n + cc.credits, 0);
+  let credits = reqCredits, bets = {};
   order.forEach(id => {
     const co = by(id), p = bids[co.popularity];
     if (p <= budget && credits + co.credits <= c.Game.data.config.CREDITS_WINDOW[1]) {

@@ -1,6 +1,13 @@
 // js/enrollment.js — P3a 投豆抢课（spec §2.1；D-P3a-1/2/3）：开局前置，不占 504 段。
 // rng 预算：pool / settle 各为一个抽样入口——入口内多次 next() 只烧 rngCounter 一次
 // （计划裁定，与 D-P2-17 批量入队不逐事烧 counter 同式）。
+// P3b 改造（R-P3b-1/2，用户 2026-10-10 拍板）：
+//  · requiredCourses() 教务保底池——不进抽样池，settle 成功恒前置写入 state.courses，
+//    全程参与上课/复习/考试（考试/知识事件由工厂 map 全表自动生成，数据面即「全套参与」）；
+//  · pool() 保证面改「全部 star 条目恒进池」（旧「shuffled(star).slice(0,2)」与
+//    D-P3a-3/R-P3a-α 的 star=econs/writing 描述作废：star 现挂专业课 ds_w/comp/dist）；
+//  · settle() 新增互斥组裁决（同 group 只留一班次，零额外 rng）；学分窗改全表口径
+//    （保底学分和 + 中签学分和），保底 14 ≥ 下限 10 ⇒ 空投注合法、旧 0 中签出窗拒绝支作废。
 (function (root) {
   'use strict';
   function boot() {
@@ -10,6 +17,9 @@
       var list = G.data.courses;
       for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
       return null;
+    }
+    function requiredCourses() {
+      return G.data.courses.filter(function (c) { return c.required === true; });
     }
     function pool(state) {
       if (state.enrollPool && state.enrollPool.length) return state.enrollPool;
@@ -22,13 +32,14 @@
         }
         return a;
       }
-      var star = G.data.courses.filter(function (c) { return c.popularity === 'star'; });
-      var soft = G.data.courses.filter(function (c) { return c.hardness === 'soft'; });
-      var stars2 = shuffled(star).slice(0, 2);
-      var softPick = shuffled(soft.filter(function (c) {               // soft 保证排除已入选 star（writing 双属性）
-        return stars2.indexOf(c) < 0; })).slice(0, 1);
-      var chosen = stars2.concat(softPick).map(function (c) { return c.id; });
-      var rest = G.data.courses.filter(function (c) { return chosen.indexOf(c.id) < 0; });
+      var cand = G.data.courses.filter(function (c) { return c.required !== true; });
+      var star = cand.filter(function (c) { return c.popularity === 'star'; });
+      var soft = cand.filter(function (c) { return c.hardness === 'soft'; });
+      var stars = shuffled(star);                 // R-P3b-1：整支 star 恒进池（shuffle 仅定池内序）
+      var softPick = shuffled(soft.filter(function (c) {  // soft ≥1 保证逻辑保留（pe/mil 属
+        return stars.indexOf(c) < 0; })).slice(0, 1);     //  保底池，天然不在 cand 内）
+      var chosen = stars.concat(softPick).map(function (c) { return c.id; });
+      var rest = cand.filter(function (c) { return chosen.indexOf(c.id) < 0; });
       var need = cfg().ENROLL_POOL_SIZE - chosen.length;
       chosen = chosen.concat(shuffled(rest).slice(0, need).map(function (c) { return c.id; }));
       state.rngCounter++;
@@ -58,21 +69,37 @@
         (b >= line ? enrolled : lost).push(id);
       });
       state.rngCounter++;
-      var credits = enrolled.reduce(function (n, id) { return n + courseById(id).credits; }, 0);
+      // R-P3b-2 互斥组裁决（零额外 rng）：enrolled 已按 pool 序，同 group 多班次都过线
+      // 时保留投注最大者（同票取 pool 序在前者），落选班次移入 lost。
+      var keeperByGroup = {};
+      enrolled.forEach(function (id) {
+        var g = courseById(id).group;
+        if (!g) return;
+        var cur = keeperByGroup[g];
+        if (cur === undefined || bets[id] > bets[cur]) keeperByGroup[g] = id;  // 同票留先（pool 序）
+      });
+      enrolled = enrolled.filter(function (id) {
+        var g = courseById(id).group;
+        if (g && keeperByGroup[g] !== id) { lost.push(id); return false; }
+        return true;
+      });
+      // R-P3b-1 学分窗全表口径：保底学分和前置计入（保底 14 ≥ 下限 ⇒ 空投注/全失均过窗，
+      // 旧「0 中签出窗」拒绝支在此口径下不可达；上限侧注面至多补 16 学分，同样在窗内）。
+      var reqIds = requiredCourses().map(function (rc) { return rc.id; });
+      var credits = reqIds.reduce(function (n, id) { return n + courseById(id).credits; }, 0)
+        + enrolled.reduce(function (n, id) { return n + courseById(id).credits; }, 0);
       if (credits < c.CREDITS_WINDOW[0] || credits > c.CREDITS_WINDOW[1])
-        // 与 brief Step3 字面（拒绝支返回空 enrolled/lost）的唯一偏差，测试优先裁定：
-        // Step1 豆守恒钉 seed7 注 10 豆 ⇒ 中签学分 5 出窗，若拒支清空则
-        // enrolled+lost≠申请数，「无一丢失」守恒断言必红；Step1/Step3 在终版常数下互斥，
-        // 照 brief「断言体逐字」原则以 Step1 测试为准。state 仍不落（courses/enrolled 不动），
-        // 仅如实回报中签/掉课清单（spec §2.1「超限整单拒绝，不落 state」不排斥出参照带清单）。
+        // 与 brief Step3 字面（拒绝支返回空 enrolled/lost）的唯一偏差保留（D-P3a 豆守恒
+        // 裁定）：拒支如实回报中签/掉课清单（不含保底），state 仍不落。
         return { ok: false, enrolled: enrolled, lost: lost, reasons:
-          { __credits: '入选学分 ' + credits + '，不在 ' + c.CREDITS_WINDOW[0] + '-' +
+          { __credits: '入选学分 ' + credits + '（含保底），不在 ' + c.CREDITS_WINDOW[0] + '-' +
             c.CREDITS_WINDOW[1] + ' 窗内，整单拒绝（state 未改动，可重新投注）' } };
-      state.courses = enrolled;
+      state.courses = reqIds.concat(enrolled);     // 保底在前（requiredCourses() 数组序），中签随后
       state.enrolled = true;
-      return { ok: true, enrolled: enrolled, lost: lost, reasons: {} };
+      return { ok: true, enrolled: state.courses, lost: lost, reasons: {} };
     }
-    G.enrollment = { pool: pool, settle: settle, courseById: courseById };
+    G.enrollment = { pool: pool, settle: settle, courseById: courseById,
+                     requiredCourses: requiredCourses };
   }
   root.Game = root.Game || {};
   boot();

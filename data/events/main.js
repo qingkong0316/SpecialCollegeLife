@@ -1,5 +1,7 @@
 // data/events/main.js — P2 主线事件 fixture（1 条占位 mn-001；A 档全量内容在 P3/P4）
 // P3a Task11：追加选课指导 mn-002 + 考试模板工厂 28 条 + 出分仪式 2 条。
+// P3b Task1：工厂 map 全表随 courses 位移 28→46（14→23 条目 ×2，保底课恒在 ⇒「全套参与」
+// 由数据面自动达成，工厂代码零改动）；eventsMain 总数 32→50。
 // 载入契约：本文件在 IIFE 顶层即消费 root.Game.data.courses（工厂展开发生于装载时），
 // 所有装载本文件的上下文（index.html / tools/checker.html / 各测试清单）必须先载 data/courses.js。
 (function (root) {

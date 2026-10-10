@@ -35,8 +35,19 @@ function mountUI(opts) {
     // 旧形制：等价现网直落 plan——手工注课。pool() 首抽烧 1 次 counter（之后再调即读
     // enrollPool 缓存，幂等零烧），随即三行还原「未抽样」零偏移基线（rngCounter=0、
     // enrollPool=[]），既有走查钉的 ambient 序列不破。
+    // P3b 最小适配（简报 Step4.5）：取 pool 前 4 且跳过同组重复班次——互斥双班次
+    // （cs/csadv、ds_w/ds_l）同注入 courses 语义怪；pool 候选已不含 required 保底条目。
     state.enrolled = true;
-    state.courses = c.Game.enrollment.pool(state).slice(0, 4);
+    (function () {
+      const seenG = {};
+      for (const id of c.Game.enrollment.pool(state)) {
+        const g = c.Game.enrollment.courseById(id).group;
+        if (g && seenG[g]) continue;
+        if (g) seenG[g] = 1;
+        state.courses.push(id);
+        if (state.courses.length === 4) break;
+      }
+    })();
     state.rngCounter = 0;
     state.enrollPool = [];
   }
