@@ -48,6 +48,26 @@ test('课程池契约：23 条目、字段齐、star 恰 3(ds_w/comp/dist)、保
   grouped.forEach(c => assert.ok(!c.required, c.id + ' 保底条目不得带 group'));
 });
 
+// Fix-Ring R1 数据契约钉：category 归位数据面（引擎/内容分离铁律——UI 层 id/hardness
+// 回退表清除，分组判据唯一来源 = data/courses.js 条目字段）。
+test('category 契约钉：17 条可抢各带 category∈{major|lab|free} 且归属表钉死、三组皆非空；required 条目不得带 category', () => {
+  const cs = G.data.courses;
+  const byCat = { major: [], lab: [], free: [] };
+  cs.forEach(c => {
+    if (c.required === true) {                       // 保底组判据是 required===true，非 category
+      assert.strictEqual(c.category, undefined, c.id + ' 保底条目不得带 category');
+      return;
+    }
+    assert.ok(byCat[c.category], c.id + ' category 缺失或非法: ' + c.category);
+    byCat[c.category].push(c.id);
+  });
+  // 归属表（task-2fix-brief Step1 逐字）：major 7 / lab 2 / free 8，合计 17 条可抢
+  assert.deepStrictEqual(J(byCat.major.sort()), ['comp', 'cs', 'csadv', 'dist', 'ds_l', 'ds_w', 'ml']);
+  assert.deepStrictEqual(J(byCat.lab.sort()), ['elec', 'lab']);
+  assert.deepStrictEqual(J(byCat.free.sort()), ['art', 'econs', 'eng', 'history', 'photo', 'psycho', 'seminar', 'writing']);
+  Object.keys(byCat).forEach(k => assert.ok(byCat[k].length > 0, k + ' 组不得为空'));
+});
+
 test('排课契约：全条目 (day,slot) 两两无交集；无固定时段集合钉死；21 格满载', () => {
   // 简报「19 条目两两无交集」钉的 P3b 形制：7×3=21 格被 18 条有课次条目恰满占用
   // （保底 9 课次段 + 可抢 12 段），seminar/art/writing/photo/ml 五条无固定时段
@@ -197,6 +217,12 @@ test('上限拒绝支可达钉（Fix-Ring R1 Important-1/2）：rng 下界 monke
     .forEach(f => H.load(sb, f));
   const Gx = sb.Game;
   const freshX = seed => JSON.parse(JSON.stringify(Gx.state.createInitialState(seed)));
+  // Fix-Ring R1 一并处置：旧钉 notStrictEqual(Gx.rng.create, G.rng.create) 系跨 realm
+  // 原型不同、平凡真永不红——改「patch 前后共享 ctx 跑同一可辨识抽样对比」的行为面：
+  // 若 stub（恒零工厂）泄漏进共享 G，post 抽样即塌成 '0,0,0' 或与 pre 不等，本钉立红。
+  const isoSample = () => { const rg = G.rng.create(4242);
+    return [rg.next(), rg.next(), rg.next()].join(','); };
+  const isoBefore = isoSample();
   Gx.rng.create = function () { return { next: function () { return 0; } }; };  // 恒带下界
   const forced = ['ds_w', 'comp', 'dist', 'history', 'cs', 'psycho', 'econs', 'ml', 'ds_l', 'eng'];
   const bets = { history: 5, cs: 10, psycho: 10, econs: 15, ml: 15, ds_l: 15, eng: 10 };
@@ -213,8 +239,11 @@ test('上限拒绝支可达钉（Fix-Ring R1 Important-1/2）：rng 下界 monke
   assert.strictEqual(s.enrolled, false);                 // 选课标记不落
   // counter：池为强制缓存（+0），仅 settle 入口 +1 ⇒ 1，与互斥班次钉同形制（无位移）。
   assert.strictEqual(s.rngCounter, 1);
-  // patch 仅活在 sb：模块级共享 ctx 的 rng 工厂不受影响。
-  assert.notStrictEqual(Gx.rng.create, G.rng.create);
+  // patch 仅活在 sb：共享 ctx 的同 seed 抽样 patch 前后逐字节一致，且非 stub 恒零指纹。
+  const isoAfter = isoSample();
+  assert.notStrictEqual(isoBefore, '0,0,0', 'pre 抽样须非恒零（可辨识面）');
+  assert.strictEqual(isoAfter, isoBefore,
+    'Gx.rng.create patch 泄漏进共享 ctx ⇒ 抽样塌零/漂移（真隔离钉，Fix-Ring R1）');
 });
 
 test('决定论：同 seed 同 bets ⇒ 同 pool 同结果，counter 各恰 +2', () => {
