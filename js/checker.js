@@ -1,6 +1,7 @@
 // js/checker.js — 内容静态校验(逻辑全在引擎侧,tools/checker.html 只是壳)
 // TODO(P3): 结局分布模拟器（D-P2-11）在此扩展
-// code 集共十四种：brief 固定八种(dup-id/bad-location/bad-slot/bad-source/missing-reply/
+// code 集共二十种（P3a 六码：missing-course-field/bad-course-ref/bad-prep-expr/
+// bad-choice-when-field/bad-ending-cond/missing-ending-lines）：brief 固定八种(dup-id/bad-location/bad-slot/bad-source/missing-reply/
 // unknown-when-field/missing-event-ref/manifest-gap) + ledger Task2/5/6/7/9 累加五种
 // (bad-attr-key/bad-stress-value/bad-when-shape/bad-weight/missing-field) + 整枝终审
 // 修复波新增一种(missing-flag-ref)。终审 I2 口径并注：
@@ -15,6 +16,7 @@
 // 装载链契约（终审 Minor 裁定：ATTR_FALLBACK/SLOT_FALLBACK 兜底枚举已删，fail-loud）：
 // data/config.js → data/*.js → js/clock.js → js/rules.js → js/effects.js → js/events.js
 // → 本文件；缺任一前置依赖，checkAll 调用即抛，不再静默走第二套白名单。
+// P3a world 兼容侧裁定：world.courses/world.endings 在场才校验对应六码，缺席跳过（守 vm 旧清单零破坏）。
 (function (root) {
   'use strict';
   function boot() {
@@ -165,6 +167,61 @@
       }))
         errors.push({ code: 'bad-weight', id: 'ambient-pool',
                       msg: 'ambient 池内无任何正权重(有效 weight 全 ≤ 0)' });
+      // ---- P3a 引用对账（spec §2.4；工具壳零逻辑，判定全在引擎侧） ----
+      var courses = world && world.courses ? world.courses : null;
+      var courseIds = {};
+      if (courses) courses.forEach(function (c) { courseIds[c.id] = 1; });
+      var CMPRE = /^(>=|<=|<|>|==)(-?\d+)$/;      // 与 rules.CMP 同式（checker 不依赖 rules 内部）
+      function checkPrepMap(prepMap, ev, err) {
+        Object.keys(prepMap).forEach(function (cid) {
+          if (!has(courseIds, cid)) err('bad-course-ref', 'when.prep:' + cid);
+          if (!CMPRE.exec(String(prepMap[cid]))) err('bad-prep-expr', 'prep.' + cid + ':' + prepMap[cid]);
+        });
+      }
+      if (courses) events.forEach(function (ev) {
+        function err3(code, msg) { errors.push({ code: code, id: ev.id, msg: msg }); }
+        if (ev.course && !has(courseIds, ev.course)) err3('bad-course-ref', 'course:' + ev.course);
+        if (ev.examFor && !has(courseIds, ev.examFor)) err3('bad-course-ref', 'examFor:' + ev.examFor);
+        var w2 = ev.when || {};
+        if (w2.prep) checkPrepMap(w2.prep, ev, err3);
+        (ev.choices || []).forEach(function (ch, i) {
+          if (ch.when) {
+            if (G.rules && shapeOk(ch.when)) {
+              var rs = G.rules.evalWhen(ch.when, pseudoState(), 'golden').reasons;
+              Object.keys(ch.when).forEach(function (k) {
+                if (rs.some(function (r) { return r === 'unknown field ' + k; }))
+                  err3('bad-choice-when-field', k);
+              });
+            }
+            if (ch.when.prep) checkPrepMap(ch.when.prep, ev, err3);
+          }
+          (ch.effects || []).forEach(function (a) {
+            if (a.addScore && !has(courseIds, a.addScore[0]))
+              err3('bad-course-ref', 'addScore:' + a.addScore[0]);
+          });
+        });
+      });
+      if (courses) courses.forEach(function (c) {
+        var miss = !c.popularity || !Array.isArray(c.subjectGag) || !c.subjectGag.length ||
+          !c.reviewNeed || typeof c.reviewNeed.mid !== 'number' ||
+          typeof c.reviewNeed.final !== 'number';
+        if (miss) errors.push({ code: 'missing-course-field', id: c.id,
+                               msg: '课程 P3a 字段缺失（popularity/reviewNeed/subjectGag）' });
+      });
+      var endingList = world && world.endings ? world.endings : null;
+      var dimKeys = G.endings && G.endings.DIM_KEYS ? G.endings.DIM_KEYS : null;
+      if (endingList) endingList.forEach(function (ed) {
+        Object.keys(ed.cond || {}).forEach(function (dim) {
+          if (dimKeys && dimKeys.indexOf(dim) < 0)
+            errors.push({ code: 'bad-ending-cond', id: ed.id, msg: '未知维度 ' + dim });
+          var r = ed.cond[dim] || {};
+          if (r.min !== undefined && r.max !== undefined && r.min > r.max)
+            errors.push({ code: 'bad-ending-cond', id: ed.id, msg: 'min>max ' + dim });
+        });
+        if (!Array.isArray(ed.lines) || ed.lines.length < 2 || ed.lines.length > 5)
+          errors.push({ code: 'missing-ending-lines', id: ed.id,
+                        msg: '结局 lines 行数越出 2-5' });
+      });
       errors.warnings = warnings;   // warning 面:随数组属性输出,JSON 往返不污染 error 断言
       return errors;
     }

@@ -11,7 +11,15 @@ const cases = [];
 function test(name, fn){ cases.push([name, fn]); }
 
 const ctx = H.makeContext();
-['data/config.js','data/courses.js','js/state.js','js/rng.js','js/exams.js','js/endings.js']
+// Task8 补全 checker 装载链（brief Step1）：数据面 + 引擎链（clock/content/map/fatigue/
+// rules/effects/events/scenes/dialogue/checker）+ 三事件文件 + data/endings.js。
+// vm-realm 比较纪律（历次确立）走 JSON 往返，见下方现网零错钉。
+['data/config.js','data/courses.js','data/locations.js','data/activities.js',
+ 'js/state.js','js/rng.js','js/exams.js','js/endings.js',
+ 'js/clock.js','js/content.js','js/map.js','js/fatigue.js','js/rules.js',
+ 'js/effects.js','js/events.js','js/scenes.js','js/dialogue.js','js/checker.js',
+ 'data/events/scripted.js','data/events/main.js','data/events/ambient.js',
+ 'data/endings.js']
   .forEach(f => H.load(ctx, f));
 const G = ctx.Game;
 const S = () => G.state.createInitialState(1);
@@ -73,6 +81,36 @@ test('resolve：具体优先 → 兜底恒达 → minFails 硬闸覆盖 → 数�
   const s4 = S();
   assert.strictEqual(G.endings.resolve(s4, []).id, G.endings.FALLBACK_ID);  // 空池不抛
   assert.strictEqual(s4.rngCounter, 0);
+});
+
+test('checker：现网 courses/endings/events 全零错（manifest-gap 除外——占位资产面另说）', () => {
+  const poolEvents = G.events.pool();
+  const locs = {}; G.data.locations.forEach(l => { locs[l.id] = l; });
+  const errors = G.checker.checkAll(poolEvents, {
+    locations: locs, courses: G.data.courses, endings: G.data.endings });
+  // vm-realm 数组不可与宿主 [] 直接 deepStrictEqual（原型不同 realm 必败），
+  // 按历次确立纪律走 JSON 往返后逐字断言。
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(
+    errors.filter(e => e.code !== 'manifest-gap'))), []);
+});
+test('checker：坏课程字段/坏引用/坏 prep/坏 ending cond 各中一钉', () => {
+  const badCourse = { id: 'z', name: 'x', credits: 1, hardness: 'soft', gpaCap: 88,
+    meets: [], energyCost: 1, fatigueWeek: 0, teacher: '占位', rollcallTendency: 'low' };
+  const badEv = { id: 'q1', layer: 'main',
+    when: { prep: { ghost: '>=9x' } },
+    choices: [
+      { text: 'a', when: { bogusField: 1 }, reply: { lines: ['x', 'y'] },
+        effects: [{ addScore: ['ghost', 1] }] } ] };
+  const errs = G.checker.checkAll([badEv], {
+    locations: {}, courses: G.data.courses.concat([badCourse]),
+    endings: [{ id: 'e1', title: 't', lines: ['only-one'], cond: { ghost: { min: 5, max: 1 } } }] });
+  const codes = errs.map(e => e.code);
+  assert.ok(codes.includes('missing-course-field'));   // 课程 z 缺三字段
+  assert.ok(codes.includes('bad-course-ref'));         // when.prep/addScore 的 ghost
+  assert.ok(codes.includes('bad-prep-expr'));          // '>=9x' 不过 CMP
+  assert.ok(codes.includes('bad-choice-when-field'));  // ch.when.bogusField
+  assert.ok(codes.includes('bad-ending-cond'));        // 未知维度 + min>max（两条都记）
+  assert.ok(codes.includes('missing-ending-lines'));   // lines 行数越出 2-5
 });
 
 module.exports = { cases };
