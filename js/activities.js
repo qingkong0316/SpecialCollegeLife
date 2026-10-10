@@ -47,7 +47,7 @@
       if (a.category === 'study' && state.pendingTarget && G.exams && G.exams.cramInfo) {
         var ci2 = G.exams.cramInfo(state, state.pendingTarget);
         if (ci2) {
-          // RULING-5a（请控制器裁定）：brief Task5 测试「prep 封顶 48 顶死不越」（pin prep=44,
+          // RULING-5a（已裁定）：brief Task5 测试「prep 封顶 48 顶死不越」（pin prep=44,
           // week=16）与 Step5 码逐字（cap=ci2.cap）矛盾——cramInfo 的 cap 走缺口口径
           // （Task4 钉 prep=31⇒{cramming:false,cap:60}），44+10 直穿 48，且断言体在缺口口径下
           // 无任何数据钉可满足（48 后再进必破 cramming）。照 spec §2.2「突击窗口…prep 封顶

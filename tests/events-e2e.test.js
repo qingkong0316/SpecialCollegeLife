@@ -46,7 +46,7 @@ loadGame().Game.data.scripted.forEach(function (proto) {
           if (k === 'money') wm += v; if (k === 'energy') we += v; if (k === 'fatigue') wf += v; }
         if (a.addStress !== undefined) ws += a.addStress;
       });
-      // 每选项至多一枚 money/energy 原子(实测 10 条均如此),故求和后一次性钳位与引擎逐原子钳位等价:
+      // 每选项至多一枚 money/energy 原子(实测 24 条均如此),故求和后一次性钳位与引擎逐原子钳位等价:
       // money 下限 0;energy 夹到 [0, energyCap](脚本事件无 fatigue 原子 → cap 恒定);stress 夹 [0,100]。
       assert.strictEqual(dm, Math.max(0, m0 + wm) - m0);
       assert.strictEqual(de, Math.max(0, Math.min(cap0, e0 + we)) - e0);

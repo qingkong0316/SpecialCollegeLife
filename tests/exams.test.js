@@ -245,4 +245,42 @@ test('settleFromPhase：只补未出 final 的选课；重复调用幂等', () =
   assert.strictEqual(s.courseGrades.math.phase, 'final');   // final 覆盖
 });
 
+// ── 终审唯一修复波（I-1 / I-2）──
+test('终审 I-1 契约钉：每条考试事件恰有一条 knowledge flag 闸 +6 加分选项', () => {
+  const ex = G.data.eventsMain.filter(e => e.id.indexOf('mn-exam-') === 0);
+  assert.strictEqual(ex.length, 28);                        // 事件数钉不减
+  ex.forEach(e => {
+    assert.strictEqual(e.choices.length, 4, e.id + ' 选项数 3→4');
+    // 严格形制钉：when.flags 键 = knowledge_<examFor>（true 值形制，同 rules/test 面），
+    // effects 恰 [{ addScore: [examFor, 6] }]——非 loose text.some。
+    const kn = e.choices.filter(ch => ch.when && ch.when.flags &&
+      Object.prototype.hasOwnProperty.call(ch.when.flags, 'knowledge_' + e.examFor));
+    assert.strictEqual(kn.length, 1, e.id + ' 必恰一条 flag 闸选项');
+    assert.strictEqual(kn[0].when.flags['knowledge_' + e.examFor], true, e.id);
+    assert.strictEqual(Object.keys(kn[0].when.flags).length, 1, e.id + ' 只挂这一条 flag');
+    assert.strictEqual(kn[0].effects.length, 1, e.id);
+    assert.deepStrictEqual(J(kn[0].effects[0].addScore), [e.examFor, 6], e.id);
+    assert.strictEqual(kn[0].text, '把随堂那张清单掏出来', e.id);
+  });
+  // 生产者在场制（checker missing-flag-ref 对账依赖）：sc-k-<cid> 写 flag knowledge_<cid>
+  const producers = {};
+  G.data.scripted.forEach(e => (e.choices || []).forEach(ch => (ch.effects || []).forEach(a => {
+    if (a.flag && a.flag.indexOf('knowledge_') === 0) producers[a.flag] = 1;
+  })));
+  ex.forEach(e => assert.ok(producers['knowledge_' + e.examFor],
+    e.id + ' 的 flag 引用须有 sc-k 生产者'));
+});
+
+test('终审 I-2 同锁契约钉：考试事件 when.week === EXAM_WINDOWS/WEEKS 同锁', () => {
+  const cfg = G.data.config;
+  const midHi = cfg.EXAM_WINDOWS[0][1];                     // 推导值，非字面量
+  const fin = G.clock.WEEKS;
+  const ex = G.data.eventsMain.filter(e => e.id.indexOf('mn-exam-') === 0);
+  assert.ok(ex.length > 0);
+  ex.forEach(e => {
+    const want = e.examPhase === 'mid' ? [midHi, midHi] : [fin, fin];
+    assert.deepStrictEqual(J(e.when.week), want, e.id + ' when.week 与窗尾同锁');
+  });
+});
+
 module.exports = { cases };

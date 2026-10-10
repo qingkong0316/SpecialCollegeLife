@@ -24,6 +24,7 @@
     var phase = (!G.enrollment || state.enrolled) ? 'plan' : 'enroll';
     var bets = {};
     var timer = null, afterPlay = null, devEntries = [], devOpen = false, backlogOpen = false, devMsg = '';
+    var enrollErr = '';   // 终审修复波 #4：选课拒绝文案的 mount 域副本（enroll-err 带渲染只认它）
 
     function el(tag, cls, text) {
       var n = doc.createElement(tag);
@@ -209,7 +210,8 @@
       clear(panelActs);
       var pool = G.enrollment.pool(state);
       panelActs.appendChild(el('p', 'hint', '开局抢课：总额 ' + cfg.BEANS_TOTAL +
-        ' 豆，单门上限 ' + cfg.BEAN_BET_MAX + '。爆款课线在 61 以上——抢不到也是剧情。'));
+        ' 豆，单门上限 ' + cfg.BEAN_BET_MAX + '。爆款课线在 ' +
+        cfg.POPULARITY_LINES.star[0] + ' 以上——抢不到也是剧情。'));
       var sum = 0;
       pool.forEach(function (id) {
         var co = G.enrollment.courseById(id);
@@ -217,7 +219,7 @@
         var row = el('div', 'enroll-row');
         row.appendChild(el('span', 'enroll-info', co.name + '（' + co.credits + '学分·' +
           POP_CN[co.popularity] + '·复习' + co.reviewNeed.final + '段）'));
-        row.appendChild(btn('enroll-bet', '投豆 ' + id + '：' + b, function () {
+        row.appendChild(btn('enroll-bet', '投豆·' + co.name + '：' + b, function () {
           bets[id] = b + 10 > cfg.BEAN_BET_MAX ? 0 : b + 10;
           render();
         }));
@@ -227,17 +229,22 @@
       panelActs.appendChild(btn('enroll-confirm', '确认选课', function () {
         var r = G.enrollment.settle(state, bets);
         if (!r.ok) {
-          devMsg = '选课未生效：' + Object.keys(r.reasons).map(function (k) {
+          // 终审修复波 #4：拒绝文案落 mount 域 enrollErr（enroll-err 带渲染面），
+          // devMsg 同文喂 dev 抽屉——旧实现 enroll-err 直读 devMsg，靠"同一次 render
+          // 里 renderEnroll 先于 renderDev"的脆弱时序幸存。
+          enrollErr = '选课未生效：' + Object.keys(r.reasons).map(function (k) {
             return k === '__total' || k === '__credits' ? r.reasons[k] : k + '：' + r.reasons[k];
           }).join('；');
+          devMsg = enrollErr;
           render();                            // 不落 phase——spec §3「报错停留，不动 state」
           return;
         }
+        enrollErr = '';                        // 确认成功即撤错误带
         phase = 'plan'; render();
       }));
-      // enroll-err：拒绝原因同屏给一份 class='enroll-err'（devMsg 是给 dev 面板的同一文案）
-      if (devMsg && devMsg.indexOf('选课未生效') === 0) {
-        panelActs.appendChild(el('p', 'enroll-err', devMsg));
+      // enroll-err：拒绝原因同屏给一份 class='enroll-err'（只认 enrollErr，非空即渲染）
+      if (enrollErr) {
+        panelActs.appendChild(el('p', 'enroll-err', enrollErr));
       }
     }
     // D-P3a-6：复习目标课 chip。文案英文键属"课程 id 即契约"豁免面——chip 以 id 定位，

@@ -8,11 +8,14 @@
   root.Game.data = root.Game.data || {};
   // ---- P3a 内容工厂（D-P3a-16：id=mn-exam-<phase>-<cid>；模板文本零具名 NPC，可整批换） ----
   function examEv(c, phase) {
-    var need = c.reviewNeed[phase === 'mid' ? 'mid' : 'final'];
     var win = phase === 'mid' ? [8, 8] : [18, 18];
     var gag = c.subjectGag[0] || '本学期内容';
     // 纯 ES5：计算属性名（ES2015）违本仓 IIFE-ES5 契约，改最小构建器等价语义。
     var hiWhen = {}; hiWhen.prep = {}; hiWhen.prep[c.id] = '>=90';
+    // spec §2.2 知识点 flag 解锁 +6 档（终审 I-1）：形制同 rules.evalWhen flags 分支
+    // （键即契约、值走存在性真值，checker.test §flags 钉用 true）；消费 sc-k-<cid>
+    // 的 { flag: 'knowledge_<cid>' } 写入。仅此 flag 闸，无 prep 前置。
+    var knWhen = {}; knWhen.flags = {}; knWhen.flags['knowledge_' + c.id] = true;
     var choices = [
       { text: '低配作答，写完就交',
         reply: { lines: ['题只做出来一半，剩下全靠编。', '交卷时笔芯刚好用完。'] },
@@ -22,7 +25,10 @@
         effects: [{ addScore: [c.id, 3] }] },
       { text: '检查两遍再交',
         reply: { lines: ['第二遍真抓出一个符号错。', '交卷早了十分钟,走廊全是背书声。'] },
-        effects: [{ addStress: 1 }] }
+        effects: [{ addStress: 1 }] },
+      { text: '把随堂那张清单掏出来', when: knWhen,
+        reply: { lines: ['抽查那周的笔记正好派上用场。', '选择题几乎秒过,大题也手顺。'] },
+        effects: [{ addScore: [c.id, 6] }] }
     ];
     return { id: 'mn-exam-' + phase + '-' + c.id, layer: 'main', source: 'academic',
       once: true, when: { week: win },

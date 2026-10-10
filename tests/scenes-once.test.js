@@ -34,7 +34,7 @@ test('钉: scripted when.once——applyChoice 消费后进 consumedEvents，复
   // 不再命中）不变——见 task-11-report 观察点复验表。
   const again = c.Game.scenes.pick(s, 'golden');
   assert.strictEqual(again && again.id, 'mn-002',
-    '消费后复抽不得重触发 sc-001（R-P2-6a：once 位形在 when 下也要被门掉）');
+    'once 消费的 sc-001 已被门掉后，隔离面 golden 复抽确定性终值应为常驻的 mn-002（R-P2-6a）');
 });
 
 test('钉: main 层 mn-001 顶层 once——第 1 周触发一次后复抽返回 null，不跨段重触发', () => {
@@ -51,7 +51,7 @@ test('钉: main 层 mn-001 顶层 once——第 1 周触发一次后复抽返回
   // 复抽确定性终值 null→mn-002；once 的 mn-001 本身仍被成员资格门拦下，不重触发。
   const again = c.Game.scenes.pick(s, 'golden');
   assert.strictEqual(again && again.id, 'mn-002',
-    'once 的 mn-001 结算后同周后续段不得重触发');
+    'once 的 mn-001 被成员资格门拦下后，同段复抽确定性终值应为 once:false 宽窗的 mn-002');
 });
 
 test('钉: 消费门只看 consumedEvents 成员资格——id 在册即拦，不依赖 once 位形', () => {

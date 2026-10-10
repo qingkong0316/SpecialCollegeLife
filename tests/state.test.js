@@ -64,12 +64,15 @@ test('state: 携带 P3a 八新字段且纯 JSON', () => {
   const c = H.makeContext(); H.load(c, 'data/config.js'); H.load(c, 'js/state.js');
   const G = c.Game;
   const s = G.state.createInitialState(7);
-  assert.deepEqual(s.prep, {});
-  assert.deepEqual(s.courseGrades, {});
+  // 终审修复波 #5（T1 递延）：loose deepEqual → deepStrictEqual；vm-realm 对象
+  // vs 宿主字面量按原型身份必败 ⇒ 统一 JSON 往返取宿主 realm 副本（跨 realm 安全）。
+  const J = v => JSON.parse(JSON.stringify(v));
+  assert.deepStrictEqual(J(s.prep), {});
+  assert.deepStrictEqual(J(s.courseGrades), {});
   assert.strictEqual(s.pendingTarget, null);
   assert.strictEqual(s.peakStress, 0);
-  assert.deepEqual(s.placesSeen, {});
-  assert.deepEqual(s.enrollPool, []);
+  assert.deepStrictEqual(J(s.placesSeen), {});
+  assert.deepStrictEqual(J(s.enrollPool), []);
   assert.strictEqual(s.enrolled, false);
   assert.strictEqual(s.endingId, '');
   JSON.parse(JSON.stringify(s)); // 纯 JSON 自检不抛

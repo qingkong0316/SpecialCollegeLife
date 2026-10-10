@@ -271,19 +271,22 @@ test('enroll 界面：未选课挂 phase=enroll，点钮投豆→确认→进 pl
   const { c, doc: ui, api } = mountUI({ seed: 3 });        // 新形态：fresh 未选课局
   assert.ok(dom.findButton(ui, '确认选课'), '首屏应见选课确认钮');
   const rows = c.Game.enrollment.pool(api.state);
+  // 终审 I-3：投豆钮汉化文案 = '投豆·<课程名>：<豆数>'（玩家可见面零英文 id）；
+  // 定位器数据驱动，id→name 现取 courseById。
+  const betBtn = id => dom.findButton(ui, '投豆·' + c.Game.enrollment.courseById(id).name);
   // 每行「投豆」钮每击重新取节点（renderEnroll 每次 click 重建 DOM），点 6 下 = 60 豆全额
   // （10×60=600 超总额 ⇒ 确认先报错不落 state）
-  rows.forEach(id => { for (let i = 0; i < 6; i++) dom.findButton(ui, '投豆 ' + id).click(); });
+  rows.forEach(id => { for (let i = 0; i < 6; i++) betBtn(id).click(); });
   dom.findButton(ui, '确认选课').click();
   assert.strictEqual(api.state.enrolled, false, '超总额应整单拒绝');
   // 投豆循环面 = 0,10,20,…,BEAN_BET_MAX(60) 七值一轮（步进 10）。brief 旧注释「再点 6 下
   // 循环归零」在 BEAN_BET_MAX=60 下不成立（60 再点 1 下即归零），故卸豆按"点到 0 为止"
   // 逐字表意，重试面按学分降序取非爆款 4 门（30/30/20/20 = 总额 100）：
   // Σ=100 过总额闸；出窗的 __credits 拒绝会烧 1 次 counter ⇒ 中签线重抽，反复确认必收敛。
-  const betOf = id => { const t = dom.findButton(ui, '投豆 ' + id).textContent;
+  const betOf = id => { const t = betBtn(id).textContent;
                         return +t.slice(t.indexOf('：') + 1); };
   const setBet = (id, want) => {
-    for (let i = 0; i < 7 && betOf(id) !== want; i++) dom.findButton(ui, '投豆 ' + id).click();
+    for (let i = 0; i < 7 && betOf(id) !== want; i++) betBtn(id).click();
   };
   rows.forEach(id => setBet(id, 0));                       // 逐行卸到 0
   const by = id => c.Game.enrollment.courseById(id);

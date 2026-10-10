@@ -9,8 +9,9 @@
 //    裁定并入 manifest-gap（不另立 bad-portrait）；
 //  · when.attrs 键白名单 {stress}∪ATTR_KEYS，拼错键=运行期永不可用的静默失效，
 //    违例复用既有 bad-attr-key code；
-//  · spec §3.6"引用型 flag 的 id 存在"裁定为：when.flags（含 ! 取反）引用的 flag 名
-//    必须 ∈ 传入池全部事件 effects 原子的 flag/setFlag 写入名集合，违例 missing-flag-ref。
+//  · spec §3.6"引用型 flag 的 id 存在"裁定为：when.flags 与 choice when.flags
+//    （均含 ! 取反）引用的 flag 名必须 ∈ 传入池全部事件 effects 原子的
+//    flag/setFlag 写入名集合，违例 missing-flag-ref（终审 I-1 扩 choice 面）。
 // reply 行数 2–5 按 brief 原样折进 missing-reply,不另立 bad-reply-len code。
 // warnings(不算 error):once-mismatch(when/where once 镜像不一致)。
 // 装载链契约（终审 Minor 裁定：ATTR_FALLBACK/SLOT_FALLBACK 兜底枚举已删，fail-loud）：
@@ -77,6 +78,14 @@
           });
         });
       });
+      // 终审 I-1 修复波：flag 引用扫描从 ev.when 扩到 ch.when——两面同一闸、同一
+      // code（missing-flag-ref），调用面加宽、判定逻辑零重写。
+      function scanFlagRefs(flagMap, label, push) {
+        if (flagMap && typeof flagMap === 'object') Object.keys(flagMap).forEach(function (fk) {
+          var bare = fk.charAt(0) === '!' ? fk.slice(1) : fk;
+          if (!has(flagDefs, bare)) push('missing-flag-ref', label + fk);
+        });
+      }
       events.forEach(function (ev) {
         function err(code, msg) { errors.push({ code: code, id: ev.id, msg: msg }); }
         // 跨池 id 唯一:checkAll 以 events.pool()(scripted+main+ambient 合集)为输入,
@@ -112,10 +121,8 @@
           if (ak !== 'stress' && !has(attrs, ak)) err('bad-attr-key', 'when.attrs:' + ak);
         });
         // 引用型 flag 对账（终审 I2c）：含 ! 取反按裸名剥 prefix 后查写入集。
-        if (w.flags && typeof w.flags === 'object') Object.keys(w.flags).forEach(function (fk) {
-          var bare = fk.charAt(0) === '!' ? fk.slice(1) : fk;
-          if (!has(flagDefs, bare)) err('missing-flag-ref', 'when.flags:' + fk);
-        });
+        // 终审 I-1：扫描体提为 scanFlagRefs，ev/ch 两面共用（见上）。
+        scanFlagRefs(w.flags, 'when.flags:', err);
         if (ev.source && !SRC[ev.source]) err('bad-source', ev.source);
         if (shapeOk(w) && G.rules) {
           var reasons = G.rules.evalWhen(w, pseudoState(), 'golden').reasons;
@@ -140,6 +147,8 @@
             err('missing-reply', 'choice ' + i + ' 缺 reply 或行数越出 2–5');
           if (manifest && ch.reply && ch.reply.portrait && !manifest[ch.reply.portrait])
             err('manifest-gap', ch.reply.portrait);
+          // 终审 I-1：choice 侧 when.flags 引用对账（与 ev 面同闸同 code）。
+          scanFlagRefs(ch.when && ch.when.flags, 'ch.when.flags:', err);
           (ch.effects || []).forEach(function (a) {
             if (a.queueEvent && !events.some(function (e) { return e.id === a.queueEvent; }))
               err('missing-event-ref', a.queueEvent);

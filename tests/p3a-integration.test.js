@@ -56,7 +56,7 @@ function enrollFlow(c, seed) {
 }
 
 function personaFor(c) {
-  const G = c.Game, cfg = G.data.config;
+  const G = c.Game;
   return function (s, day, slot) {
     if (G.schedule.isOccupiedByCourse(s, day, slot)) return null;   // 上课段不插事件（镜像 ui.js onAdvance）
     // 镜像 ui 的事件兑现面：pickFor 队列支优先，firstTier/ambient 同屏竞争——
