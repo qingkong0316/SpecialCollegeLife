@@ -236,7 +236,7 @@
           // D-P3a-15 不迁移：save.load 版本闸拒读即旧档；防御式直读原始 JSON 报文案。
           // save.js 零改动——版本判定只走 SAVE_VERSION 字段一条路。
           try {
-            var raw = root.localStorage && root.localStorage.getItem('ucls:save:v1');
+            var raw = root.localStorage && root.localStorage.getItem(cfg.SAVE_KEY);
             if (raw && JSON.parse(raw).version !== cfg.SAVE_VERSION)
               devMsg = '旧档不兼容（存档版本≠当前版本），已忽略';
           } catch (e) { /* 解析失败视同无档 */ }
@@ -248,6 +248,11 @@
         // 都直读 state.flags.ui.speed,缺席会抛;默认速度走 cfg.DEFAULT_TEXT_SPEED。
         state.flags = s.flags || {};
         state.flags.ui = state.flags.ui || { speed: cfg.DEFAULT_TEXT_SPEED };
+        // 修复环 R1 读档补定局：盘上 ended 自动档 endingId 恒 ''（翻转步 G.save.auto
+        // 先于 main 定局挂点落盘）——ended 态灌入后补一次 step，走 main.step 头部
+        // 收口幂等补写 endingId，renderEnded 才见结局面板；ended 入 step 首行即返，
+        // 不推段。非 ended 不补（补了会白推进一个段）。
+        if (state.ended && G.main && G.main.step) G.main.step(state);
         // 呈现态重置(修复环:scene 演到一半读档,afterPlay/选项/timer 是旧场景 closure,
         // 不清会把已弃流程继续跑完造成双结算):停表、断回调、phase 回 plan、清选项、清明细。
         stopTimer();

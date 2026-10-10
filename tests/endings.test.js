@@ -1,4 +1,5 @@
-// tests/endings.test.js — P3a Task7：五维纯函数 + 结局匹配引擎；Task9 追加定局挂点两钉
+// tests/endings.test.js — P3a Task7：五维纯函数 + 结局匹配引擎；Task9 追加定局挂点两钉；
+// Task9 修复环 R1 追加双位收口头部钉（读档 ended 态补写）。
 // 形制裁定（历次确立）：repo {cases} 包装 + H.makeContext()/H.load()，brief 断言体逐字。
 // RULING-7a（数据钉解，镜像 RULING-6a 先例）：brief Step1 首测注释
 //   "(192+24)/(192+44)=87.6 ⇒ 88" 为算术笔误——216/236=91.5⇒92，与其自身
@@ -137,6 +138,31 @@ test('enroll-less persona 不烧 rng：resolve 纯函数（rngCounter 终值 = �
   const e1 = G.endings.resolve(s), e2 = G.endings.resolve(s);
   assert.strictEqual(s.rngCounter, rc);                       // 五维+匹配零抽样（spec §2.3）
   assert.strictEqual(e1.id, e2.id);
+});
+
+// ---- Task9 修复环 R1：双位收口头部钉（reviewer Important#1）----
+// 复刻读档 bug 形：翻转步 G.save.auto(main.js:51-53) 先于定局挂点，盘上 ended 自动档
+// endingId 恒 ''；读档灌入后 step 首行旧版直接短路，endingId 永不补写 → renderEnded
+// 落通用文案。裁定口径：ui 读档 handler 补一次 G.main.step(state) 走头部收口；
+// 本钉以 ui-free 等价（直接 step 已 ended 态）钉住 main.step 行为，磁盘态走 JSON
+// 往返解 realm（历次确立纪律）。
+test('读档 ended 态入 step 头部收口：endingId 空补写同值，endReason 态不覆写，零烧 rng', () => {
+  const persona = () => 'rest';
+  const a = G.main.runPersona(5, persona);
+  assert.ok(a.ended && a.endingId, 'live 路径先落已知 id 作对照: endingId=' + a.endingId);
+  const known = a.endingId;                                   // 钉值取自 fixture，不硬猜
+  const disk = JSON.parse(JSON.stringify(a));
+  disk.endingId = '';                                         // 模拟盘上自动档形态
+  const rc = disk.rngCounter;
+  const s = G.main.step(disk);                                // 读档灌入等价：已 ended 入 step
+  assert.strictEqual(s, disk);                                // step 恒返回同引用（契约不破）
+  assert.strictEqual(s.endingId, known);                      // 头部 settleEnding 补写同值
+  assert.strictEqual(s.rngCounter, rc);                       // 补写路径零烧 rngCounter
+  const s2 = JSON.parse(JSON.stringify(a));
+  s2.endingId = ''; s2.endReason = 'endGame';                 // endReason 留通（P3b 备忘面）
+  const s2r = G.main.step(s2);
+  assert.strictEqual(s2r.endingId, '');                       // endReason 在场不覆写
+  assert.strictEqual(s2r.rngCounter, rc);
 });
 
 module.exports = { cases };
