@@ -128,13 +128,23 @@
 
 | # | 对 §2/§6 原行的勘正/收敛 | 内容与影响 |
 |---|---|---|
-| R-P3a-α | 修正 D-P3a-3 数值（结构不变） | 草案线档 cold[10,20]/normal[18,32]/hot[35,55] × CREDITS_WINDOW[15,30] × BEANS_TOTAL 100 合算不可行（star 必失挂 7 学分课上，100 豆稳不过窗，E2E 选课步死锁）。落地值：`POPULARITY_LINES = {cold:[5,12], normal:[10,18], hot:[15,25], star:[61,100]}`、`CREDITS_WINDOW:[10,30]`、star 两门改挂 econs/writing（2 学分通识热门，必失代价 7→4 学分，口径转「必抢不到 1-2 门」课程数）。代价=抢课手感偏松，数值平衡归 P4 模拟器。 |
+| R-P3a-α | 修正 D-P3a-3 数值（结构不变） | 草案线档 cold[10,20]/normal[18,32]/hot[35,55] × CREDITS_WINDOW[15,30] × BEANS_TOTAL 100 合算不可行（star 必失挂 7 学分课上，100 豆稳不过窗，E2E 选课步死锁）。落地值：`POPULARITY_LINES = {cold:[5,12], normal:[10,18], hot:[15,25], star:[61,100]}`、`CREDITS_WINDOW:[10,30]`、star 两门改挂 econs/writing（2 学分通识热门，必失代价 7→4 学分，口径转「必抢不到 1-2 门」课程数）。代价=抢课手感偏松，数值平衡归 P4 模拟器。**（已被 §6.2 R-P3b-α 叠写）** |
 | R-P3a-β | 修正 §5「step 尾 endings.resolve → state.endingId」的写法面 | `G.endings.resolve` 为纯查询零写 state；`state.endingId` 全项目唯一写入方 = `main.step` 内 `settleEnding` **双位**：尾挂点只在翻 `ended` 的那一步执行一次（实机路），首行短路前的头挂点对已进入 ended 态（如读档）幂等补写。终局步 `save.auto` 先于尾挂点 ⇒ 盘上 ended 档 `endingId:''` 系设计，ui 读档路对 ended 态补调一次 step 补偿。endGame/endReason 通面仍留 P3b。 |
 | R-P3a-γ | §2.2 注入闸扩为双面对称 | 考试 28 条与出分仪式 2 条在 **seed 注入面（seedMainline）与直取抽面（eligible()）** 各带同一条闸：`(examFor||gradePhase) 只认 enrolled===true` 且 `examFor 必在 state.courses`。原因：firstTier 直取面曾为未选课出 fail 成绩劫持结局（seed2026 实录 14 门全入 grades）。settleExam 信任调用方不重复设闸；队列兑现面继承注入闸不复校。 |
-| R-P3a-δ | 收敛 D-P3a-4 投豆 UI + §2.1 流程 | 实现为「点一次 +10、到 `BEAN_BET_MAX` 归零循环」单钮投豆，确认后成功直落 plan、失败报错停留（无 ±1/±5/全押步进、无中签/掉课结果页）。属计划 baked 偏差，连同结果页一并移交玩测波（Task #55 真人手感）裁定。 |
+| R-P3a-δ | 收敛 D-P3a-4 投豆 UI + §2.1 流程 | 实现为「点一次 +10、到 `BEAN_BET_MAX` 归零循环」单钮投豆，确认后成功直落 plan、失败报错停留（无 ±1/±5/全押步进、无中签/掉课结果页）。属计划 baked 偏差，连同结果页一并移交玩测波（Task #55 真人手感）裁定。**（已被 §6.2 R-P3b-δ 叠写）** |
 | R-P3a-ε | 收敛 §2.2「做题选项 when 分档 80/50 三档」 | 落地为单档 `prep>=90`（+3）+ 知识 flag 解锁档（`knowledge_<cid>`，+6，终审波补消费面与 checker `ch.when.flags` 校验面）。90/80 数值差归 P4 调参；flag 生产（sc-k 14 条）与消费（考试第 4 选项）已对账钉死。 |
 | R-P3a-ζ | §2.2 出分时序措辞以实现为准 | 期中事件窗=第 8 周（`EXAM_WINDOWS[0][1]`）、期末=第 18 周（`G.clock.WEEKS`），非「第 9 周」；数据窗与 config 同锁已由契约钉（tests/exams.test.js）锁死，改窗只改常数。 |
 | R-P3a-η | §2.3 experience 维deferred 行 | 实现仅 `placesSeen×10`；「旅行 flag +20 / 夜猫子 +15」未做，随人物内容批次（P3b+）补。另：期中作答 addScore bonus 带入期末不清零——机制锁死，数值去留判归 P4。 |
+
+### 6.2 P3b 口径叠写（2026-10-10 选课改版，用户逐条拍板；覆盖本节旧行处以本节为准）
+
+| 编号 | 叠写内容 |
+|---|---|
+| R-P3b-α | 覆盖 R-P3a-α 线档与 star 挂载：`POPULARITY_LINES.star` 由 [61,100] 改 **[45,65]**「重注可争取」（60 豆中签面 16/21≈76%，seed0..59 实测 53/7）；star 三课由 econs/writing 改挂专业课 **ds_w/comp/dist**，econs/writing 降 hot，math/phys/stats hot→cold。 |
+| R-P3b-β | 新增教务保底必修池：math/phys/stats/ideolog/pe/mil 六条 `required:true`（合计 14 学分）开局自动入课，**空投注合法可开局**；旧「0 中签整单拒绝」支降为防御保留。保底课全套参与上课/复习/考试出分（CREDITS_WINDOW 下限由保底池兜住）。 |
+| R-P3b-γ | 同课多老师班次：课程条目化 23 条（可抢 17+保底 6），`group` 互斥（cs{cs,csadv}、ds{ds_w,ds_l}）；settle 裁决=同组留投豆最大、同票留 pool 序前、落选移 lost，**零额外 rng**（rngCounter 合法增量点仍恰 4 处）。 |
+| R-P3b-δ | 关闭 R-P3a-δ 移交项：选课 UI 落地抽屉四分类（教务已排/专业课/实验实践/公共任选，`category` 字段在 data/courses.js，引擎零内容映射）+滑轨拖拉投豆（input 就地预览/change 提交，±5 双用面）+「详见」简介面板；结果页与手感归玩测（Task #55）。 |
+| R-P3b-ε | 5 水课（seminar/art/writing/photo/ml）`meets:[]` 无固定排段（21 格位鸽笼容量所限）；人格模拟器 seminar→elec 位移重钉（R-P3b-9）；事件计数位移 exams 28→46、sc-k 14→23、eventsMain 32→50、scripted 24→33 均有 ledger 裁定支撑。 |
 
 ## 7. 后推清单（P3b+ 账单，原样保留）
 

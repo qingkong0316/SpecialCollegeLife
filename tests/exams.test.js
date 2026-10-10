@@ -217,6 +217,16 @@ test('考试事件工厂契约：46 条 id 形制/once/gpaCap 满分/star 课为
   });
   const midW = ex.filter(e => e.examPhase === 'mid')[0].when.week;
   assert.deepStrictEqual(J(midW), [8, 8]);
+  // 终审 Minor-1：标题「star 课为 ds_w|comp|dist」的实体断言补齐（裁定=补钉非改题）。
+  // enrollment.test.js 已有同形钉，此钉从 exams 数据面视角防回归：star 条目集合恰为
+  // 这三条（排序后 JSON 往返深比），且三条均非保底（required  falsy）。
+  var starIds = G.data.courses.filter(function (c) { return c.popularity === 'star'; })
+    .map(function (c) { return c.id; }).sort();
+  assert.deepStrictEqual(J(starIds), ['comp', 'dist', 'ds_w']);
+  starIds.forEach(function (id) {
+    var c = G.data.courses.find(function (x) { return x.id === id; });
+    assert.notStrictEqual(c.required, true, id + ' star 课不得为保底 required');
+  });
 });
 
 test('seedMainline enrolled 闸：enrolled=false 时考试/仪式事件永不入队（守 242 基线）', () => {

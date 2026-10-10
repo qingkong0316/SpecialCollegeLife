@@ -316,9 +316,16 @@
         { name: '实验实践', items: byCat.lab },
         { name: '公共任选', items: byCat.free }
       ].forEach(function (grp) {
-        var invested = grp.items.reduce(function (n, id) { return n + betOf(id); }, 0);
-        panelActs.appendChild(btn('enroll-group', grp.name + '（' + grp.items.length +
-          ' 条·已投 ' + invested + ' 豆）', function () {
+        // 终审 Minor-2：锁定组（教务已排=保底 required）不可投豆，组头省略「已投 0 豆」
+        // 小计——恒零属语义冗余；非锁定组形制不变。
+        var headTxt;
+        if (grp.locked) {
+          headTxt = grp.name + '（' + grp.items.length + ' 条）';
+        } else {
+          var invested = grp.items.reduce(function (n, id) { return n + betOf(id); }, 0);
+          headTxt = grp.name + '（' + grp.items.length + ' 条·已投 ' + invested + ' 豆）';
+        }
+        panelActs.appendChild(btn('enroll-group', headTxt, function () {
             drawers[grp.name] = drawers[grp.name] === false;  // undefined(默认开)→收；false→开
             render();
           }));
