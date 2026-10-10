@@ -84,19 +84,25 @@
         return true;
       });
       // R-P3b-1 学分窗全表口径：保底学分和前置计入（保底 14 ≥ 下限 ⇒ 空投注/全失均过窗，
-      // 旧「0 中签出窗」拒绝支在此口径下不可达；上限侧注面至多补 16 学分，同样在窗内）。
+      // 旧「0 中签出窗」拒绝支在此口径下不可达）。上限侧如实口径（Fix-Ring R1 纠实，取代旧
+      // 「注面至多补 16 学分，同样在窗」的不实论断）：正常投注面下 30 上限难以顶破，但抽签线
+      // 全落带下界的运气注面可达（构造例：80 豆注面全落下界 ⇒ 14+17=31>30），拒绝支是活路径、
+      // 行为正确（整单拒绝、state.courses 不落）——由 enrollment.test.js rng 下界
+      // monkey-patch 钉锁定行为。
       var reqIds = requiredCourses().map(function (rc) { return rc.id; });
       var credits = reqIds.reduce(function (n, id) { return n + courseById(id).credits; }, 0)
         + enrolled.reduce(function (n, id) { return n + courseById(id).credits; }, 0);
       if (credits < c.CREDITS_WINDOW[0] || credits > c.CREDITS_WINDOW[1])
         // 与 brief Step3 字面（拒绝支返回空 enrolled/lost）的唯一偏差保留（D-P3a 豆守恒
-        // 裁定）：拒支如实回报中签/掉课清单（不含保底），state 仍不落。
+        // 裁定）：拒支如实回报中签/掉课清单（不含保底），state 课程与选课标记仍不落。
         return { ok: false, enrolled: enrolled, lost: lost, reasons:
           { __credits: '入选学分 ' + credits + '（含保底），不在 ' + c.CREDITS_WINDOW[0] + '-' +
-            c.CREDITS_WINDOW[1] + ' 窗内，整单拒绝（state 未改动，可重新投注）' } };
+            c.CREDITS_WINDOW[1] + ' 窗内，整单拒绝（课程与选课标记未改动，rngCounter/池缓存' +
+            '已推进，可重新投注）' } };
       state.courses = reqIds.concat(enrolled);     // 保底在前（requiredCourses() 数组序），中签随后
       state.enrolled = true;
-      return { ok: true, enrolled: state.courses, lost: lost, reasons: {} };
+      // Fix-Ring R1 Minor-1：返回 slice()，调用方改写返回值不污染 state.courses。
+      return { ok: true, enrolled: state.courses.slice(), lost: lost, reasons: {} };
     }
     G.enrollment = { pool: pool, settle: settle, courseById: courseById,
                      requiredCourses: requiredCourses };

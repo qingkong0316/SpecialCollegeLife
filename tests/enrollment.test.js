@@ -109,10 +109,18 @@ test('空投注合法化（简报钉③）：settle({}) ⇒ ok、courses=6 保�
   assert.deepStrictEqual(J(r.lost), []);
   assert.deepStrictEqual(J(s.courses), REQ);
   assert.strictEqual(s.enrolled, true);
+  // Fix-Ring R1 Minor-2：counter 显式化——bets={} 时校验环不触 pool()，中签环 pool()
+  // 首查才抽样（+1），settle 入口再 +1 ⇒ 两入口各 +1 共 2（rng.js 预算注释同口径）。
+  assert.strictEqual(s.rngCounter, 2);
   const credits = REQ.reduce((n, id) => n + G.enrollment.courseById(id).credits, 0);
   assert.strictEqual(credits, 14);
   assert.ok(credits >= G.data.config.CREDITS_WINDOW[0] &&
             credits <= G.data.config.CREDITS_WINDOW[1]);
+  // Fix-Ring R1 Minor-1：成功支返回 enrolled 为 state.courses 的 slice()（值相等、非同一
+  // 对象）——改写返回值不污染 state（旧共享引用面）。
+  r.enrolled.push('__mutate_probe__');
+  assert.strictEqual(s.courses.length, REQ.length);
+  assert.notStrictEqual(r.enrolled, s.courses);
 });
 
 test('互斥班次裁决（简报钉②）：同组双班次都过线只留投高者；同票留 pool 序前者；移入 lost；零额外 counter', () => {
@@ -156,6 +164,40 @@ test('豆守恒 + 单门上限 + 校验期零突变', () => {
   J(r.enrolled).filter(id => REQ.indexOf(id) < 0)
     .forEach(id => assert.ok(okB[id] >= 1));
   assert.strictEqual(s.enrolled, r.ok);
+});
+
+test('上限拒绝支可达钉（Fix-Ring R1 Important-1/2）：rng 下界 monkey-patch ⇒ 14+17=31>30 整单拒', () => {
+  // 独立 ctx：monkey-patch 只活在本测试沙箱（harness.js/run.js 零改动，模块级共享 ctx
+  // 与其余测试不受污染）。构造同审查者例：池缓存强制为 3 star + 7 条高学分可抢条目
+  // （pool() 首查即返缓存 ⇒ 抽样路径不经被 patch 的 rng），把 G.rng.create 换成恒返
+  // next≡0 的工厂 ⇒ 中签线 line=floor(0×(b1-b0+1))+b0 恰落 band 下界（cold 5 / normal
+  // 10 / hot 15），bets 逐门取该下界恰值、注面恰 80 豆（≤ BEANS_TOTAL）⇒ 非 star 全中；
+  // star 下界 61 > BEAN_BET_MAX=60 恒失（本例 star 三条不投注 = 未申请，故 lost 为空）。
+  // 中签学分和 history3+cs3+psycho2+econs2+ml2+ds_l3+eng2=17，保底 14 ⇒ 全表 31 >
+  // CREDITS_WINDOW[1]=30 ⇒ 顶破上限走上限拒绝支（审查 findings：此支为活路径，非「不可达」）。
+  const sb = H.makeContext();
+  ['data/config.js', 'data/courses.js', 'js/rng.js', 'js/state.js', 'js/enrollment.js']
+    .forEach(f => H.load(sb, f));
+  const Gx = sb.Game;
+  const freshX = seed => JSON.parse(JSON.stringify(Gx.state.createInitialState(seed)));
+  Gx.rng.create = function () { return { next: function () { return 0; } }; };  // 恒带下界
+  const forced = ['ds_w', 'comp', 'dist', 'history', 'cs', 'psycho', 'econs', 'ml', 'ds_l', 'eng'];
+  const bets = { history: 5, cs: 10, psycho: 10, econs: 15, ml: 15, ds_l: 15, eng: 10 };
+  assert.strictEqual(Object.keys(bets).reduce((n, id) => n + bets[id], 0), 80);   // ≤ BEANS_TOTAL
+  const s = freshX(5);
+  s.enrollPool = forced.slice();
+  const r = Gx.enrollment.settle(s, bets);
+  assert.strictEqual(r.ok, false, '31 学分须顶破上限 30（审查 findings：此支为活路径，非不可达）');
+  assert.ok(r.reasons.__credits && r.reasons.__credits.indexOf('31') >= 0,
+    '__credits 文案须报实际学分和 31：' + JSON.stringify(r.reasons));
+  assert.deepStrictEqual(J(r.enrolled), ['history', 'cs', 'psycho', 'econs', 'ml', 'ds_l', 'eng']);
+  assert.deepStrictEqual(J(r.lost), []);                 // star 未投注 ⇒ 不入 lost
+  assert.deepStrictEqual(s.courses, []);                 // 整单拒绝：课程不落
+  assert.strictEqual(s.enrolled, false);                 // 选课标记不落
+  // counter：池为强制缓存（+0），仅 settle 入口 +1 ⇒ 1，与互斥班次钉同形制（无位移）。
+  assert.strictEqual(s.rngCounter, 1);
+  // patch 仅活在 sb：模块级共享 ctx 的 rng 工厂不受影响。
+  assert.notStrictEqual(Gx.rng.create, G.rng.create);
 });
 
 test('决定论：同 seed 同 bets ⇒ 同 pool 同结果，counter 各恰 +2', () => {
