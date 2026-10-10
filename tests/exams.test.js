@@ -136,4 +136,58 @@ test('settlePending：enrolled=false 恒空；week8 期中按课序入队；双�
   assert.deepStrictEqual(J(s.eventQueue), []);
 });
 
+test('settleExam：公式钉 + 微扰烧 1 + 幂等冻结', () => {
+  const s = S(); s.courses = ['math'];
+  s.prep.math = 60;                                  // 期末 100%
+  s.attendance.math = 100;                           // min(10, round(100×0.1))=10
+  s.courseGrades.math = { score: 0, gpa: 0, fail: false, bonus: 8 };
+  const rc = s.rngCounter;
+  G.exams.settleExam(s, { examFor: 'math', examPhase: 'final' });
+  const g = s.courseGrades.math;
+  assert.strictEqual(s.rngCounter, rc + 1);
+  assert.ok(g.score >= 85 && g.score <= 91, 'score=' + g.score);  // base=70+10+8=88 ±3
+  assert.strictEqual(g.gpa, G.exams.gpaOf(g.score));
+  assert.strictEqual(g.fail, false);
+  assert.strictEqual(g.bonus, 8);                    // bonus 保留可审计
+  const snap = JSON.stringify(g);
+  G.exams.settleExam(s, { examFor: 'math', examPhase: 'final' });
+  assert.strictEqual(JSON.stringify(s.courseGrades.math), snap);   // 幂等
+  assert.strictEqual(s.rngCounter, rc + 1);
+});
+test('settleExam mid 用 mid 分母；prep 0 ⇒ fail', () => {
+  const s = S(); s.courses = ['math'];
+  s.prep.math = 30;                                  // mid 满位 3×10=30 ⇒ 100%
+  G.exams.settleExam(s, { examFor: 'math', examPhase: 'mid' });
+  assert.ok(s.courseGrades.math.score >= 67);        // base=70+0+0，jitter ≥ −3
+  const s2 = S(); s2.courses = ['eng'];
+  G.exams.settleExam(s2, { examFor: 'eng', examPhase: 'final' });
+  const g2 = s2.courseGrades.eng;
+  assert.strictEqual(g2.fail, true);                 // 0+0+0±3 → ≤3 < 60
+  assert.strictEqual(g2.gpa, 0);
+});
+test('phase 冻结：mid 被 final 覆盖、mid 盖 mid 与 final 后任何事件均幂等', () => {
+  const s = S(); s.courses = ['math']; s.prep.math = 15;   // mid 满位 30 ⇒ 50%
+  // 数据钉补齐（RULING-6a：brief 此钉仅 prep 时 final 侧 base=70±3 ≤73，
+  // 与断言 fin.score ≥ 85 数学互斥；镜像首测出勤+bonus 钉使区间 [85,91]/[50,56] 不重叠）：
+  s.attendance.math = 100;
+  s.courseGrades.math = { score: 0, gpa: 0, fail: false, bonus: 8 };
+  G.exams.settleExam(s, { examFor: 'math', examPhase: 'mid' });
+  const mid = s.courseGrades.math;
+  assert.strictEqual(mid.phase, 'mid');
+  assert.ok(mid.score <= 67);                               // 50%×0.7=35 ±3，gpaCap 不触
+  const rc1 = s.rngCounter;
+  G.exams.settleExam(s, { examFor: 'math', examPhase: 'mid' });
+  assert.strictEqual(s.rngCounter, rc1);                   // mid 盖 mid：不重烧
+  assert.strictEqual(s.courseGrades.math, mid);            // 同一对象引用不改写
+  s.prep.math = 60;                                        // final 满位 ⇒ 100%
+  G.exams.settleExam(s, { examFor: 'math', examPhase: 'final' });
+  const fin = s.courseGrades.math;
+  assert.strictEqual(s.rngCounter, rc1 + 1);               // final 覆盖：重烧一次
+  assert.strictEqual(fin.phase, 'final');
+  assert.ok(fin.score >= 85 && mid.score <= 67);           // 区间不重叠 ⇒ 必已覆盖
+  const rc2 = s.rngCounter;
+  G.exams.settleExam(s, { examFor: 'math', examPhase: 'mid' });
+  assert.strictEqual(s.rngCounter, rc2);                   // final 后再来 mid 也不动
+});
+
 module.exports = { cases };

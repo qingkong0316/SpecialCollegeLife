@@ -43,12 +43,14 @@
     }
     // D-P3a-16：考试事件 id 命名 = 'mn-exam-<mid|final>-<courseId>'（Task11 数据工厂同式）。
     // 主循环出分驱动：期中第 8 周、期末第 18 周把「已选未考」课程按课序排队。
+    // 期中周=EXAM_WINDOWS[0][1] 单源（期末周 G.clock.WEEKS 已同源不动）。
     // 双闸同 events.seedMainline（consumedEvents + eventQueue 成员资格）；
     // enrolled 闸守 242 基线（persona 直写 courses 的旧 headless 路零扰动）。
     // 数据缺席（vm 旧清单/Task11 前）查无此 id 静默——queue 兑现侧本就容忍悬空。
     function settlePending(state) {
       if (!state.enrolled) return;
-      var phase = state.week === G.clock.WEEKS ? 'final' : (state.week === 8 ? 'mid' : null);
+      var phase = state.week === G.clock.WEEKS ? 'final'
+        : (state.week === cfg().EXAM_WINDOWS[0][1] ? 'mid' : null);
       if (!phase) return;
       var list = (G.data.eventsMain || []).concat(G.data.scripted || []);
       state.courses.forEach(function (cid) {
@@ -58,6 +60,33 @@
         if (!list.some(function (e) { return e.id === id; })) return;
         state.eventQueue.push(id);
       });
+    }
+    // D-P3a-9/10 出分：score = clamp(round(prepPct(phase 口径)×EXAM_BASE_WEIGHT
+    //   + 出勤加成 + bonus) + jitter, 0, gpaCap)。prepPct 分母按 examPhase 切
+    //   mid/final 需求（when 面恒用期末口径 prepPct()，两口径不混）。
+    // 出勤加成 = min(ATTEND_BONUS_MAX, round(出勤段数×ATTEND_BONUS_PER_SEG))。
+    // 微扰走 seedRng 入口恰烧 1（jitter = round(r×2×J)−J ∈ [−J,+J]）。
+    // phase 冻结：final 已出分永久冻结；mid 已出分只被 final 覆盖（mid 盖 mid、
+    //   final 后再来任何事件都不重烧不改写）——score>0 冻结会让 mid 后期末不出分，已废。
+    function settleExam(state, ev) {
+      var cid = ev.examFor, c = byId(cid);
+      if (!c) return;
+      var g = state.courseGrades[cid] || { score: 0, gpa: 0, fail: false, bonus: 0, phase: '' };
+      if (g.phase === 'final' || (g.phase === 'mid' && ev.examPhase === 'mid')) {
+        state.courseGrades[cid] = g; return;
+      }
+      var need = (ev.examPhase === 'mid' ? c.reviewNeed.mid : c.reviewNeed.final) * 10;
+      var pct = Math.min(100, Math.round((state.prep[cid] || 0) * 100 / (need || 1)));
+      var attend = Math.min(cfg().ATTEND_BONUS_MAX,
+        Math.round((state.attendance[cid] || 0) * cfg().ATTEND_BONUS_PER_SEG));
+      var base = pct * cfg().EXAM_BASE_WEIGHT + attend + (g.bonus || 0);
+      var r = G.rng.create((state.seed + state.rngCounter) >>> 0).next();
+      state.rngCounter++;
+      var jitter = Math.round(r * 2 * cfg().EXAM_JITTER) - cfg().EXAM_JITTER;
+      var score = Math.max(0, Math.min(c.gpaCap, Math.round(base) + jitter));
+      state.courseGrades[cid] = { score: score, gpa: gpaOf(score),
+                                  fail: score < cfg().FAIL_SCORE, bonus: g.bonus || 0,
+                                  phase: ev.examPhase };
     }
     // 治理记账入口（main.step 尾调，守卫风格同 events）。零抽样：不碰 rngCounter。
     function onStep(state) {
@@ -69,7 +98,7 @@
     G.exams = { prepPct: prepPct, gpaOf: gpaOf, failCount: failCount,
                 inWindow: inWindow, cramInfo: cramInfo,
                 enrolledCourse: enrolledCourse,
-                onStep: onStep, settlePending: settlePending };
+                onStep: onStep, settlePending: settlePending, settleExam: settleExam };
   }
   root.Game = root.Game || {};
   boot();
