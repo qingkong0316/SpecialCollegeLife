@@ -10,6 +10,9 @@
     // 五维属性白名单（总纲 §11：学业/关系/体验/自我/自立）；
     // stress 属 0–100 压力域，只走 addStress，不在 addAttr/setAttr 允许集内
     var ATTR_KEYS = { academic: 1, network: 1, experience: 1, self: 1, selfreliance: 1 };
+    // 资源白名单收紧（Task4）：三键显式表，未知键在 addResource 入口即抛，
+    // 不再依赖「落到 fatigue 之外的 else 抛」的链尾兜底。
+    var RES_KEYS = { money: 1, energy: 1, fatigue: 1 };
     function rel(state, id) {
       if (!state.npcRelations[id]) state.npcRelations[id] = { affection: 0, stage: 0 };
       return state.npcRelations[id];
@@ -18,15 +21,15 @@
       (atoms || []).forEach(function (a) {
         if (a.addResource) {
           var k = a.addResource[0], d = a.addResource[1];
-          // I-1：own-property 校验，闭死 'constructor' in {} 这类原型链键
-          if (!Object.prototype.hasOwnProperty.call(state.resources, k))
+          // I-1 收紧（Task4）：RES_KEYS own-property 白名单先行拦截，
+          // 闭死 'constructor'/'__proto__' 与第四键（原链尾 else 死支已删）。
+          if (!Object.prototype.hasOwnProperty.call(RES_KEYS, k))
             throw new Error('unknown resource: ' + k);
           var v = state.resources[k] + d;
           if (k === 'money') state.resources.money = Math.max(0, v);
           else if (k === 'energy')
             state.resources.energy = clamp(v, 0, G.fatigue.energyCap(state));
           else if (k === 'fatigue') state.resources.fatigue = v;  // D-P2-4 不设上限
-          else throw new Error('unknown resource: ' + k);          // 第四资源不再静默走 fatigue
         } else if (a.addStress !== undefined) {
           state.attrs.stress = clamp(state.attrs.stress + a.addStress, 0, 100);
         } else if (a.flag) {
@@ -49,6 +52,15 @@
           var fc = cfg().AFFECTION_CAP;
           var r = rel(state, a.addAffection[0]);
           r.affection = clamp(r.affection + a.addAffection[1], fc[0], fc[1]);
+        } else if (a.addScore) {
+          // P3a D-P3a-9：{addScore:[courseId, delta]} → courseGrades[cid].bonus 累加。
+          // 出分前只攒 bonus；exams.settleExam 消费后置终值。坏课程 id 必抛（原子全集纪律）。
+          var scid = a.addScore[0], sd = a.addScore[1];
+          var known = G.data.courses.some(function (c) { return c.id === scid; });
+          if (!known || !Number.isInteger(sd)) throw new Error('bad addScore: ' + scid);
+          var grade = state.courseGrades[scid] || { score: 0, gpa: 0, fail: false, bonus: 0 };
+          grade.bonus = (grade.bonus || 0) + sd;
+          state.courseGrades[scid] = grade;
         } else if (a.queueEvent) {
           // 悬空 queueEvent id 运行期容忍（终审 Minor，拦截职责在 checker 静态面
           // missing-event-ref）：只入队不校验；pickFor 队列兑现查无此 id 时静默
@@ -65,7 +77,7 @@
       });
     }
     // ATTR_KEYS 随面导出(Task10 附加式,值不动):checker.js 单源消费,避免白名单二次复制
-    G.effects = { apply: apply, ATTR_KEYS: ATTR_KEYS };
+    G.effects = { apply: apply, ATTR_KEYS: ATTR_KEYS, RES_KEYS: RES_KEYS };
   }
   root.Game = root.Game || {};
   boot();
