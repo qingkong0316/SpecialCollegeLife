@@ -1,7 +1,17 @@
 /* styles/ui.css — 移动端优先:单列、≥44px 触控、抽屉;桌面居中定宽 */
 #app { display: flex; flex-direction: column; gap: 10px; padding: 12px; min-height: 100vh; }
 .off { display: none !important; }
-.statusbar { font-size: 1rem; color: var(--muted); }
+/* P3c D3 时间头（§12.5）：日期串 + 一排 4 个时钟图标（已过灰/当前亮/未至淡） */
+.statusbar { font-size: 1rem; color: var(--muted); display: flex; flex-wrap: wrap;
+  gap: 8px; align-items: center; }
+.time-date { color: var(--fg); font-weight: 600; }
+.clocks { display: inline-flex; gap: 2px; }
+.clock { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 1rem; border-radius: 50%; border: 1px solid var(--off); color: var(--muted); }
+.clock.past { opacity: .35; }
+.clock.next { opacity: .55; }
+.clock.now { color: var(--gold); border-color: var(--gold); background: var(--panel); }
+.clock-count { font-size: .78rem; color: var(--muted); }
 
 /* 属性条:数值静默,只有宽度动画 */
 .stats { display: flex; gap: 8px; }
@@ -10,6 +20,18 @@
 .bar-energy .fill { background: var(--energy); }
 .bar-stress .fill { background: var(--stress); }
 .bar-money .fill { background: var(--money); }
+
+/* P3c D3 状态档位图标（§12.5「状态可读、数值藏」）：图标+四格档位，禁数字；变化微动画一次 */
+.tiers { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tier { font-size: .92rem; color: var(--fg); letter-spacing: 1px;
+  animation: tier-pulse .45s ease; }
+.tier-fatigue.warn, .tier-stress.warn { color: var(--stress); }
+.tier-energy.low { color: var(--stress); }
+@keyframes tier-pulse { from { opacity: .35; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .tier { animation: none; }
+  .bar .fill { transition: none; }
+}
 
 /* 对话区:占屏主体,点击推进 */
 .scene { background: var(--panel); border-radius: 10px; padding: 16px; min-height: 38vh; }
@@ -23,8 +45,16 @@ button {
 button:disabled { opacity: .45; cursor: not-allowed; }
 button.choice { background: var(--panel); border-color: var(--accent); }
 button.next-line { background: transparent; border-style: dashed; text-align: center; }
-button.advance { background: var(--accent); color: #10131c; font-weight: 600; text-align: center; }
+button.advance { background: var(--accent); color: var(--on-accent); font-weight: 600; text-align: center; }
 button.picked { outline: 2px solid var(--accent); }
+
+/* P3c D3 段光照（§12.5 地图随段换光）：同一底图 + filter/内阴影遮罩，不重画、零资源膨胀。
+   早段冷青 / 中段明亮 / 晚课段橙黄 / 黄金段深蓝紫底 + 暖黄灯点（金色语言见 .wg-golden） */
+.lit-morning { filter: saturate(1.06) brightness(1.01); }
+.lit-midday { filter: brightness(1.05) saturate(1.04); }
+.lit-evening_class { filter: sepia(.16) saturate(1.12) brightness(.98); }
+.lit-golden { filter: saturate(1.18); box-shadow: inset 0 0 26px rgba(184, 137, 26, .3);
+  outline: 1px solid var(--gold); }
 
 /* 地图:区域分组行 + 可横滑的地点块 */
 .map-grid { background: var(--panel); border-radius: 10px; padding: 10px; max-height: 34vh; overflow-y: auto; }
@@ -65,7 +95,7 @@ button.enroll-step { flex: 1; text-align: center; }
   background: var(--panel-2); overflow: hidden; word-break: break-all; }
 .wg-golden { box-shadow: inset 0 0 0 1px var(--gold); }
 .wg-bet { outline: 1px dashed var(--gold); }
-.cat-req { background: var(--off); }
+.cat-req { background: var(--cat-req); }
 .cat-major { background: var(--cat-major); }
 .cat-lab { background: var(--cat-lab); }
 .cat-free { background: var(--cat-free); }

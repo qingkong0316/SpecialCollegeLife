@@ -17,6 +17,12 @@
     return 'free';
   }
   var DAY_CN = '一二三四五六七';
+  // P3c D3 §12.5 呈现层常量（纯显示译名，零判据作用；引擎键契约不变）：
+  // 4 个时钟图标 = 一天四段的进度感；档位图标 = 状态可读而数值藏（禁数字）。
+  var SLOT_ICON = { morning: '🕖', midday: '🕛', evening_class: '🕕', golden: '🕗' };
+  var TIER_ICON = { energy: '🔋', money: '👛', fatigue: '🌡', stress: '😐' };
+  // 表情脸按压力档位差分（§12.5：压力用表情脸，不写数字）。
+  var STRESS_FACE = ['😄', '😐', '😟', '😖'];
   var HARDNESS_CN = { soft: '水课', normal: '普通', lab: '实践', hard: '硬课' };
   var CAT_CN = { major: '专业课', lab: '实验实践', free: '公共任选' };
   var DIM_CN = { academic: '学业', network: '关系', experience: '体验',
@@ -65,6 +71,7 @@
     clear(app);
     var statusbar = el('header', 'statusbar');
     var barStats = el('section', 'stats');
+    var tierBox = el('div', 'tiers');
     var panelMap = el('section', 'map-grid');
     var panelActs = el('section', 'actions');
     var panelScene = el('section', 'scene');
@@ -77,11 +84,19 @@
     var backlogBox = el('section', 'backlog');
     var settingsBar = el('footer', 'settings');
     var speedBtn = btn('speed', '', function () { cycleSpeed(); });
+    // D3 配色开关：null=跟段自动（夜间段深、日间浅）/ 'light' / 'dark'。落 mount 闭包，
+    // 与引导态同理不入 state/存档（否则破 byte-stable 复放面）。
+    var themeOverride = null;
+    var themeBtn = btn('theme', '', function () {
+      themeOverride = themeOverride === null ? 'light' : themeOverride === 'light' ? 'dark' : null;
+      render();
+    });
     var devBtn = btn('toggle-dev', '结算明细', function () { devOpen = !devOpen; renderDev(); });
     var backlogBtn = btn('toggle-backlog', '回看', function () { backlogOpen = !backlogOpen; renderBacklog(); });
     panelScene.appendChild(boxLines); panelScene.appendChild(btnNextLine); panelScene.appendChild(boxChoices);
-    settingsBar.appendChild(speedBtn); settingsBar.appendChild(devBtn); settingsBar.appendChild(backlogBtn);
-    [statusbar, barStats, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar]
+    settingsBar.appendChild(speedBtn); settingsBar.appendChild(themeBtn);
+    settingsBar.appendChild(devBtn); settingsBar.appendChild(backlogBtn);
+    [statusbar, barStats, tierBox, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar]
       .forEach(function (n) { app.appendChild(n); });
     var bars = {};
     ['energy', 'stress', 'money'].forEach(function (k) {
@@ -173,9 +188,57 @@
     }
 
     // ---- 五段渲染 ----
+    // D3 时间头（§12.5「第X周 · 月日 · 段名 + 一排 4 个时钟图标」）：段名走 SLOT_CN，
+    // 时钟用系统字体栈的表盘字符（零外链，file:// 离线不破）；已过灰/当前亮/未至淡。
+    // 裸计数「段 n/504」保留在时间头尾（B3 冲突项，撤不撤待用户裁决，本波不擅自删）。
     function renderStatus() {
-      statusbar.textContent = '第' + state.week + '周 · 第' + state.day + '天 · ' +
-        (SLOT_CN[slotName()] || slotName()) + '（段 ' + G.clock.index(state) + '/' + G.clock.totalSlots() + '）';
+      clear(statusbar);
+      statusbar.appendChild(el('span', 'time-date', '第' + state.week + '周 · 周' +
+        DAY_CN.charAt(state.day - 1) + ' · ' + (SLOT_CN[slotName()] || slotName())));
+      var row = el('span', 'clocks');
+      var cur = state.slot;
+      G.clock.SLOTS.forEach(function (s, i) {
+        row.appendChild(el('span', 'clock clock-' + s +
+          (i < cur ? ' past' : i === cur ? ' now' : ' next'), SLOT_ICON[s] || '🕐'));
+      });
+      statusbar.appendChild(row);
+      statusbar.appendChild(el('span', 'clock-count',
+        '段 ' + G.clock.index(state) + '/' + G.clock.totalSlots()));
+    }
+    // D3 状态档位图标（§12.5「状态要可读、数值要藏」）：四常驻资源各一枚图标 + 四格档位。
+    // 档位是显示层的四分位（≤25/50/75/100%），引擎字段与判定路径一律不动。
+    function tierOf(v, max) {
+      var r = max > 0 ? Math.max(0, Math.min(1, v / max)) : 0;
+      return Math.max(1, Math.ceil(r * 4));
+    }
+    function cells(n) {
+      var s = '';
+      for (var i = 1; i <= 4; i++) s += i <= n ? '▮' : '▯';
+      return s;
+    }
+    function renderTiers() {
+      clear(tierBox);
+      var e = tierOf(state.resources.energy, cfg.ENERGY_BASE);
+      var m = tierOf(state.resources.money, cfg.ALLOWANCE);
+      var f = tierOf(state.resources.fatigue, cfg.FATIGUE_CAP);
+      var s = tierOf(state.attrs.stress, 100);
+      // 档位用格符（▮/▯）表达，不写数字——§12.5「数值要藏」与「状态要可读」同时满足。
+      [['energy', TIER_ICON.energy + cells(e), e <= 1 ? ' low' : ''],
+       ['money', TIER_ICON.money + cells(m), ''],
+       ['fatigue', TIER_ICON.fatigue + cells(f), f >= 3 ? ' warn' : ''],
+       ['stress', STRESS_FACE[Math.min(3, s - 1)] + cells(s), s >= 3 ? ' warn' : '']]
+        .forEach(function (t) {
+        tierBox.appendChild(el('span', 'tier tier-' + t[0] + t[2], t[1]));
+      });
+    }
+    // D3 配色基调：奶油白底 + 墨青主色 + 金色强调（日间段），夜间段（晚课/黄金）自动切深；
+    // themeBtn 三态循环 自动→浅→深。深浅走 body 上的 CSS 变量组，不写 state（复放铁律）。
+    function renderTheme() {
+      var auto = state.slot >= 2;                       // evening_class / golden
+      var mode = themeOverride || (auto ? 'dark' : 'light');
+      if (doc.body) doc.body.className = 'theme-' + mode + ' seg-' + slotName();
+      themeBtn.textContent = '配色：' + (themeOverride === null ? '自动' :
+        themeOverride === 'light' ? '浅色' : '深色');
     }
     function pct(v, max) { return Math.max(0, Math.min(100, (v / max) * 100)); }
     function renderStats() {
@@ -588,15 +651,17 @@
 
     function render() {
       devWarns.length = 0;
-      renderStatus(); renderStats(); renderSettings();
+      renderStatus(); renderStats(); renderTiers(); renderSettings(); renderTheme();
+      // 地图随段换光（§12.5）：lit-<段> 类挂地图容器，CSS filter/遮罩实现，不重画底图
+      var lit = ' lit-' + slotName();
       if (phase === 'enroll') {
-        panelMap.className = 'map-grid off'; panelActs.className = 'actions';
+        panelMap.className = 'map-grid off' + lit; panelActs.className = 'actions';
         panelScene.className = 'scene off'; btnNextLine.className = 'next-line off';
         btnAdvance.className = 'advance off';
         renderEnroll(); renderDev(); renderBacklog(); return;
       }
       var planning = !state.ended && phase === 'plan';
-      panelMap.className = 'map-grid' + (planning ? '' : ' off');
+      panelMap.className = 'map-grid' + (planning ? '' : ' off') + lit;
       panelActs.className = 'actions' + (phase === 'scene' ? ' off' : '');
       panelScene.className = 'scene' + (phase === 'scene' ? '' : ' off');
       btnNextLine.className = 'next-line' + (phase === 'scene' ? '' : ' off');

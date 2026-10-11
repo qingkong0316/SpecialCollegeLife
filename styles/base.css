@@ -1,4 +1,7 @@
-/* styles/base.css — 重置 + 变量 + 字体(系统栈,不引外部资源) */
+/* styles/base.css — 重置 + 变量 + 字体(系统栈,不引外部资源)
+   配色基调（总纲 §12.5，2026-10-10 钦定；P3c D3 落地）：奶油白底 + 墨青主色 + 金色强调。
+   深浅两套走同一组 CSS 变量：日间段=默认(浅色)，夜间段 body.theme-dark 覆盖——
+   纯变量切换，零外链、零重画，file:// 离线可玩。 */
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
@@ -9,20 +12,42 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 :root {
-  --bg: #12141a;
-  --fg: #e8e6e3;
-  --muted: #9aa0aa;
-  --panel: #1b1e27;
-  --panel-2: #232735;
-  --accent: #7aa2e8;
-  --energy: #5fbf8a;
-  --stress: #d97e7e;
+  /* 浅色基调：奶油白底 + 墨青主色 + 金强调 */
+  --bg: #f6f1e6;
+  --fg: #1f3a3d;
+  --muted: #6a7a7d;
+  --panel: #fffaf0;
+  --panel-2: #ece4d3;
+  --accent: #2f5d6b;
+  --energy: #3f8f66;
+  --stress: #b8544f;
+  --money: #a9822f;
+  --off: #cdd6d4;
+  --gold: #b8891a;
+  --on-accent: #f6f1e6;
+  /* 课程分类着色（D1 修复环入 token，D3 按浅色基调重调） */
+  --cat-major: #d9e6ea;
+  --cat-lab: #dceadb;
+  --cat-free: #f0e6cf;
+  --cat-req: #e3ded2;
+}
+body.theme-dark {
+  /* 夜间段（晚课段/黄金段）：墨青底加深 + 暖金强调，同变量名整体换光 */
+  --bg: #14181c;
+  --fg: #ece6d8;
+  --muted: #9aa6a4;
+  --panel: #1d2429;
+  --panel-2: #2a343a;
+  --accent: #7fb3c0;
+  --energy: #6fc08a;
+  --stress: #e08b86;
   --money: #d9b45f;
-  --gold: #e2b93d;            /* P3c D1: 黄金段/暂定格专属强调(§12.5 金色语言,D3 全面接管) */
-  --off: #3a3f4d;
-  /* 课程分类着色（D1 修复环：从 ui.css 硬编码收进 token 面，D3 配色波统一接管） */
-  --cat-major: #233450;
-  --cat-lab: #2c3f38;
-  --cat-free: #403828;
+  --off: #3a444a;
+  --gold: #e2b93d;
+  --on-accent: #14181c;
+  --cat-major: #2b3f47;
+  --cat-lab: #2c4438;
+  --cat-free: #443c2a;
+  --cat-req: #2f3740;
 }
 button { font: inherit; color: inherit; }

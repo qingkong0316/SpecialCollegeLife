@@ -480,6 +480,80 @@ test('D1 修复环：出窗校验行标 bad 且确认钮仍可点——不预禁
   assert.doesNotThrow(() => confirm.click());
 });
 
+// ---- P3c D3 §12.5 呈现层零冲突子集（时间头时钟 / 档位图标 / 配色与段光照）----
+function clockNodes(ui) {
+  return ui.descendants().filter(n => n.tag === 'span' && /(^|\s)clock(\s|$)/.test(n.className));
+}
+function tierNodes(ui) {
+  return ui.descendants().filter(n => n.className.indexOf('tier ') === 0 ||
+    /(^|\s)tier(\s|$)/.test(n.className));
+}
+
+test('D3 时间头：第X周·周Y·段名 + 一排 4 个时钟图标（已过灰/当前亮/未至淡）', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  const s = api.state;
+  s.week = 3; s.day = 2; s.slot = 1;                      // 中段
+  api.render();
+  const head = dom.findNode(ui, '第3周 · 周二 · 中段');
+  assert.ok(head, '时间头应给周/星期/段名三段：' + ui.descendants().map(n => n._text).join('|'));
+  const clocks = clockNodes(ui);
+  assert.strictEqual(clocks.length, 4, '一天四段 ⇒ 4 枚时钟图标');
+  assert.ok(/(^|\s)past(\s|$)/.test(clocks[0].className), '早段已过应标 past');
+  assert.ok(/(^|\s)now(\s|$)/.test(clocks[1].className), '当前段应标 now');
+  assert.ok(/(^|\s)next(\s|$)/.test(clocks[2].className) &&
+    /(^|\s)next(\s|$)/.test(clocks[3].className), '未至段应标 next');
+});
+
+test('D3 档位图标：四常驻资源各一枚图标+四格档位，且面板不出现资源数字（数值要藏）', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  const s = api.state;
+  s.resources.energy = 40; s.resources.fatigue = 60; s.attrs.stress = 90;
+  api.render();
+  const tiers = tierNodes(ui);
+  assert.strictEqual(tiers.length, 4, '精力/金钱/疲劳/压力四枚档位图标');
+  ['energy', 'money', 'fatigue', 'stress'].forEach(k =>
+    assert.ok(tiers.some(n => n.className.indexOf('tier-' + k) >= 0), '缺档位 ' + k));
+  tiers.forEach(n => assert.ok(!/\d/.test(n.textContent),
+    '档位图标不得写数字（§12.5 数值要藏）：' + n.textContent));
+  assert.ok(/▮/.test(tiers[0].textContent) && /▯/.test(tiers[0].textContent),
+    '精力 40/100 ⇒ 档位格符混合');
+  assert.ok(tiers.some(n => /(^|\s)warn(\s|$)/.test(n.className)), '高压/高疲劳应标 warn');
+});
+
+test('D3 配色与段光照：日间浅色·夜间段自动切深·主题钮三态循环；地图容器挂 lit-<段>', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  const body = c.document.body;
+  const s = api.state;
+  s.slot = 0; api.render();
+  assert.ok(/(^|\s)theme-light(\s|$)/.test(body.className), '早段默认浅色：' + body.className);
+  assert.ok(/(^|\s)seg-morning(\s|$)/.test(body.className), 'body 应带段类');
+  s.slot = 3; api.render();
+  assert.ok(/(^|\s)theme-dark(\s|$)/.test(body.className), '黄金段自动切深色：' + body.className);
+  const map = ui.descendants().filter(n => n.className.indexOf('map-grid') >= 0)[0];
+  assert.ok(/(^|\s)lit-golden(\s|$)/.test(map.className), '地图随段换光：' + map.className);
+  const t = dom.findButton(ui, '配色');
+  assert.ok(dom.findNode(ui, '配色：自动'), '初始应为自动档');
+  t.click();
+  assert.ok(/theme-light/.test(body.className) && dom.findNode(ui, '配色：浅色'), '第一击锁浅色');
+  dom.findButton(ui, '配色').click();
+  assert.ok(/theme-dark/.test(body.className) && dom.findNode(ui, '配色：深色'), '第二击锁深色');
+  dom.findButton(ui, '配色').click();
+  assert.ok(/theme-dark/.test(body.className) && dom.findNode(ui, '配色：自动'),
+    '第三击回自动——slot=3 仍深色（跟段走）');
+});
+
+test('D3 铁律：主题/光照/档位渲染零写 state、零烧 rng——同 seed 复放面不动', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 9, enrolledCourses: ['math', 'eng'] });
+  const before = JSON.stringify(api.state);
+  const rc = api.state.rngCounter;
+  [0, 1, 2, 3].forEach(slot => { api.state.slot = slot; api.render(); });
+  dom.findButton(ui, '配色').click(); dom.findButton(ui, '配色').click();
+  api.render();
+  assert.strictEqual(api.state.rngCounter, rc, '呈现层不得新增抽样（四入口铁律）');
+  api.state.slot = 0;                        // 上面为遍历段类改过 slot——还原后再比对面
+  assert.strictEqual(JSON.stringify(api.state), before, '主题切换不写 state/存档');
+});
+
 test('study 目标 chip：pendingAction=study 时课程 chip 在场', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
   const s = api.state;
