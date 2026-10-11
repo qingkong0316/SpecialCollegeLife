@@ -127,4 +127,126 @@ test('save: 在场+无 localStorage+step 跨周 → 不抛(Task 8 try/catch auto
   assert.strictEqual(s.week, 2);                        // 跨周确实发生了
 });
 
+// ---- P3c A1：读档 merge 防御（拒绝面 + 补默认面） ----
+function putRaw(c, objOrStr) {
+  c.localStorage = fakeStore();
+  c.localStorage.setItem('ucls:save:v1',
+    typeof objOrStr === 'string' ? objOrStr : JSON.stringify(objOrStr));
+}
+test('A1: 半档(JSON 截断)→ load null 且 loadWithStatus 报 corrupt', () => {
+  const c = loadSv();
+  putRaw(c, '{"version":2,"state":{"seed":3,"we');
+  assert.strictEqual(c.Game.save.load(), null);
+  const r = c.Game.save.loadWithStatus();
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.reason, 'corrupt');
+});
+test('A1: state 非纯对象(null/42/数组/缺席)→ 整单拒绝 no-state', () => {
+  for (const bad of [null, 42, [], undefined]) {
+    const c = loadSv();
+    putRaw(c, { version: 2, state: bad });
+    const r = c.Game.save.loadWithStatus();
+    assert.strictEqual(r.ok, false, 'state=' + JSON.stringify(bad) + ' 必须拒绝');
+    assert.strictEqual(r.reason, 'no-state');
+    assert.strictEqual(c.Game.save.load(), null);
+  }
+});
+test('A1: seed 缺失/非整数 → bad-seed(不可复放档拒绝,不补默认)', () => {
+  const c = loadSv();
+  putRaw(c, { version: 2, state: { week: 3 } });
+  assert.strictEqual(c.Game.save.loadWithStatus().reason, 'bad-seed');
+  const c2 = loadSv();
+  putRaw(c2, { version: 2, state: { seed: 1.5, week: 3 } });
+  assert.strictEqual(c2.Game.save.loadWithStatus().reason, 'bad-seed');
+});
+test('A1: 版本不符(reason=version)与损坏(reason=corrupt)分路可审计', () => {
+  const c = loadSv();
+  putRaw(c, { version: 1, state: { seed: 7, week: 1 } });
+  assert.strictEqual(c.Game.save.loadWithStatus().reason, 'version');
+  putRaw(c, 'not json at all');
+  assert.strictEqual(c.Game.save.loadWithStatus().reason, 'corrupt');
+});
+test('A1: 缺失字段补默认——以档内 seed 的初值深拷贝尾追,在档字段原值保留', () => {
+  const c = loadSv();
+  const saved = c.Game.state.createInitialState(9);
+  saved.week = 5; saved.resources.money = 777;
+  const dirty = JSON.parse(JSON.stringify(saved));
+  delete dirty.prep; delete dirty.placesSeen; delete dirty.peakStress;
+  putRaw(c, { version: 2, state: dirty });
+  const t = c.Game.save.load();
+  // vm realm 对象与宿主 realm 原型不同源,比较一律走 JSON 面值(照既有 strictEqual/stringify 风格)
+  assert.strictEqual(JSON.stringify(t.prep), '{}');
+  assert.strictEqual(JSON.stringify(t.placesSeen), '{}');
+  assert.strictEqual(t.peakStress, 0);
+  assert.strictEqual(t.week, 5, '在档字段不得被初值覆盖');
+  assert.strictEqual(t.resources.money, 777);
+});
+test('A1: 字段形状损坏整单拒绝(顶层与 resources/attrs 子键两级)', () => {
+  const mk = (mut) => { const c = loadSv(); const s = c.Game.state.createInitialState(4);
+    const d = JSON.parse(JSON.stringify(s)); mut(d); putRaw(c, { version: 2, state: d }); return c; };
+  assert.strictEqual(mk(d => { d.courses = 'not-array'; }).Game.save.loadWithStatus().reason,
+    'bad-shape:courses');
+  assert.strictEqual(mk(d => { d.resources.energy = '100'; }).Game.save.loadWithStatus().reason,
+    'bad-shape:resources.energy');
+  assert.strictEqual(mk(d => { d.attrs.stress = null; }).Game.save.loadWithStatus().reason,
+    'bad-shape:attrs.stress');
+  assert.strictEqual(mk(d => { d.resources = [1, 2]; }).Game.save.loadWithStatus().reason,
+    'bad-shape:resources');
+});
+test('A1: 完好档 merge 恒等——load 后 stringify 与落盘 state 逐字节一致(复放面零扰动)', () => {
+  const c = loadSv();
+  c.localStorage = fakeStore();
+  const s = c.Game.state.createInitialState(11);
+  s.flags.t = true; s.prep.cs = 30; s.resources.money = 999;
+  c.Game.save.save(s);
+  const diskState = JSON.parse(c.localStorage._dump['ucls:save:v1']).state;
+  const t = c.Game.save.load();
+  assert.strictEqual(JSON.stringify(t), JSON.stringify(diskState));
+});
+test('A1: 未知额外字段保留(向前兼容,不静默吞键)', () => {
+  const c = loadSv();
+  const s = c.Game.state.createInitialState(6);
+  s.canaryP3c = { keep: true };
+  putRaw(c, { version: 2, state: s });
+  const t = c.Game.save.load();
+  assert.strictEqual(JSON.stringify(t.canaryP3c), '{"keep":true}');
+});
+test('A1: 补默认后续跑=不中断逐字节一致(缺 prep/placesSeen 档,复放铁律)', () => {
+  function run(dropFields) {
+    const c = loadSv();
+    c.localStorage = fakeStore();
+    const s = c.Game.state.createInitialState(11);
+    for (var i = 0; i < 10; i++) c.Game.main.step(s, {});
+    let live = s;
+    if (dropFields) {
+      c.Game.save.save(s);
+      const disk = JSON.parse(c.localStorage._dump['ucls:save:v1']);
+      delete disk.state.prep; delete disk.state.placesSeen; delete disk.state.weekAmbientCount;
+      c.localStorage.setItem('ucls:save:v1', JSON.stringify(disk));
+      live = c.Game.save.load();
+    }
+    for (var j = 0; j < 20; j++) c.Game.main.step(live, {});
+    return JSON.stringify(live);
+  }
+  // 补默认把缺键尾追(键序≠原键序),但值与复放语义必须全等——规范化键序后逐字节比。
+  function canon(s) {
+    return JSON.stringify(JSON.parse(s), function (k, v) {
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        var o = {}; Object.keys(v).sort().forEach(function (kk) { o[kk] = v[kk]; }); return o;
+      }
+      return v;
+    });
+  }
+  assert.strictEqual(canon(run(false)), canon(run(true)));
+  assert.strictEqual(run(false), run(false), '同 seed 不中断复放自身逐字节稳定');
+});
+test('A1: state 模块缺席(旧 vm 清单)→ 拒绝而非抛,load null', () => {
+  const c = H.makeContext();
+  ['data/config.js', 'js/save.js'].forEach(f => H.load(c, f));
+  c.localStorage = fakeStore();
+  c.localStorage.setItem('ucls:save:v1', JSON.stringify({ version: 2, state: { seed: 1 } }));
+  assert.doesNotThrow(() => c.Game.save.load());
+  assert.strictEqual(c.Game.save.loadWithStatus().reason, 'no-state-module');
+});
+
 module.exports = { cases };
