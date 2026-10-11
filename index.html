@@ -16,6 +16,7 @@
   <script src="data/courses.js"></script>
   <script src="data/locations.js"></script>
   <script src="data/activities.js"></script>
+  <script src="data/npcs.js"></script>
   <script src="data/events/scripted.js"></script>
   <script src="data/events/main.js"></script>
   <script src="data/events/ambient.js"></script>
@@ -40,6 +41,11 @@
   <script src="js/effects.js"></script>
   <script src="js/events.js"></script>
   <script src="js/scenes.js"></script>
+  <!-- P3c A4：social/intel/appointments 依赖 effects/clock/rng（均已更前装载）；
+       main.step 对后两模块走缺席守卫，vm 旧清单不载亦零副作用 -->
+  <script src="js/social.js"></script>
+  <script src="js/intel.js"></script>
+  <script src="js/appointments.js"></script>
   <script src="js/save.js"></script>
   <script src="js/endings.js"></script>
   <script src="js/main.js"></script>

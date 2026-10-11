@@ -48,6 +48,9 @@
       if (state.ended) return state;
       var beforeDay = state.day, beforeWeek = state.week;
       var log = settle(state);
+      // P3c A4 预约到点裁决（守卫风格同 events：模块缺席/空表零副作用，基线复放
+      // 逐字节不变）：settle 之后、advance 之前——此刻游标仍是刚结算的那一段。
+      if (G.appointments && G.appointments.onSettle) G.appointments.onSettle(state);
       G.clock.advance(state);
       // 日/周账目按"为刚结束的一天/一周计费"模型在跨界时触发；
       // 末段 ended 钳回原地时补计,凑满 126 天 / 18 周账目（P1a 修复波口径,勿动）。
@@ -60,6 +63,8 @@
         G.fatigue.tickWeek(state);
         // Task 8 治理挂点(账目之后;模块缺席零副作用——vm 旧清单可能不载 events/save):
         if (G.events && G.events.onWeekEnd) G.events.onWeekEnd(state);
+        // P3c A4 情报时效闸（同守卫风格；空 intel 恒等，基线零扰动）。
+        if (G.intel && G.intel.onWeekEnd) G.intel.onWeekEnd(state);
         if (G.save && G.save.auto) {
           try { G.save.auto(state); } catch (e) { /* 存储不可用:静默跳过 */ }
         }
