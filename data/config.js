@@ -21,12 +21,38 @@
     ATTR_CAP: [0, 10],             // 属性钳制区间
     AFFECTION_CAP: [0, 100],       // 好感钳制区间
     SAVE_KEY: 'ucls:save:v1',      // localStorage 存档键
-    SAVE_VERSION: 1,               // 存档 schema 版本
+    SAVE_VERSION: 2,               // 存档 schema 版本（D-P3a-15：1→2，旧档拒读不迁移）
     HARDNESS_SLOTS: { soft: 0.5, normal: 1.0, lab: 1.5, hard: 2.0 },
     TEXT_SPEED: { slow: 1, mid: 3, fast: 8, off: 0 },  // 每 tick 出字数；off=整句即出
     TEXT_TICK_MS: 33,                                  // 打字机帧间隔
     SPEED_ORDER: ['slow', 'mid', 'fast', 'off'],       // 设置按钮循环序
     DEFAULT_TEXT_SPEED: 'mid',
+    // ---- P3a 抢课/考试/结局常数（spec §2，全部引擎侧可调） ----
+    BEANS_TOTAL: 100,              // 投豆总额（总纲 §3.1）
+    BEAN_BET_MAX: 60,              // 单门投注上限（P3b star=ds_w/comp/dist；Task2 后
+                                   // star 下界 45≤60 ⇒ 顶格重注可争取中签）
+    ENROLL_POOL_SIZE: 10,          // 池 = 非 required 可抢条目抽 10（P3b：star 三条恒进 + soft≥1 保证）
+    CREDITS_WINDOW: [10, 30],      // 入选学分和窗口（R-P3a-α 下限修正；R-P3b-1 全表口径：
+                                   // 保底 14 学分前置计入 ⇒ 保底池兜窗，空投注合法），超限整单拒绝
+    POPULARITY_LINES: { cold: [5, 12], normal: [10, 18],
+                        hot: [15, 25],
+                        // R-P3b-γ（用户 2026-10-10 拍板「重注可争取」：star [61,100]→[45,65]，
+                        // 60 豆上限下 P(中)=P(line≤60)=16/21≈76%，线档其余调平归 P4）
+                        star: [45, 65] },  // 中签线档（R-P3a-α）
+    STUDY_PREP_UNIT: 10,           // 1 段复习 = prep 十分位 +10（D-P3a-5）
+    CRAM_FROM_WEEK: 16,            // 突击窗口起始周（总纲 §8.2）
+    CRAM_GAP_RATIO: 0.5,           // 缺口 ≥ 50% 期末需求 ⇒ 突击成立
+    CRAM_ENERGY_MULT: 0.5,         // 突击期 invest 行动精力消耗 ×0.5
+    CRAM_PREP_CAP: 0.8,            // 突击期 prep 封顶 80% 需求
+    CRAM_STRESS_PER_UNIT: 2,       // 突击期每次 prep 记账 stress+2（D-P3a-7）
+    EXAM_BASE_WEIGHT: 0.7,         // score = prepPct×0.7×100 + 出勤 + 选项质量 + 微扰
+    ATTEND_BONUS_PER_SEG: 0.1,     // 出勤加成 = 出勤段数 ×0.1（≤ 上限）
+    ATTEND_BONUS_MAX: 10,
+    EXAM_JITTER: 3,                // seedRng 微扰 ±3
+    FAIL_SCORE: 60,                // score < 60 ⇒ fail
+    EXAM_WINDOWS: [[6, 8], [16, 18]],  // examWindow=1 的周区间（D-P3a-11）
+    GPA_BANDS: [[90, 4.0], [80, 3.0], [70, 2.0], [60, 1.0]],  // 4.0 制映射（D-P3a-10）
+    DIM_KEYS: ['academic', 'network', 'experience', 'self', 'selfreliance'],
     BACKLOG_MAX: 200                                   // 会话回看缓冲上限（行）
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

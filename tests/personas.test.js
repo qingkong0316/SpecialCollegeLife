@@ -43,7 +43,9 @@ function tallyWeek(history, week) {
 }
 
 const PERSONAS = {
-  academic: { courses: ['math','phys','cs','eng','lab','seminar'], study: 9, work: 0, rest: 3, free: 8 },
+  // P3b A→B：seminar 转无固定排段（meets:[]）不再贡献上课段，academic 选课集以
+  // 同 1 学分的 elec（3晚课，有排段）替换之——§3.6 目标 class 段数 8 与全套段预算逐字保持。
+  academic: { courses: ['math','phys','cs','eng','lab','elec'], study: 9, work: 0, rest: 3, free: 8 },
   balanced: { courses: ['math','phys','cs','eng'], study: 5, work: 2, rest: 4, free: 11 },
   social:   { courses: ['math','phys'], study: 3, work: 1, rest: 4, free: 16 }
 };

@@ -31,10 +31,35 @@
       consume(state, ev);                       // markRead + once→consumedEvents
       G.events.onSettle(state, null, ev);       // ambient 治理统一收口;scripted/main/npc 层
                                                 // 在 onSettle 首行判层直接返回,自然跳过
+      // P3a D-P3a-16：考试事件消费即出分、出分仪式消费即批量兜底（守卫风格同 events，
+      // vm 旧清单不载 exams ⇒ 恒等）。
+      if (G.exams && G.exams.settleExam && ev.examFor) G.exams.settleExam(state, ev);
+      if (G.exams && G.exams.settleFromPhase && ev.gradePhase) G.exams.settleFromPhase(state, ev.gradePhase);
       return ch;
     }
-    G.scenes = { pick: pick, applyEffects: applyEffects,
-                 applyChoice: applyChoice, consume: consume };
+    // P3a：when-gated choices——渲染/ui 与 headless/E2E 统一走此过滤面。
+    // 原 idx 保留（答后 prep 变化不改序、不重排=不反悔钉）；纯判定零 rng。
+    function choiceWhen(state, ev, slotName) {
+      var out = [];
+      (ev.choices || []).forEach(function (ch, idx) {
+        if (!ch.when || G.rules.evalWhen(ch.when, state, slotName).ok) out.push({ idx: idx, ch: ch });
+      });
+      return out;
+    }
+    function firstChoiceIndex(state, ev, slotName) {
+      var list = choiceWhen(state, ev, slotName);
+      return list.length ? list[0].idx : -1;
+    }
+    // 被分档挡住的选项下标（E2E「79%/80% 边界」钉用）。slot 缺省 'golden'（when 无 slot 面）。
+    function lockedIndex(state, ev, slotName) {
+      var out = [];
+      (ev.choices || []).forEach(function (ch, idx) {
+        if (ch.when && !G.rules.evalWhen(ch.when, state, slotName || 'golden').ok) out.push(idx);
+      });
+      return out;
+    }
+    G.scenes = { pick: pick, applyEffects: applyEffects, applyChoice: applyChoice, consume: consume,
+                 choiceWhen: choiceWhen, firstChoiceIndex: firstChoiceIndex, lockedIndex: lockedIndex };
   }
   root.Game = root.Game || {};
   boot();

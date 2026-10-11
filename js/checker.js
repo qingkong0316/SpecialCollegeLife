@@ -1,6 +1,7 @@
 // js/checker.js — 内容静态校验(逻辑全在引擎侧,tools/checker.html 只是壳)
 // TODO(P3): 结局分布模拟器（D-P2-11）在此扩展
-// code 集共十四种：brief 固定八种(dup-id/bad-location/bad-slot/bad-source/missing-reply/
+// code 集共二十种（P3a 六码：missing-course-field/bad-course-ref/bad-prep-expr/
+// bad-choice-when-field/bad-ending-cond/missing-ending-lines）：brief 固定八种(dup-id/bad-location/bad-slot/bad-source/missing-reply/
 // unknown-when-field/missing-event-ref/manifest-gap) + ledger Task2/5/6/7/9 累加五种
 // (bad-attr-key/bad-stress-value/bad-when-shape/bad-weight/missing-field) + 整枝终审
 // 修复波新增一种(missing-flag-ref)。终审 I2 口径并注：
@@ -8,13 +9,15 @@
 //    裁定并入 manifest-gap（不另立 bad-portrait）；
 //  · when.attrs 键白名单 {stress}∪ATTR_KEYS，拼错键=运行期永不可用的静默失效，
 //    违例复用既有 bad-attr-key code；
-//  · spec §3.6"引用型 flag 的 id 存在"裁定为：when.flags（含 ! 取反）引用的 flag 名
-//    必须 ∈ 传入池全部事件 effects 原子的 flag/setFlag 写入名集合，违例 missing-flag-ref。
+//  · spec §3.6"引用型 flag 的 id 存在"裁定为：when.flags 与 choice when.flags
+//    （均含 ! 取反）引用的 flag 名必须 ∈ 传入池全部事件 effects 原子的
+//    flag/setFlag 写入名集合，违例 missing-flag-ref（终审 I-1 扩 choice 面）。
 // reply 行数 2–5 按 brief 原样折进 missing-reply,不另立 bad-reply-len code。
 // warnings(不算 error):once-mismatch(when/where once 镜像不一致)。
 // 装载链契约（终审 Minor 裁定：ATTR_FALLBACK/SLOT_FALLBACK 兜底枚举已删，fail-loud）：
 // data/config.js → data/*.js → js/clock.js → js/rules.js → js/effects.js → js/events.js
 // → 本文件；缺任一前置依赖，checkAll 调用即抛，不再静默走第二套白名单。
+// P3a world 兼容侧裁定：world.courses/world.endings 在场才校验对应六码，缺席跳过（守 vm 旧清单零破坏）。
 (function (root) {
   'use strict';
   function boot() {
@@ -34,8 +37,11 @@
     // brief ⚠ 裁定:伪 state 调 evalWhen 取 'unknown field' 前缀,已知字段的其他
     // reason(运行期数据差异)不计错。
     function pseudoState() {
+      // Task11 形制补齐：P3a 起 when.prep 经 rules.evalWhen→Game.exams.prepPct 读
+      // state.prep——伪 state 缺 prep 键时全装载 ctx（endings.test 同时载 exams+checker）
+      // 必抛 TypeError。prep:{} 后 pct=0，prep 条件只落 reason 不报错（零判定语义不变）。
       return { week: 0, slot: 0, location: '', resources: {}, attrs: {},
-               flags: {}, npcRelations: {}, lastReturnHour: -1 };
+               flags: {}, npcRelations: {}, lastReturnHour: -1, prep: {} };
     }
     function isNumArr2(a) {
       return Array.isArray(a) && a.length === 2 &&
@@ -72,6 +78,14 @@
           });
         });
       });
+      // 终审 I-1 修复波：flag 引用扫描从 ev.when 扩到 ch.when——两面同一闸、同一
+      // code（missing-flag-ref），调用面加宽、判定逻辑零重写。
+      function scanFlagRefs(flagMap, label, push) {
+        if (flagMap && typeof flagMap === 'object') Object.keys(flagMap).forEach(function (fk) {
+          var bare = fk.charAt(0) === '!' ? fk.slice(1) : fk;
+          if (!has(flagDefs, bare)) push('missing-flag-ref', label + fk);
+        });
+      }
       events.forEach(function (ev) {
         function err(code, msg) { errors.push({ code: code, id: ev.id, msg: msg }); }
         // 跨池 id 唯一:checkAll 以 events.pool()(scripted+main+ambient 合集)为输入,
@@ -107,10 +121,8 @@
           if (ak !== 'stress' && !has(attrs, ak)) err('bad-attr-key', 'when.attrs:' + ak);
         });
         // 引用型 flag 对账（终审 I2c）：含 ! 取反按裸名剥 prefix 后查写入集。
-        if (w.flags && typeof w.flags === 'object') Object.keys(w.flags).forEach(function (fk) {
-          var bare = fk.charAt(0) === '!' ? fk.slice(1) : fk;
-          if (!has(flagDefs, bare)) err('missing-flag-ref', 'when.flags:' + fk);
-        });
+        // 终审 I-1：扫描体提为 scanFlagRefs，ev/ch 两面共用（见上）。
+        scanFlagRefs(w.flags, 'when.flags:', err);
         if (ev.source && !SRC[ev.source]) err('bad-source', ev.source);
         if (shapeOk(w) && G.rules) {
           var reasons = G.rules.evalWhen(w, pseudoState(), 'golden').reasons;
@@ -135,6 +147,8 @@
             err('missing-reply', 'choice ' + i + ' 缺 reply 或行数越出 2–5');
           if (manifest && ch.reply && ch.reply.portrait && !manifest[ch.reply.portrait])
             err('manifest-gap', ch.reply.portrait);
+          // 终审 I-1：choice 侧 when.flags 引用对账（与 ev 面同闸同 code）。
+          scanFlagRefs(ch.when && ch.when.flags, 'ch.when.flags:', err);
           (ch.effects || []).forEach(function (a) {
             if (a.queueEvent && !events.some(function (e) { return e.id === a.queueEvent; }))
               err('missing-event-ref', a.queueEvent);
@@ -165,6 +179,61 @@
       }))
         errors.push({ code: 'bad-weight', id: 'ambient-pool',
                       msg: 'ambient 池内无任何正权重(有效 weight 全 ≤ 0)' });
+      // ---- P3a 引用对账（spec §2.4；工具壳零逻辑，判定全在引擎侧） ----
+      var courses = world && world.courses ? world.courses : null;
+      var courseIds = {};
+      if (courses) courses.forEach(function (c) { courseIds[c.id] = 1; });
+      var CMPRE = /^(>=|<=|<|>|==)(-?\d+)$/;      // 与 rules.CMP 同式（checker 不依赖 rules 内部）
+      function checkPrepMap(prepMap, ev, err) {
+        Object.keys(prepMap).forEach(function (cid) {
+          if (!has(courseIds, cid)) err('bad-course-ref', 'when.prep:' + cid);
+          if (!CMPRE.exec(String(prepMap[cid]))) err('bad-prep-expr', 'prep.' + cid + ':' + prepMap[cid]);
+        });
+      }
+      if (courses) events.forEach(function (ev) {
+        function err3(code, msg) { errors.push({ code: code, id: ev.id, msg: msg }); }
+        if (ev.course && !has(courseIds, ev.course)) err3('bad-course-ref', 'course:' + ev.course);
+        if (ev.examFor && !has(courseIds, ev.examFor)) err3('bad-course-ref', 'examFor:' + ev.examFor);
+        var w2 = ev.when || {};
+        if (w2.prep) checkPrepMap(w2.prep, ev, err3);
+        (ev.choices || []).forEach(function (ch, i) {
+          if (ch.when) {
+            if (G.rules && shapeOk(ch.when)) {
+              var rs = G.rules.evalWhen(ch.when, pseudoState(), 'golden').reasons;
+              Object.keys(ch.when).forEach(function (k) {
+                if (rs.some(function (r) { return r === 'unknown field ' + k; }))
+                  err3('bad-choice-when-field', k);
+              });
+            }
+            if (ch.when.prep) checkPrepMap(ch.when.prep, ev, err3);
+          }
+          (ch.effects || []).forEach(function (a) {
+            if (a.addScore && !has(courseIds, a.addScore[0]))
+              err3('bad-course-ref', 'addScore:' + a.addScore[0]);
+          });
+        });
+      });
+      if (courses) courses.forEach(function (c) {
+        var miss = !c.popularity || !Array.isArray(c.subjectGag) || !c.subjectGag.length ||
+          !c.reviewNeed || typeof c.reviewNeed.mid !== 'number' ||
+          typeof c.reviewNeed.final !== 'number';
+        if (miss) errors.push({ code: 'missing-course-field', id: c.id,
+                               msg: '课程 P3a 字段缺失（popularity/reviewNeed/subjectGag）' });
+      });
+      var endingList = world && world.endings ? world.endings : null;
+      var dimKeys = G.endings && G.endings.DIM_KEYS ? G.endings.DIM_KEYS : null;
+      if (endingList) endingList.forEach(function (ed) {
+        Object.keys(ed.cond || {}).forEach(function (dim) {
+          if (dimKeys && dimKeys.indexOf(dim) < 0)
+            errors.push({ code: 'bad-ending-cond', id: ed.id, msg: '未知维度 ' + dim });
+          var r = ed.cond[dim] || {};
+          if (r.min !== undefined && r.max !== undefined && r.min > r.max)
+            errors.push({ code: 'bad-ending-cond', id: ed.id, msg: 'min>max ' + dim });
+        });
+        if (!Array.isArray(ed.lines) || ed.lines.length < 2 || ed.lines.length > 5)
+          errors.push({ code: 'missing-ending-lines', id: ed.id,
+                        msg: '结局 lines 行数越出 2-5' });
+      });
       errors.warnings = warnings;   // warning 面:随数组属性输出,JSON 往返不污染 error 断言
       return errors;
     }

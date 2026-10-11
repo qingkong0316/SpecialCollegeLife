@@ -4,6 +4,7 @@
   function boot() {
     var G = root.Game;
     var index = null;
+    function cfg() { return G.data.config; }
     G.content.register(function () { index = null; });
     function buildIndex() {
       if (index) return;
@@ -21,8 +22,16 @@
       if (!a) return { ok: false, reason: 'unknown' };
       if (a.slotType.indexOf(slotName) < 0) return { ok: false, reason: 'slotType' };
       if (!G.map.isReachable(state, a.location, slotName)) return { ok: false, reason: 'location' };
-      state.resources.energy = Math.max(0, state.resources.energy - a.cost.energy);
-      if (a.cost.energy < 0) {
+      // P3a 突击折半（总纲 §8.2）：突击窗口内对目标课 study/review 精力 ×0.5，
+      // 只折正消耗（回复类负消耗不折）；Math.round 收口整数保 byte-stable。
+      // exams 缺席（旧清单）恒等走现值。
+      var spend = a.cost.energy;
+      if (a.category === 'study' && state.pendingTarget && G.exams && G.exams.cramInfo) {
+        var ci = G.exams.cramInfo(state, state.pendingTarget);
+        if (ci && ci.cramming && spend > 0) spend = Math.round(spend * cfg().CRAM_ENERGY_MULT);
+      }
+      state.resources.energy = Math.max(0, state.resources.energy - spend);
+      if (spend < 0) {
         // 负消耗 = 回精力：结果钳到疲劳推导的精力上限（总纲 §5，energyCap 生效）
         var cap = G.fatigue.energyCap(state);
         state.resources.energy = Math.min(cap, state.resources.energy);
@@ -32,6 +41,34 @@
       state.weekFatigueAccum += a.fatigueWeek;
       state.history.push({ w: state.week, d: day, s: slotName,
                            category: a.category, activityId: a.id });
+      // P3a D-P3a-5/6/7：study/review 且已定目标课 ⇒ prep +STUDY_PREP_UNIT 封顶 cramInfo.cap；
+      // 突击期每次记账 stress +CRAM_STRESS_PER_UNIT；无 target 白过（责任在玩家，D-P3a-6）。
+      // review +1/study +0 的疲劳差异化已由 a.fatigueWeek 现值承载（D-P3a-7 注）。
+      if (a.category === 'study' && state.pendingTarget && G.exams && G.exams.cramInfo) {
+        var ci2 = G.exams.cramInfo(state, state.pendingTarget);
+        if (ci2) {
+          // RULING-5a（已裁定）：brief Task5 测试「prep 封顶 48 顶死不越」（pin prep=44,
+          // week=16）与 Step5 码逐字（cap=ci2.cap）矛盾——cramInfo 的 cap 走缺口口径
+          // （Task4 钉 prep=31⇒{cramming:false,cap:60}），44+10 直穿 48，且断言体在缺口口径下
+          // 无任何数据钉可满足（48 后再进必破 cramming）。照 spec §2.2「突击窗口…prep 封顶
+          // 80%×需求」取独立读法：窗口内（week≥CRAM_FROM_WEEK）封顶恒取 min(ci2.cap,
+          // round(full×CRAM_PREP_CAP))，即突击窗口内该课 prep 顶死 80%；cramming 缺口口径
+          // 仍只管折半与 stress。若裁定为逐字 ci2.cap，需同步改 Task5 该测试断言。
+          var pCap = ci2.cap;
+          if (state.week >= cfg().CRAM_FROM_WEEK) {
+            var pFull = 0;
+            G.data.courses.forEach(function (c) {
+              if (c.id === state.pendingTarget) pFull = c.reviewNeed.final * 10;
+            });
+            pCap = Math.min(pCap, Math.round(pFull * cfg().CRAM_PREP_CAP));
+          }
+          state.prep[state.pendingTarget] = Math.min(pCap,
+            (state.prep[state.pendingTarget] || 0) + cfg().STUDY_PREP_UNIT);
+          if (ci2.cramming)
+            state.attrs.stress = Math.min(100,
+              state.attrs.stress + cfg().CRAM_STRESS_PER_UNIT);
+        }
+      }
       // Task 8 / D-P2-12：成功结算后记夜归时刻(初值 -1 由 state.js 预置;锁门结算链属 P3)
       state.lastReturnHour = a.returnHour;
       return { ok: true, category: a.category };

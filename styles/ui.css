@@ -46,6 +46,16 @@ button.far { color: var(--off); }
 .dev-line, .backlog-line { font-size: .82rem; color: var(--muted); border-bottom: 1px solid var(--off); padding: 3px 0; }
 .backlog-line { color: var(--fg); }
 
+/* P3b Task2: 选课抽屉四组 + 拖拉投豆(纵向堆叠,移动端优先,不加横向滚动) */
+button.enroll-group { width: 100%; font-weight: 600; background: var(--panel); }
+.enroll-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; }
+.enroll-info { flex: 1 1 100%; font-size: .92rem; }
+.enroll-slide { flex: 1 1 160px; width: 100%; min-height: 44px; accent-color: var(--accent); }
+button.enroll-minus, button.enroll-plus { min-width: 44px; text-align: center; }
+.enroll-bet, .enroll-locked { font-size: .88rem; color: var(--muted); }
+.enroll-desc { flex: 1 1 100%; margin-left: 1.2em; color: var(--muted); font-size: .82rem; }
+.enroll-desc-line { margin: 2px 0; }
+
 @media (min-width: 760px) {
   #app { max-width: 720px; margin: 0 auto; padding: 20px; }
   .scene { min-height: 30vh; }

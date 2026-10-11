@@ -25,13 +25,24 @@
         state.history.push({ w: state.week, d: day, s: slot, category: 'vacant', activityId: null });
       }
       state.pendingAction = null;
+      state.pendingTarget = null;   // D-P3a-6：目标与行动同步清空（settle 尾，spec §2.2）
       state.settledCount = (state.settledCount || 0) + 1;
       var after = snap(state);
       return { week: state.week, day: day, slot: slot, category: category, activityId: activityId,
                deltas: { money: after.money - before.money, energy: after.energy - before.energy,
                          fatigue: after.fatigue - before.fatigue, stress: after.stress - before.stress } };
     }
+    function settleEnding(state) {
+      if (state.ended && !state.endReason && G.endings && G.endings.resolve) {
+        var ed = G.endings.resolve(state);
+        if (ed && ed.id) state.endingId = ed.id;
+      }
+    }
     function step(state, report) {
+      // 定局挂点头部位（修复环 R1 双位收口）：读档灌入的已 ended 态在下行短路前
+      // 于此幂等补写 endingId（重算同值，resolve 纯查询零烧 rng）；live 未 ended
+      // 态此处守卫恒假，零扰动。见 step 尾注释。
+      settleEnding(state);
       if (state.ended) return state;
       var beforeDay = state.day, beforeWeek = state.week;
       var log = settle(state);
@@ -51,10 +62,23 @@
           try { G.save.auto(state); } catch (e) { /* 存储不可用:静默跳过 */ }
         }
       }
+      // P3a 治理挂点（同 events 守卫风格：模块缺席零副作用，vm 旧清单兼容）：
+      // peakStress/placesSeen/examWindow 记账 + 期中/期末出分队列注入（D-P3a-11/16）。
+      if (G.exams && G.exams.onStep) G.exams.onStep(state);
       // R-P2-8a 周初必发=eventQueue 注入(详见 events.js seedMainline 注释)。每步尾调用:
       // step 不自动抽事件,seed 只排队不兑现(兑现由调用方 pickFor 驱动),段数/rng 语义零变化;
       // events 模块缺席 / 空池时恒等(缺席守卫 + 数据驱动扫描)。
       if (G.events && G.events.seedMainline) G.events.seedMainline(state);
+      // P3a 定局挂点（spec §2.3/D-P3a-14；守卫风格同 events：模块缺席零副作用，
+      // vm 旧清单不含 endings ⇒ endingId 永为 ''，P0/p2-integration 终态字节不变）。
+      // 双位收口（修复环 R1）：尾位仅在翻转 ended 的那一步走到一次（live 路径，
+      // runPersona 循环与 UI 均不再对 ended 态调 step）；step 头部的 settleEnding 为
+      // 读档等已 ended 入 step 的态补定局（重算同值覆写幂等，resolve 纯查询零烧 rng）。
+      // 盘上 ended 自动档 endingId 恒 ''系设计使然——翻转步 G.save.auto 先于本挂点落盘；
+      // ui 读档 handler 灌入后补一次 step 走头部位收口（见 ui.js 读档注释）。
+      // endReason（endGame 原子中途定局）不覆写——P3a 数据无 endGame，机制留通面
+      // 在 P3b 接结局 cond 时一并收口（ledger 备忘）。
+      settleEnding(state);
       if (report) report.settleLog = log;
       return state;
     }

@@ -13,7 +13,10 @@ function fakeStore() {
            removeItem: k => { delete m[k]; },
            _dump: m };
 }
-function mountUI() {
+// Task 10：mountUI(opts) 注入口。默认（无 opts）= 旧形制：已选课直落 plan、rngCounter 0。
+// opts.seed 给新局种子；opts.enrolledCourses 手工注课（跳过选课界面）。
+function mountUI(opts) {
+  opts = opts || {};
   const c = H.makeContext();
   const doc = dom.makeDom();
   c.document = doc;                     // 无 setInterval:打字机走"点击补全"路径(P-e)
@@ -21,7 +24,34 @@ function mountUI() {
   ['data/config.js','data/courses.js','data/locations.js','data/activities.js',
    'data/events/scripted.js','js/state.js','js/rng.js','js/clock.js','js/content.js',
    'js/schedule.js','js/map.js','js/economy.js','js/fatigue.js','js/activities.js',
-   'js/dialogue.js','js/rules.js','js/effects.js','js/events.js','js/scenes.js','js/save.js','js/main.js','js/ui.js'].forEach(f => H.load(c, f));
+   'js/dialogue.js','js/rules.js','js/effects.js','js/events.js','js/scenes.js',
+   'js/enrollment.js','js/exams.js','js/save.js','js/main.js','js/ui.js'].forEach(f => H.load(c, f));
+  const state = c.Game.state.createInitialState(opts.seed == null ? 1 : opts.seed);
+  state.flags.ui = { speed: c.Game.data.config.DEFAULT_TEXT_SPEED };
+  if (opts.enrolledCourses) {
+    state.enrolled = true;
+    state.courses = opts.enrolledCourses.slice();
+  } else if (opts.seed == null) {
+    // 旧形制：等价现网直落 plan——手工注课。pool() 首抽烧 1 次 counter（之后再调即读
+    // enrollPool 缓存，幂等零烧），随即三行还原「未抽样」零偏移基线（rngCounter=0、
+    // enrollPool=[]），既有走查钉的 ambient 序列不破。
+    // P3b 最小适配（简报 Step4.5）：取 pool 前 4 且跳过同组重复班次——互斥双班次
+    // （cs/csadv、ds_w/ds_l）同注入 courses 语义怪；pool 候选已不含 required 保底条目。
+    state.enrolled = true;
+    (function () {
+      const seenG = {};
+      for (const id of c.Game.enrollment.pool(state)) {
+        const g = c.Game.enrollment.courseById(id).group;
+        if (g && seenG[g]) continue;
+        if (g) seenG[g] = 1;
+        state.courses.push(id);
+        if (state.courses.length === 4) break;
+      }
+    })();
+    state.rngCounter = 0;
+    state.enrollPool = [];
+  }
+  c.Game.ui.mount(state);               // mountWith 同函数别名；旧形制调用点 mountUI() 不动
   return { c, doc: doc.getElementById('app'), api: c.Game.ui };
 }
 function tapLine(ui) {
@@ -47,6 +77,9 @@ test('ui: 空闲段——选地点→选行动→推进→history 更新', () =>
   const { c, api } = mountUI();
   const ui = c.document.getElementById('app');
   api.state.courses = [];                       // 全周空闲,聚焦主循环
+  api.state.week = 14;                          // Task11 内容移位：lib morning 在 w1-7 会被
+                                                // sc-k-*（w4-13 还有 sc-003）插播 scene 态、
+                                                // step 被挂起；出窗保「step 即记段」原语义
   const before = api.state.history.length;
   dom.findButton(ui, '图书馆主馆').click();
   dom.findButtonExact(ui, '自习').click();
@@ -193,6 +226,9 @@ test('ui: 存→读档引用保持——api.state 同一对象、money 回滚、
   const ui = c.document.getElementById('app');
   const st = api.state;
   st.courses = [];
+  st.week = 14;                                 // Task11 内容移位：同「空闲段」钉，避开
+                                                // w1-13 lib morning 的 sc-k/sc-003 插播
+                                                // （须先于存档，读档回放的即是此周）
   st.resources.money = 999;
   dom.findButton(ui, '结算明细').click();          // 开 dev 抽屉
   dom.findButton(ui, '存档').click();
@@ -239,6 +275,136 @@ test('ui: 读档 flags 兜底——存档缺 flags 时读档后速度点击不�
   assert.strictEqual(st.flags.ui.speed, c.Game.data.config.DEFAULT_TEXT_SPEED,
     'flags 缺失应兜底为默认打字速度');
   assert.doesNotThrow(() => dom.findButton(ui, '速度').click());
+});
+
+// ---- Task 10：开局选课界面 / study 目标 chip / 分档选项渲染 ----
+// P3b Task 2：选课界面抽屉化——投豆控件 = 滑轨（range 连续）+ ±5 微调钮双用面（两路同写
+// bets；假 DOM 无 range/input 事件面，滑轨是死节点，测试全走 ±5）。行定位保留现钉 label
+// 形制（enroll-bet span 文案 '投豆·<课程名>：<豆数>'，findNode+parent 取行内钮）。
+function betLabel(c, id) { return '投豆·' + c.Game.enrollment.courseById(id).name + '：'; }
+function betNode(ui, c, id) { return dom.findNode(ui, betLabel(c, id)); }
+function betOf(ui, c, id) {
+  const t = betNode(ui, c, id).textContent;
+  return +t.slice(t.lastIndexOf('：') + 1);
+}
+function enrollRow(ui, c, id) { return betNode(ui, c, id).parent; }
+function clickRel(ui, c, id, text, n) {
+  for (let i = 0; i < n; i++) dom.findButton(enrollRow(ui, c, id), text).click();
+}
+function stepTo(ui, c, id, want) {   // ±5 驱动到目标值（滑轨连续面在测试侧的等价形）
+  for (let i = 0; i < 24 && betOf(ui, c, id) !== want; i++) {
+    clickRel(ui, c, id, betOf(ui, c, id) < want ? '+5' : '-5', 1);
+  }
+  assert.strictEqual(betOf(ui, c, id), want, id + ' 投注应达 ' + want);
+}
+
+test('enroll 界面：未选课挂 phase=enroll，±5 步进+上限钉住→超总额整单拒→卸豆重试→确认→进 plan', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 3 });        // 新形态：fresh 未选课局
+  assert.ok(dom.findButton(ui, '确认选课'), '首屏应见选课确认钮');
+  const rows = c.Game.enrollment.pool(api.state);
+  assert.strictEqual(betOf(ui, c, rows[0]), 0, '初始投注应为零');
+  clickRel(ui, c, rows[0], '+5', 1);
+  assert.strictEqual(betOf(ui, c, rows[0]), 5, '每击 +5（D-P3a-4 步进面的 ±5 双用形）');
+  clickRel(ui, c, rows[0], '+5', 12);
+  assert.strictEqual(betOf(ui, c, rows[0]), 60, '上限 60 钉住：顶格后点 +5 仍 60（clamp 非归零循环）');
+  // 全额铺满 ⇒ 同组后到覆盖余 9 行 ×60=540 超总额 100 ⇒ 整单拒绝、不动 state
+  rows.forEach(id => stepTo(ui, c, id, 60));
+  dom.findButton(ui, '确认选课').click();
+  assert.strictEqual(api.state.enrolled, false, '超总额应整单拒绝');
+  assert.ok(dom.findNode(ui, '选课未生效'), 'enroll-err 带文案应在场');
+  assert.ok(dom.hasClass(ui, 'enroll-err'), 'enroll-err class 应在场');
+  // 重试面：非 star 按学分降序（star 稳赢价=带上界 65 > 上限 60，R-P3b-γ「重注可争取」
+  // ≠必中，贪心面不赌），同组去重防覆盖抖动，30/30/20/20 = 总额 100：Σ 过总额闸；
+  // 出窗的 __credits 拒绝会烧 1 次 counter ⇒ 中签线重抽，反复确认必收敛。
+  const by = id => c.Game.enrollment.courseById(id);
+  const seenG = {};
+  const retry = rows.filter(id => by(id).popularity !== 'star')
+                    .sort((x, y) => by(y).credits - by(x).credits)
+                    .filter(id => { const g = by(id).group;
+                                    if (g) { if (seenG[g]) return false; seenG[g] = 1; }
+                                    return true; });
+  const wantBet = {};
+  retry.forEach((id, i) => { wantBet[id] = i < 2 ? 30 : (i < 4 ? 20 : 0); });
+  for (let a = 0; a < 40 && !api.state.enrolled; a++) {
+    rows.forEach(id => stepTo(ui, c, id, wantBet[id] || 0));
+    dom.findButton(ui, '确认选课').click();
+  }
+  assert.strictEqual(api.state.enrolled, true, '卸豆重试后应可过窗');
+  assert.ok(api.state.courses.length > 0);
+  assert.ok(!dom.findButton(ui, '确认选课'), '确认后选课面板应撤下');
+});
+
+test('enroll 同组覆盖：投 cs 30 再投 csadv 20 ⇒ 只剩 csadv=20、总额回落（豆不双花）', () => {
+  const { c, doc: ui } = mountUI({ seed: 2 });     // seed2 自然池含 cs+csadv 互斥双班次
+  stepTo(ui, c, 'cs', 30);
+  assert.strictEqual(betOf(ui, c, 'cs'), 30);
+  stepTo(ui, c, 'csadv', 20);
+  assert.strictEqual(betOf(ui, c, 'csadv'), 20);
+  assert.strictEqual(betOf(ui, c, 'cs'), 0, '同组后到覆盖：前者投注清零退回豆池');
+  assert.ok(dom.findNode(ui, '已投 20/100'), 'enroll-total 应回落到 20');
+});
+
+test('enroll 抽屉：教务已排组头 6 条·行尾「教务代选·不可投」·保底行无任何投豆控件', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 3 });
+  const head = dom.findButton(ui, '教务已排');
+  assert.ok(head, '首屏应见教务已排组头');
+  assert.ok(head.textContent.indexOf('6 条') >= 0, '组头应带条目数：' + head.textContent);
+  c.Game.enrollment.requiredCourses().forEach(co => {
+    assert.ok(dom.findNode(ui, co.name + '（' + co.credits + '学分'),
+      '保底课行应在场: ' + co.id);
+  });
+  assert.ok(dom.findNode(ui, '教务代选·不可投'), '行尾应显示教务代选·不可投');
+  assert.strictEqual(ui.descendants().filter(n => n.tag === 'button' && n._text === '+5').length,
+    c.Game.enrollment.pool(api.state).length, '±5 钮只给池内 10 条目，保底行零投豆控件');
+});
+
+test('enroll 抽屉：点组头折叠该组课程行消失、再点恢复', () => {
+  const { c, doc: ui } = mountUI({ seed: 3 });
+  const name = c.Game.enrollment.courseById('ds_w').name;   // ds_w star 恒进池、属专业课组
+  assert.ok(dom.findNode(ui, name), '默认全展开应见专业课课程行');
+  dom.findButton(ui, '专业课').click();
+  assert.ok(!dom.findNode(ui, name), '折叠后该组课程行应消失');
+  dom.findButton(ui, '专业课').click();
+  assert.ok(dom.findNode(ui, name), '再点恢复展开');
+});
+
+test('enroll 详见：点行内「详见」出 subjectGag/课次中文表/star 档提示简介块', () => {
+  const { c, doc: ui } = mountUI({ seed: 3 });
+  assert.ok(!dom.findNode(ui, '语法分析表'), '默认收起无简介');
+  dom.findButton(enrollRow(ui, c, 'comp'), '详见').click();
+  assert.ok(dom.findNode(ui, '语法分析表'), '简介应含 subjectGag（comp 梗词）');
+  assert.ok(dom.findNode(ui, '周四晚课段'), '简介应含课次中文表（comp 周四晚课段）');
+  assert.ok(dom.findNode(ui, '重注才有一搏'), 'star 档应含「重注才有一搏，投不满线档会落空」');
+});
+
+test('study 目标 chip：pendingAction=study 时课程 chip 在场', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  const s = api.state;
+  s.pendingAction = 'study';                               // renderTargets 只认 pendingAction
+  s.pendingTarget = 'math';
+  api.render();
+  const texts = [];
+  (function walk(n) { (n.children || []).forEach(k => { texts.push(k.textContent); walk(k); }); })(ui);
+  assert.ok(texts.indexOf('math') >= 0 && texts.indexOf('eng') >= 0, 'chip 行应列两门目标课');
+});
+
+test('分档选项渲染：prep 不足的选项 disabled 不可点，够档可选', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 7, enrolledCourses: ['math'] });
+  const s = api.state;
+  const mk = () => ({ id: 'x-render', layer: 'main',
+    scene: { lines: ['第一行。', '第二行。'] },
+    choices: [
+      { text: '稳的', reply: { lines: ['一', '二'] } },
+      { text: '冲的', when: { prep: { math: '>=90' } }, reply: { lines: ['一', '二'] } } ] });
+  const grab = () => { const out = [];
+    (function walk(n) { (n.children || []).forEach(k => { if (k.tag === 'button') out.push(k); walk(k); }); })(ui);
+    return out.filter(b => (b.textContent || '').indexOf('冲的') === 0); };
+  s.prep.math = 0;
+  api.__test.renderSceneFor(mk());
+  assert.ok(grab()[0].disabled, 'prep 0 ⇒ ≥90 档选项应 disabled 并标注"（准备不足）"');
+  s.prep.math = 60;                                        // 60/60 = 100% ≥ 90
+  api.__test.renderSceneFor(mk());
+  assert.ok(!grab()[0].disabled, '够档应可点');
 });
 
 module.exports = { cases };

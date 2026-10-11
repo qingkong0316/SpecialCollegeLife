@@ -27,6 +27,15 @@
       weekAmbientCount: 0,
       weekAcademicLoad: 0,
       examWindow: 0,
+      // ---- P3a 八字段（spec §2.2；全部纯 JSON） ----
+      prep: {},                    // {courseId: 十分位整数}（D-P3a-5）
+      courseGrades: {},            // {courseId: {score,gpa,fail,bonus,phase}}
+      pendingTarget: null,         // study/review 目标课程 id（D-P3a-6 无目标白过）
+      peakStress: 0,               // 压力峰值（自我维扣分项）
+      placesSeen: {},              // {locId: true}（体验维）
+      enrollPool: [],              // 池抽样结果缓存（决定论回放依赖，D-P3a-2）
+      enrolled: false,             // 走过 enrollment.settle 成功路径
+      endingId: '',                // 结局 id（Task9 main 挂点调用 endings.resolve 后写入）
       rngCounter: 0,
       lastReturnHour: -1,
       lastEventSeg: '',            // 同段闸纯 JSON 标记 'w-d-slot|id'（D-P2-21，终审 I4）

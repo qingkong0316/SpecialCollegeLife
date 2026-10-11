@@ -128,4 +128,21 @@
           ['你说随便看看。', '社长对每位同学都同样热情,你躲过第二张表的推销。', '走廊尽头松一口气。'],
           [{ flag: 'club_pass' }])])
   ];
+  // P3a 知识 flag 事件（每门课一条，mid 窗口前落地；flag 命名 knowledge_<cid>，
+  // checker 引用面认 flag 字符串不认命名空间——此处约定优于配置，无 schema 新增）。
+  // 载入契约：本工厂在装载时消费 root.Game.data.courses——各装载上下文须先载 courses。
+  function knowEv(c) {
+    return ev('sc-k-' + c.id, 'lib', ['morning', 'midday'], [1, 7], true,
+      ['《' + c.name + '》这周有一次随堂抽查,' + c.subjectGag[0] + '是重点。',
+       '去不去,决定的是你翻开哪本书。'],
+      [ch('系统过一遍重点',
+          ['你把' + c.subjectGag.join('和') + '串成了一张清单。',
+           '清单很丑,但它是你的。'],
+          [{ flag: 'knowledge_' + c.id }]),
+       ch('不去,考前再说',
+          ['书留在抽屉里。', '「再说」两个字,大学生活频率最高的动词之一。'],
+          [{ addStress: 1 }])]);
+  }
+  root.Game.data.scripted = root.Game.data.scripted.concat(
+    root.Game.data.courses.map(knowEv));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -7,9 +7,11 @@ function test(name, fn){ cases.push([name, fn]); }
 
 // 装载链：config/clock/state/rules（brief 口径）+ rng/effects（events.pool 与 ATTR_KEYS 依赖）
 // + locations/activities 数据 + 三个事件数据文件 + 被测 js/checker.js。
+// Task11 追加 data/courses.js：事件数据工厂（main 考试 28 条/scripted 知识 14 条）装载时
+// 即消费 Game.data.courses，载入顺序须先行——纯形制补齐，断言零改动。
 function loadCk() {
   const c = H.makeContext();
-  ['data/config.js', 'js/clock.js', 'js/state.js', 'js/rules.js', 'js/rng.js',
+  ['data/config.js', 'data/courses.js', 'js/clock.js', 'js/state.js', 'js/rules.js', 'js/rng.js',
    'js/effects.js', 'js/events.js',
    'data/locations.js', 'data/activities.js',
    'data/events/scripted.js', 'data/events/main.js', 'data/events/ambient.js',

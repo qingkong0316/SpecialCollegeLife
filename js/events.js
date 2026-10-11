@@ -29,6 +29,17 @@
     }
     function eligible(ev, state, slotName) {
       if (consumed(state, ev) || cooling(state, ev)) return false;
+      // R-P3a-γ（Task12 修复波）：直取面选课闸——与 seedMainline 同款两行镜像、同约束
+      // （headless 兼容：考试事件（examFor，考试 28 条）与出分仪式（gradePhase 键）
+      // 只认 enrollment.settle 成功路径 + 在选课）。seedMainline 闸只堵队注入侧，
+      // 而 enrolled=false 的旧 headless 路（persona 直写 courses）经 G.scenes.pick →
+      // pickFor firstTier 直取仍可抽中 mn-exam-*，applyChoice 钩子为未选课程写 FAIL
+      // 成绩、劫持结局——本闸堵抽面。本函数是 pickFor 非队列支唯一的资格缝：
+      // firstTier（main+scripted / npc）与 ambientPick 候选过滤全经此判定，一处加闸
+      // 全抽面守；队列兑现支（R-P2-4a 跳 eligible）入口只认 seedMainline/settlePending
+      // 注入、二者已有同款 enrolled 闸，不在此重复闸（避免冗余双码路）。
+      if ((ev.examFor || ev.gradePhase) && state.enrolled !== true) return false;
+      if (ev.examFor && (state.courses || []).indexOf(ev.examFor) < 0) return false;
       // R-P2-4b 防御闸（审查修复环 R1-I1）：若无顶层 when 字段，
       // 不得落入 evalWhen(undefined)——rules.js:26 对 falsy when 恒 {ok:true}，
       // 而现网 data/events/scripted.js 带 layer:'scripted' 但缺 when（条件藏在
@@ -173,6 +184,11 @@
         var ev = list[i];
         if (ev.layer !== 'main') continue;
         if (!onceFlag(ev)) continue;
+        // P3a Global Constraint「headless 兼容」：persona 直写 courses（enrolled=false）
+        // 的旧 headless 路不得被考试事件改写终态——含 examFor 的事件（考试 28 条）与
+        // 出分仪式（gradePhase 键，grade 依赖考试语义）只认 enrollment.settle 成功路径。
+        if ((ev.examFor || ev.gradePhase) && state.enrolled !== true) continue;
+        if (ev.examFor && (state.courses || []).indexOf(ev.examFor) < 0) continue;
         if (state.consumedEvents.indexOf(ev.id) >= 0) continue;
         if (state.eventQueue.indexOf(ev.id) >= 0) continue;
         var wk = ev.when && ev.when.week;

@@ -5,7 +5,7 @@
     var G = root.Game;
     var CMP = /^(>=|<=|<|>|==)(-?\d+)$/;
     var KNOWN = { week:1, slot:1, location:1, attrs:1, flags:1,
-                  npc:1, returnHour:1, once:1, weight:1 };
+                  npc:1, returnHour:1, once:1, weight:1, prep:1 };
     function cmp(op, lhs, rhs) {
       if (op === '>=') return lhs >= rhs;
       if (op === '<=') return lhs <= rhs;
@@ -57,6 +57,15 @@
           var lhs = field === 'affection' ? a : (rel[field] || 0);
           if (!cmp(m[1], lhs, +m[2])) reasons.push('npc ' + id + ' ' + field + '=' + lhs);
         });
+      });
+      // P3a D-P3a-8：when.prep = {courseId: 表达式}，LHS = 期末口径复习完成度百分位。
+      // exams 模块缺席（vm 旧清单）恒 0 ⇒ 条件只落 reason 不抛。
+      if (when.prep) Object.keys(when.prep).forEach(function (cid) {
+        var m = CMP.exec(when.prep[cid]);
+        var pct = G.exams ? G.exams.prepPct(state, cid) : 0;
+        if (!m) { reasons.push('prep ' + cid + ' bad expr'); return; }
+        if (!cmp(m[1], pct, +m[2]))
+          reasons.push('prep.' + cid + '=' + pct + ' !' + m[1] + m[2]);
       });
       if (when.returnHour) {
         var m = CMP.exec(when.returnHour);

@@ -23,6 +23,9 @@
   <script src="../data/events/scripted.js"></script>
   <script src="../data/events/main.js"></script>
   <script src="../data/events/ambient.js"></script>
+  <!-- P3a world 引用面对账：endings 数据与 DIM_KEYS 单源（js/endings.js）在壳侧装载，
+       判定仍在 checker——壳零逻辑。 -->
+  <script src="../data/endings.js"></script>
 
   <!-- 引擎（终审 Minor 裁剪清单：checker 不依赖的 js 模块已移除——
        rng/schedule/map/economy/fatigue/activities/save/main 共 8 行；本壳只调
@@ -37,6 +40,7 @@
   <script src="../js/rules.js"></script>
   <script src="../js/effects.js"></script>
   <script src="../js/events.js"></script>
+  <script src="../js/endings.js"></script>
   <script src="../js/checker.js"></script>
 
   <h2>逐事件未触发解释（开局态 · morning 段）</h2>
@@ -60,7 +64,8 @@
     Game.data.locations.forEach(function (l) { locs[l.id] = l; });
     Game.data.activities.forEach(function (a) { acts[a.id] = a; });
     var pool = Game.events.pool();
-    var world = { locations: locs, activities: acts, events: pool };
+    var world = { locations: locs, activities: acts, events: pool,
+                  courses: Game.data.courses, endings: Game.data.endings };
     var errs = Game.checker.checkAll(pool, world);
     errs.warnings.forEach(function (wn) {
       out.appendChild(el('warn', 'warning ' + wn.code + ': ' + wn.id + ' — ' + wn.msg));
