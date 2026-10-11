@@ -66,9 +66,9 @@ button.enroll-step { flex: 1; text-align: center; }
 .wg-golden { box-shadow: inset 0 0 0 1px var(--gold); }
 .wg-bet { outline: 1px dashed var(--gold); }
 .cat-req { background: var(--off); }
-.cat-major { background: #233450; }
-.cat-lab { background: #2c3f38; }
-.cat-free { background: #403828; }
+.cat-major { background: var(--cat-major); }
+.cat-lab { background: var(--cat-lab); }
+.cat-free { background: var(--cat-free); }
 .enroll-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; }
 .enroll-verify.bad { color: var(--stress); }
 .enroll-verify.ok { color: var(--energy); }

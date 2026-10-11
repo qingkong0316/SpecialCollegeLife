@@ -20,5 +20,9 @@ body {
   --money: #d9b45f;
   --gold: #e2b93d;            /* P3c D1: 黄金段/暂定格专属强调(§12.5 金色语言,D3 全面接管) */
   --off: #3a3f4d;
+  /* 课程分类着色（D1 修复环：从 ui.css 硬编码收进 token 面，D3 配色波统一接管） */
+  --cat-major: #233450;
+  --cat-lab: #2c3f38;
+  --cat-free: #403828;
 }
 button { font: inherit; color: inherit; }

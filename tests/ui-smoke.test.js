@@ -398,8 +398,15 @@ test('D1 卡面默认恰四字段（课名/分类色/学分/热度），硬度/�
   const joined = texts.join('\n');
   ['点名', '复习', '给分上限', '硬度', '精力'].forEach(w =>
     assert.ok(joined.indexOf(w) < 0, '默认卡面不应暴露收纳字段: ' + w));
-  assert.ok(joined.indexOf('学分') >= 0 && joined.indexOf('爆款') + joined.indexOf('冷门') +
-    joined.indexOf('普通') + joined.indexOf('热门') >= 0, '默认面保留课名/学分/热度');
+  assert.ok(joined.indexOf('学分') >= 0, '默认面保留学分');
+  // 热度钉在 enroll-info 卡面节点上（修复环：旧写法全文 joined 会被步骤二 hint
+  // 「爆款课线在…」恒定命中，卡面丢热度也不会红）
+  const infos = ui.descendants().filter(n => n.className === 'enroll-info');
+  assert.ok(infos.length > 0, '步骤二应有卡面节点');
+  const pops = ['冷门', '普通', '热门', '爆款'];
+  assert.ok(infos.every(n =>
+    pops.some(p => n.textContent.indexOf('·' + p + '）') >= 0)),
+    '每张卡面须含热度档：' + infos[0].textContent);
   dom.findButton(enrollRow(ui, c, 'comp'), '详见').click();
   assert.ok(dom.findNode(ui, '给分上限'), '「详见」展开收纳层');
   assert.ok(dom.findNode(ui, '点名'), '「详见」含点名倾向');
@@ -446,6 +453,31 @@ test('D1 铁律：步序切换/折叠/详见/重复渲染零烧 rng——pool �
   dom.findButton(ui, '② 投豆').click();
   c.Game.ui.render(); c.Game.ui.render();
   assert.strictEqual(api.state.rngCounter, rc, '向导任意操作不新增抽样（四入口铁律）');
+});
+
+test('D1 修复环：出窗校验行标 bad 且确认钮仍可点——不预禁用（B1 勘注①：重试收敛是活路径）', () => {
+  const { c, doc: ui } = mountUI({ seed: 3 });
+  gotoStep(c, 2);
+  // 每门 5 豆铺满池（±5 步进面；同组后到覆盖 ⇒ 实际 9 门有投注）：
+  // 14 保底 + 19 投注学分 = 33 > 30 出窗
+  const seenG = {};
+  c.Game.enrollment.pool(c.Game.ui.state).forEach(id => {
+    const co = c.Game.enrollment.courseById(id);
+    if (co.group && seenG[co.group]) return;
+    if (co.group) seenG[co.group] = 1;
+    stepTo(ui, c, id, 5);
+  });
+  gotoStep(c, 3);
+  const verify = dom.findNode(ui, '总学分（暂含投注');
+  assert.ok(verify, '确认页应有学分窗校验行');
+  assert.ok(/bad/.test(verify.className), '出窗应标 bad：' + verify.className);
+  assert.ok(verify.textContent.indexOf('重试') >= 0,
+    '文案不得断死路（引擎抽签落选可收缩学分）：' + verify.textContent);
+  const confirm = dom.findButton(ui, '确认选课');
+  assert.ok(confirm && confirm.disabled === false, '出窗时确认钮必须仍可点（不预禁用）');
+  // 引擎实况（本 seed 实测）：抽签落选可把学分收缩回窗内并整单通过——正是「别掐死重试
+  // 活路」这条勘注的根据。故此钉只锁「可点+不抛」，不断 enrolled 终值（终值属抽签面）。
+  assert.doesNotThrow(() => confirm.click());
 });
 
 test('study 目标 chip：pendingAction=study 时课程 chip 在场', () => {
