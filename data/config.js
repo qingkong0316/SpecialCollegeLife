@@ -58,6 +58,10 @@
     // 豆退成率：spec 未写 → 具名常量钉 0=不退（档上无豆余额字段，退豆面与
     // 中签/掉课结果页一并归 P4 拍板；已投豆数由调用方 ledger 展示，不落 state）。
     DROP_BEAN_REFUND_RATIO: 0,     // 归 P4/待用户
+    // ---- P3c A4 social/情报/预约 常数（总纲 §7.1/§7.3/§7.7/§10.4；数值皆占位归 P4） ----
+    SOCIAL_STAGE_THRESHOLDS_DEFAULT: { 1: 8, 2: 25, 3: 48, 4: 72 },  // 归 P4/待用户
+    APPT_KEPT_AFFECTION: 5,        // 赴约兑现好感增量（占位，归 P4）
+    APPT_BROKE_AFFECTION: -15,     // 爽约关系代价（§10.4 摩擦的引擎最简面；占位归 P4）
     BACKLOG_MAX: 200                                   // 会话回看缓冲上限（行）
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
