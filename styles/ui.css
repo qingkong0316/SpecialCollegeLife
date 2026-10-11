@@ -113,6 +113,33 @@ button.enroll-step { flex: 1; text-align: center; }
 .enroll-verify.ok { color: var(--energy); }
 .enroll-betline, .enroll-note { width: 100%; color: var(--muted); font-size: .82rem; margin: 2px 0; }
 
+/* P3c D2 引导层（B2 §3/§5）：spotlight=半透明遮罩+高亮节点抬到遮罩之上呼吸描边
+   （纯类名驱动，零 JS 定位、零布局位移，不拦滚动）；气泡走对白式排版，禁模态控件。 */
+.tutorial { position: fixed; inset: 0; z-index: 40; }
+.tut-mask { position: absolute; inset: 0; background: rgba(10, 14, 22, .6); cursor: pointer; }
+.tut-hi { position: relative; z-index: 42; border-radius: 8px;
+  animation: tut-breathe 1.6s ease-in-out infinite alternate; }
+@keyframes tut-breathe {
+  from { box-shadow: 0 0 0 2px var(--gold); }
+  to { box-shadow: 0 0 0 4px var(--gold), 0 0 22px 6px rgba(0, 0, 0, .18); }
+}
+.tut-bubble { position: absolute; left: 50%; transform: translateX(-50%); bottom: 9vh;
+  z-index: 43; display: flex; flex-direction: column; gap: 6px;
+  max-width: min(92vw, 560px); background: var(--panel);
+  border: 1px solid var(--gold); border-radius: 10px; padding: 12px 14px; }
+.tut-speaker { color: var(--accent); font-weight: 700; font-size: .9rem; }
+.tut-line { font-size: 1rem; }
+.tut-hint { color: var(--muted); font-size: .78rem; }
+
+/* D2 标题屏（B2 §1 最小面）：游戏名 + 开始/跳过引导/继续存档 */
+h1.title-name { font-size: 1.5rem; margin: 18vh 0 12px; text-align: center; color: var(--accent); }
+button.title-new, button.title-skip, button.title-load {
+  display: block; width: min(92vw, 320px); margin: 8px auto; text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tut-hi { animation: none; box-shadow: 0 0 0 2px var(--gold); }
+}
+
 @media (min-width: 760px) {
   #app { max-width: 720px; margin: 0 auto; padding: 20px; }
   .scene { min-height: 30vh; }

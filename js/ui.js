@@ -53,6 +53,10 @@
     // Fix-Ring R1：数据缺 category 的 dev 面板告警缓冲——render() 头部清空、renderEnroll
     // 分组时经 categoryOf 重新灌入（每轮全量渲染自净，不跨 phase 残留）。
     var devWarns = [];
+    // P3c D2 引导态（B2 §2）：mount 闭包缓存纯 localStorage 步号，与 state/存档零耦合。
+    // 模块缺席（旧 vm 清单不载 tutorial.js）⇒ TUT 假值，呈现面全局静默。
+    var TUT = (G.tutorial && G.data.tutorial) ? G.data.tutorial : null;
+    var tutStep = null, tutHi = null;
 
     function el(tag, cls, text) {
       var n = doc.createElement(tag);
@@ -93,10 +97,11 @@
     });
     var devBtn = btn('toggle-dev', '结算明细', function () { devOpen = !devOpen; renderDev(); });
     var backlogBtn = btn('toggle-backlog', '回看', function () { backlogOpen = !backlogOpen; renderBacklog(); });
+    var tutBox = el('div', 'tutorial off');   // D2 引导 overlay 容器（fixed，零布局位移）
     panelScene.appendChild(boxLines); panelScene.appendChild(btnNextLine); panelScene.appendChild(boxChoices);
     settingsBar.appendChild(speedBtn); settingsBar.appendChild(themeBtn);
     settingsBar.appendChild(devBtn); settingsBar.appendChild(backlogBtn);
-    [statusbar, barStats, tierBox, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar]
+    [statusbar, barStats, tierBox, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox]
       .forEach(function (n) { app.appendChild(n); });
     var bars = {};
     ['energy', 'stress', 'money'].forEach(function (k) {
@@ -592,6 +597,40 @@
       }));
       btnAdvance.disabled = true;
     }
+    // D2 标题屏「继续存档」与 dev 读档共用：原 toggle-load 按钮内联体原样抽名函数，
+    // 行为面一字未改，仅新增 mount 尾部 opts.loadFirst 调用位。
+    function tryLoadSave() {
+      var s = G.save && G.save.load();
+      if (!s) {
+        // D-P3a-15 不迁移：save.load 版本闸拒读即旧档；防御式直读原始 JSON 报文案。
+        // save.js 零改动——版本判定只走 SAVE_VERSION 字段一条路。
+        try {
+          var raw = root.localStorage && root.localStorage.getItem(cfg.SAVE_KEY);
+          if (raw && JSON.parse(raw).version !== cfg.SAVE_VERSION)
+            devMsg = '旧档不兼容（存档版本≠当前版本），已忽略';
+        } catch (e) { /* 解析失败视同无档 */ }
+        return;
+      }
+      Object.keys(state).forEach(function (k) { delete state[k]; });
+      Object.keys(s).forEach(function (k) { state[k] = s[k]; });
+      // flags 兜底:旧档/外部档可能缺 flags 或 flags.ui——renderSettings/cycleSpeed/chars
+      // 都直读 state.flags.ui.speed,缺席会抛;默认速度走 cfg.DEFAULT_TEXT_SPEED。
+      state.flags = s.flags || {};
+      state.flags.ui = state.flags.ui || { speed: cfg.DEFAULT_TEXT_SPEED };
+      // 修复环 R1 读档补定局：盘上 ended 自动档 endingId 恒 ''（翻转步 G.save.auto
+      // 先于 main 定局挂点落盘）——ended 态灌入后补一次 step，走 main.step 头部
+      // 收口幂等补写 endingId，renderEnded 才见结局面板；ended 入 step 首行即返，
+      // 不推段。非 ended 不补（补了会白推进一个段）。
+      if (state.ended && G.main && G.main.step) G.main.step(state);
+      // 呈现态重置(修复环:scene 演到一半读档,afterPlay/选项/timer 是旧场景 closure,
+      // 不清会把已弃流程继续跑完造成双结算):停表、断回调、phase 回 plan、清选项、清明细。
+      stopTimer();
+      afterPlay = null;
+      devEntries.length = 0;
+      clear(boxChoices);
+      phase = state.ended ? 'ended' : 'plan';
+      render();
+    }
     function renderDev() {
       clear(devBox);
       if (!devOpen) return;
@@ -600,36 +639,13 @@
       // Task 9: dev 抽屉存/读档。G.save 缺席或无 localStorage 均软失败;
       // 读档原地清空再灌入——保持 Game.ui.state 引用同一对象(main/ui 闭包共享)。
       devBox.appendChild(btn('toggle-save', '存档', function () { G.save && G.save.save(state); }));
-      devBox.appendChild(btn('toggle-load', '读档', function () {
-        var s = G.save && G.save.load();
-        if (!s) {
-          // D-P3a-15 不迁移：save.load 版本闸拒读即旧档；防御式直读原始 JSON 报文案。
-          // save.js 零改动——版本判定只走 SAVE_VERSION 字段一条路。
-          try {
-            var raw = root.localStorage && root.localStorage.getItem(cfg.SAVE_KEY);
-            if (raw && JSON.parse(raw).version !== cfg.SAVE_VERSION)
-              devMsg = '旧档不兼容（存档版本≠当前版本），已忽略';
-          } catch (e) { /* 解析失败视同无档 */ }
-          return;
-        }
-        Object.keys(state).forEach(function (k) { delete state[k]; });
-        Object.keys(s).forEach(function (k) { state[k] = s[k]; });
-        // flags 兜底:旧档/外部档可能缺 flags 或 flags.ui——renderSettings/cycleSpeed/chars
-        // 都直读 state.flags.ui.speed,缺席会抛;默认速度走 cfg.DEFAULT_TEXT_SPEED。
-        state.flags = s.flags || {};
-        state.flags.ui = state.flags.ui || { speed: cfg.DEFAULT_TEXT_SPEED };
-        // 修复环 R1 读档补定局：盘上 ended 自动档 endingId 恒 ''（翻转步 G.save.auto
-        // 先于 main 定局挂点落盘）——ended 态灌入后补一次 step，走 main.step 头部
-        // 收口幂等补写 endingId，renderEnded 才见结局面板；ended 入 step 首行即返，
-        // 不推段。非 ended 不补（补了会白推进一个段）。
-        if (state.ended && G.main && G.main.step) G.main.step(state);
-        // 呈现态重置(修复环:scene 演到一半读档,afterPlay/选项/timer 是旧场景 closure,
-        // 不清会把已弃流程继续跑完造成双结算):停表、断回调、phase 回 plan、清选项、清明细。
-        stopTimer();
-        afterPlay = null;
-        devEntries.length = 0;
-        clear(boxChoices);
-        phase = state.ended ? 'ended' : 'plan';
+      devBox.appendChild(btn('toggle-load', '读档', function () { tryLoadSave(); }));
+      // D2 §4 重看引导：清记录回首启再按当前相补位起播（区别 off——玩家明确跳过不覆盖）
+      if (TUT) devBox.appendChild(btn('tutorial-replay', '重看引导', function () {
+        G.tutorial.reset();
+        var rn = G.tutorial.syncPhase(1, phase);
+        tutStep = (typeof rn === 'number') ? rn : null;
+        if (typeof rn === 'number') G.tutorial.write(rn);
         render();
       }));
       devEntries.slice(-30).forEach(function (log) {
@@ -656,6 +672,52 @@
       speedBtn.textContent = '速度：' + (SPEED_CN[sp] || sp);   // 仅显示汉化；state 仍存英文键
     }
 
+    // ---- P3c D2 引导呈现（B2 §3/§5）：遮罩挖孔（CSS 呼吸动画，不拦滚动、零布局位移）
+    // + 对白式气泡 + 「点击任意处继续」；禁 <dialog>/alert 模态；一次制——看完/跳过永不再弹。
+    // 步号只走 js/tutorial.js（localStorage 面），state/存档零接触。 ----
+    function findByClass(node, cls) {
+      if ((' ' + node.className + ' ').indexOf(' ' + cls + ' ') >= 0) return node;
+      var kids = node.children || [];
+      for (var i = 0; i < kids.length; i++) {
+        var hit = findByClass(kids[i], cls);
+        if (hit) return hit;
+      }
+      return null;
+    }
+    function tutGo() {
+      var nx = G.tutorial.advance(tutStep);
+      G.tutorial.write(nx);                       // 步号即点即落盘；末步写 done 哨兵
+      tutStep = (typeof nx === 'number') ? nx : null;
+      render();
+    }
+    function tutQuit() {                          // Esc/气泡跳过：一次即全局关（NN/g 教训面）
+      G.tutorial.write(TUT.LS_OFF);
+      tutStep = null;
+      render();
+    }
+    function renderTutorial() {
+      if (!TUT) return;
+      if (tutHi) { tutHi.className = tutHi.className.replace(' tut-hi', ''); tutHi = null; }
+      clear(tutBox);
+      var t = tutStep != null ? G.tutorial.step(tutStep) : null;
+      // 相别不符＝本步还没轮到（如 enroll 步 3 按完，步 4 等 plan 相开）：静默潜伏，不跳号。
+      if (!t || t.phase !== phase) { tutBox.className = 'tutorial off'; return; }
+      tutBox.className = 'tutorial';
+      var target = findByClass(app, t.targetClass);
+      if (target) { target.className += ' tut-hi'; tutHi = target; }
+      var mask = el('div', 'tut-mask');
+      mask.addEventListener('click', tutGo);
+      tutBox.appendChild(mask);
+      var bub = el('div', 'tut-bubble');
+      if (t.speaker) bub.appendChild(el('span', 'tut-speaker', t.speaker));
+      bub.appendChild(el('span', 'tut-line', t.line));
+      bub.appendChild(el('span', 'tut-hint', '引导 ' + tutStep + '/' + G.tutorial.total() +
+        ' · 点击任意处继续 · Esc 跳过'));
+      bub.appendChild(btn('tut-next', '继续', tutGo));
+      bub.appendChild(btn('tut-skip', '跳过引导', tutQuit));
+      tutBox.appendChild(bub);
+    }
+
     function render() {
       devWarns.length = 0;
       renderStatus(); renderStats(); renderTiers(); renderSettings(); renderTheme();
@@ -665,7 +727,7 @@
         panelMap.className = 'map-grid off' + lit; panelActs.className = 'actions';
         panelScene.className = 'scene off'; btnNextLine.className = 'next-line off';
         btnAdvance.className = 'advance off';
-        renderEnroll(); renderDev(); renderBacklog(); return;
+        renderEnroll(); renderDev(); renderBacklog(); renderTutorial(); return;
       }
       var planning = !state.ended && phase === 'plan';
       panelMap.className = 'map-grid' + (planning ? '' : ' off') + lit;
@@ -680,7 +742,7 @@
         if (isClass()) renderClass(); else renderActs();
         renderTargets();
       }
-      renderDev(); renderBacklog();
+      renderDev(); renderBacklog(); renderTutorial();
     }
 
     // 测试注入口（假 DOM 走查专用）：直落一个场景的选项渲染终态。
@@ -695,19 +757,75 @@
 
     G.ui.state = state;
     G.ui.render = render;
+    // D2 首挂：查 ucls:tutorial 决定弹不弹（查询发生在渲染相，不碰 G.state——B2 §2 解耦
+    // 铁约）。off/done⇒永久静默；null=首启从步 1 起；数字=老档续查并按当前相补位跳号。
+    if (TUT) {
+      var tv = G.tutorial.read();
+      if (tv !== TUT.LS_OFF && tv !== TUT.LS_DONE) {
+        var tn = G.tutorial.syncPhase(tv === null ? 1 : tv, phase);
+        if (typeof tn === 'number') { tutStep = tn; G.tutorial.write(tn); }
+        else {
+          tutStep = null;
+          if (tv === null || typeof tv === 'number') G.tutorial.write(TUT.LS_DONE);
+        }
+      }
+    }
+    // Esc 弃导（B2 §4）：唯一新增全局按键；tutStep 空时零动作，不影响任何其他键位面。
+    if (TUT && doc.addEventListener) {
+      doc.addEventListener('keydown', function (e) {
+        if (tutStep != null && e && e.key === 'Escape') tutQuit();
+      });
+    }
     render();
+    if (opts.loadFirst) tryLoadSave();   // D2 标题屏「继续存档」入口
   }
 
   root.Game = root.Game || {};
   root.Game.ui = { mount: mount, mountWith: mount };   // mountWith=显式注入口，同函数别名
 
+  // ---- P3c D2 标题屏（B2 §1/§4）：只在浏览器裸启动且「从未看过引导」(read()===null)
+  // 时插入。假 DOM 测试一律显式注 state 挂载，首屏语义零扰动；off/done 后即直进游戏。
+  function renderTitle() {
+    var d = root.document, G = root.Game;
+    var app = d.getElementById('app');
+    if (!app) return;
+    while (app.firstChild) app.removeChild(app.firstChild);
+    function tel(tag, cls, text) {
+      var n = d.createElement(tag);
+      if (cls) n.className = cls;
+      if (text !== undefined) n.textContent = text;
+      return n;
+    }
+    function mkBtn(cls, text, fn, dis) {
+      var b = tel('button', cls, text); b.type = 'button';
+      if (dis) b.disabled = true; else b.addEventListener('click', fn);
+      return b;
+    }
+    app.appendChild(tel('h1', 'title-name', '大学生活模拟器'));
+    app.appendChild(mkBtn('title-new', '开始新游戏（带引导）', function () { mount(); }));
+    app.appendChild(mkBtn('title-skip', '跳过引导', function () {
+      G.tutorial.write(G.data.tutorial.LS_OFF);
+      mount();
+    }));
+    var raw = null;
+    try { raw = root.localStorage && root.localStorage.getItem(G.data.config.SAVE_KEY); }
+    catch (e) { raw = null; }
+    app.appendChild(mkBtn('title-load', '继续存档',
+      function () { mount(null, { loadFirst: true }); }, !raw));
+  }
+  function browserBoot() {
+    var G = root.Game;
+    if (G.tutorial && G.data.tutorial && G.tutorial.read() === null) { renderTitle(); return; }
+    mount();
+  }
+
   if (root.document) {
     if (root.document.readyState === 'loading') {
-      // 包一层：直接把 mount 交给 addEventListener 会把 Event 对象当 state 传入，
+      // 包一层：直接把挂载函数交给 addEventListener 会把 Event 对象当 state 传入，
       // 破坏 Date.now 新局分支（file:// 双击即玩铁律）——空参调用才走 seed 时基面。
-      root.document.addEventListener('DOMContentLoaded', function () { mount(); });
+      root.document.addEventListener('DOMContentLoaded', browserBoot);
     } else {
-      mount();
+      browserBoot();
     }
   }
 })(typeof window !== 'undefined' ? window : globalThis);

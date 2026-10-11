@@ -15,17 +15,24 @@ function fakeStore() {
 }
 // Task 10：mountUI(opts) 注入口。默认（无 opts）= 旧形制：已选课直落 plan、rngCounter 0。
 // opts.seed 给新局种子；opts.enrolledCourses 手工注课（跳过选课界面）。
+// D2 引导环境：opts.tut='fresh'=留空键（首启面）；opts.tut=<值>=预置；
+// opts.noStore=无 localStorage 环境；缺省=老玩家 done（既有一切钉零引导 DOM 扰动）。
+const UI_FILES = ['data/config.js','data/courses.js','data/locations.js','data/activities.js',
+  'data/events/scripted.js','data/tutorial.js','js/state.js','js/rng.js','js/clock.js','js/content.js',
+  'js/schedule.js','js/map.js','js/economy.js','js/fatigue.js','js/activities.js',
+  'js/dialogue.js','js/rules.js','js/effects.js','js/events.js','js/scenes.js',
+  'js/enrollment.js','js/exams.js','js/save.js','js/tutorial.js','js/main.js','js/ui.js'];
 function mountUI(opts) {
   opts = opts || {};
   const c = H.makeContext();
   const doc = dom.makeDom();
   c.document = doc;                     // 无 setInterval:打字机走"点击补全"路径(P-e)
   c.localStorage = fakeStore();         // Task 9 修复环:ctx 挂 fakeStore,dev 存/读档真走通
-  ['data/config.js','data/courses.js','data/locations.js','data/activities.js',
-   'data/events/scripted.js','js/state.js','js/rng.js','js/clock.js','js/content.js',
-   'js/schedule.js','js/map.js','js/economy.js','js/fatigue.js','js/activities.js',
-   'js/dialogue.js','js/rules.js','js/effects.js','js/events.js','js/scenes.js',
-   'js/enrollment.js','js/exams.js','js/save.js','js/main.js','js/ui.js'].forEach(f => H.load(c, f));
+  if (opts.noStore) delete c.localStorage;
+  else if (opts.tut === 'fresh') { /* 留空键＝从未看过引导 */ }
+  else if (opts.tut !== undefined) c.localStorage.setItem('ucls:tutorial', String(opts.tut));
+  else c.localStorage.setItem('ucls:tutorial', 'done');
+  UI_FILES.forEach(f => H.load(c, f));
   const state = c.Game.state.createInitialState(opts.seed == null ? 1 : opts.seed);
   state.flags.ui = { speed: c.Game.data.config.DEFAULT_TEXT_SPEED };
   if (opts.enrolledCourses) {
@@ -612,6 +619,116 @@ test('分档选项渲染：prep 不足的选项 disabled 不可点，够档可�
   s.prep.math = 60;                                        // 60/60 = 100% ≥ 90
   api.__test.renderSceneFor(mk());
   assert.ok(!grab()[0].disabled, '够档应可点');
+});
+
+// ---- P3c D2 引导层 ui 面（B2 §6 六条测试要点逐条落钉）----
+
+test('D2 缺席软失败：无 localStorage——mount 不抛、零引导步、主面照常', () => {
+  const { doc: ui } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], noStore: true });
+  assert.ok(!dom.hasClass(ui, 'tut-bubble'), '无痕环境视作 off');
+  assert.ok(!dom.hasClass(ui, 'tut-hi'));
+  assert.ok(dom.findButton(ui, '推进本段'), '主 UI 挂载不受缺席影响');
+});
+
+test('D2 首挂流转：plan 相补位跳号至步 4，继续/遮罩逐步落盘，引导零写 state 零烧 rng 且存档 JSON 逐字节', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], tut: 'fresh' });
+  const K = 'ucls:tutorial';
+  assert.strictEqual(c.localStorage._dump[K], '4', 'enroll 三步对 plan 相首挂应静默越过并落步 4');
+  assert.ok(dom.findNode(ui, '一天四段，先把今天想做什么定下来。'), '步 4 气泡台词应在场');
+  assert.ok(dom.findNode(ui, '辅导员(占位)'), '步 4 讲者走对白排版');
+  assert.ok(dom.hasClass(ui, 'tut-hi'), 'spotlight 应给锚点挂高亮');
+  const sBefore = JSON.stringify(api.state);
+  const rc0 = api.state.rngCounter;
+  c.Game.save.save(api.state);
+  const a = c.localStorage._dump['ucls:save:v1'];
+  dom.findButton(ui, '继续').click();                       // 4→5
+  assert.strictEqual(c.localStorage._dump[K], '5');
+  assert.ok(dom.findNode(ui, '校内慢，校外快——路上要花段数。'), '步 5 应即位（同相连步）');
+  const mask = ui.descendants().find(n => n.className === 'tut-mask');
+  assert.ok(mask, '遮罩层在场——点击任意处继续的落点');
+  mask.click();                                             // 5→6
+  assert.strictEqual(c.localStorage._dump[K], '6');
+  c.Game.save.save(api.state);
+  assert.strictEqual(c.localStorage._dump['ucls:save:v1'], a, '引导流转不得动存档一个字节');
+  assert.strictEqual(JSON.stringify(api.state), sBefore, '引导零写 state');
+  assert.strictEqual(api.state.rngCounter, rc0, '引导零烧随机');
+});
+
+test('D2 一次制：done/off/done 后重复挂载零再弹；步 7 残值在 plan 相按序越至 done', () => {
+  for (const v of ['done', 'off']) {
+    const { c, doc: ui } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], tut: v });
+    assert.ok(!dom.hasClass(ui, 'tut-bubble'), v + ' 态不得弹引导');
+    assert.ok(!dom.hasClass(ui, 'tut-hi'), v + ' 态不得挂高亮');
+  }
+  const { c, doc: ui } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], tut: 7 });
+  assert.ok(!dom.hasClass(ui, 'tut-bubble'), 'scene 步在 plan 相应潜伏或越过，不得硬弹');
+  assert.ok(['7', 'done'].indexOf(c.localStorage._dump['ucls:tutorial']) >= 0,
+    '越界补位应落 done 哨兵：' + c.localStorage._dump['ucls:tutorial']);
+});
+
+test('D2 Esc 弃导：一次写 off，此后任何锚点不再触发', () => {
+  const { c, doc: ui } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], tut: 'fresh' });
+  assert.ok(dom.hasClass(ui, 'tut-bubble'), '前置：步 4 在场');
+  const kd = c.document.listeners.keydown || [];
+  assert.ok(kd.length, 'mount 应注册全局 keydown（唯一新增按键面）');
+  kd[kd.length - 1]({ type: 'keydown', key: 'Escape' });
+  assert.strictEqual(c.localStorage._dump['ucls:tutorial'], 'off', 'Esc=永久关，非仅弃本步');
+  assert.ok(!dom.hasClass(ui, 'tut-bubble'));
+  const { doc: ui2 } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], tut: 'off' });
+  assert.ok(!dom.hasClass(ui2, 'tut-bubble'), 'off 后重开亦零打扰');
+});
+
+test('D2 enroll 相首启：步 1 从 weekgrid 起播三步流转，步 3 按完步 4 潜伏不弹', () => {
+  const { c, doc: ui } = mountUI({ seed: 5, tut: 'fresh' });   // seed 无注课 ⇒ enroll 相
+  const K = 'ucls:tutorial';
+  assert.strictEqual(c.localStorage._dump[K], '1', 'enroll 相首启自步 1');
+  assert.ok(dom.findNode(ui, '这些是教务已经替你排好的课。'));
+  const wg = ui.descendants().find(n => /(^|\s)weekgrid(\s|$)/.test(n.className));
+  assert.ok(wg && /(^|\s)tut-hi(\s|$)/.test(wg.className), '步 1 spotlight=保底课周网格');
+  dom.findButton(ui, '继续').click();
+  assert.strictEqual(c.localStorage._dump[K], '2');
+  assert.ok(dom.findNode(ui, '越火的课，要投的豆越多——豆只有 100。'));
+  dom.findButton(ui, '继续').click();
+  assert.strictEqual(c.localStorage._dump[K], '3');
+  assert.ok(dom.findNode(ui, '确认前记得看学分窗。'));
+  dom.findButton(ui, '继续').click();
+  assert.strictEqual(c.localStorage._dump[K], '4', '步 3 按完落步 4');
+  assert.ok(!dom.hasClass(ui, 'tut-bubble'), '步 4 属 plan 相——enroll 面不得弹（相别门控）');
+});
+
+test('D2 标题屏：裸浏览器从未看过引导首开=三屏键，无档继续存档 disabled，跳过写 off 进主面', () => {
+  const c = H.makeContext();
+  const doc = dom.makeDom();
+  c.document = doc; c.localStorage = fakeStore();               // 空键＝从未看过
+  UI_FILES.forEach(f => H.load(c, f));                          // ui.js 装载即走 browserBoot
+  const app = doc.getElementById('app');
+  assert.ok(dom.findNode(app, '大学生活模拟器'), '标题屏须给游戏名');
+  assert.ok(dom.findButton(app, '开始新游戏'), '开始新游戏键');
+  const loadBtn = dom.findButton(app, '继续存档');
+  assert.ok(loadBtn && loadBtn.disabled === true, '无盘档时继续存档应 disabled');
+  dom.findButton(app, '跳过引导').click();
+  assert.strictEqual(c.localStorage._dump['ucls:tutorial'], 'off');
+  assert.ok(dom.findButton(app, '推进本段'), '点跳过后进主 UI');
+  assert.ok(!dom.hasClass(app, 'tut-bubble'), 'off 后当局零引导');
+});
+
+test('D2 继续存档路径：mount(null,{loadFirst}) 与 dev 读档共用 tryLoadSave——盘上内容生效', () => {
+  const { c, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  api.state.week = 9;
+  c.Game.save.save(api.state);
+  const rc = api.state.rngCounter;
+  c.Game.ui.mount(null, { loadFirst: true });                   // 标题屏「继续存档」的同一入口
+  assert.strictEqual(c.Game.ui.state.week, 9, 'loadFirst 应灌入盘档周次');
+  assert.strictEqual(c.Game.ui.state.rngCounter, rc, '读档复放面照旧（沿用 dev 读档语义）');
+});
+
+test('D2 重看引导：dev 抽屉 reset 回首启并按当前相补位（区别 off）', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], tut: 'done' });
+  dom.findButton(ui, '结算明细').click();                        // 开 dev 抽屉
+  dom.findButton(ui, '重看引导').click();
+  assert.strictEqual(c.localStorage._dump['ucls:tutorial'], '4',
+    'done 玩家重点重看：plan 相补位自步 4');
+  assert.ok(dom.findNode(ui, '一天四段，先把今天想做什么定下来。'), '重看应即弹步 4');
 });
 
 module.exports = { cases };
