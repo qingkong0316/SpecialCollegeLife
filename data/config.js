@@ -53,6 +53,11 @@
     EXAM_WINDOWS: [[6, 8], [16, 18]],  // examWindow=1 的周区间（D-P3a-11）
     GPA_BANDS: [[90, 4.0], [80, 3.0], [70, 2.0], [60, 1.0]],  // 4.0 制映射（D-P3a-10）
     DIM_KEYS: ['academic', 'network', 'experience', 'self', 'selfreliance'],
+    // ---- P3c A3 退课窗口（总纲 §3.1：仅第 1–3 周开放 + 绩点/出勤留痕） ----
+    DROP_WINDOW: [1, 3],           // 退课窗口周区间（总纲 §3.1 明文，非调参面）
+    // 豆退成率：spec 未写 → 具名常量钉 0=不退（档上无豆余额字段，退豆面与
+    // 中签/掉课结果页一并归 P4 拍板；已投豆数由调用方 ledger 展示，不落 state）。
+    DROP_BEAN_REFUND_RATIO: 0,     // 归 P4/待用户
     BACKLOG_MAX: 200                                   // 会话回看缓冲上限（行）
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

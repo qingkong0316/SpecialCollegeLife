@@ -8,6 +8,8 @@
 //    D-P3a-3/R-P3a-α 的 star=econs/writing 描述作废：star 现挂专业课 ds_w/comp/dist）；
 //  · settle() 新增互斥组裁决（同 group 只留一班次，零额外 rng）；学分窗改全表口径
 //    （保底学分和 + 中签学分和），保底 14 ≥ 下限 10 ⇒ 空投注合法、旧 0 中签出窗拒绝支作废。
+// P3c A3 追加退课窗口面（总纲 §3.1）：canDrop/dropCourse/inDropWindow——仅第 1–3 周、
+// 保底不可退、退后学分全表复核、绩点/出勤留痕、如实进 droppedCourses 清单；零抽样。
 (function (root) {
   'use strict';
   function boot() {
@@ -104,8 +106,67 @@
       // Fix-Ring R1 Minor-1：返回 slice()，调用方改写返回值不污染 state.courses。
       return { ok: true, enrolled: state.courses.slice(), lost: lost, reasons: {} };
     }
+    // ---- P3c A3 退课窗口（总纲 §3.1：仅第 1–3 周开放，退课在绩点/出勤留痕） ----
+    // 零抽样纪律：判定与落账全程不碰 rngCounter（窗口/学分/清单皆确定论）。
+    // 保底课不可退：R-P3b-1 学分窗全表口径靠保底 14 兜下限，放开保底即破该口径
+    // （该条属引擎自洽约束，非调参面）；退课对「已投豆」不产生余额返还——
+    // state 无豆余额字段，DROP_BEAN_REFUND_RATIO=0 钉「不退」，退豆面归 P4 拍板。
+    function creditsOf(ids) {
+      return ids.reduce(function (n, id) {
+        var c = courseById(id); return n + (c ? c.credits : 0);
+      }, 0);
+    }
+    function inDropWindow(state) {
+      var w = cfg().DROP_WINDOW;
+      return state.week >= w[0] && state.week <= w[1];
+    }
+    // canDrop：只读判据（UI 灰显/文案位用），返回 {ok, key, reason}，不动 state。
+    // key ∈ {__phase, __window, courseId}——与 settle reasons 键形制同族，调用方直落 reasons。
+    function canDrop(state, cid) {
+      var c = cfg();
+      function no(key, reason) { return { ok: false, key: key, reason: reason }; }
+      if (!state.enrolled) return no('__phase', '尚未完成开局选课，无课可退');
+      if (state.ended) return no('__phase', '本学期已结束');
+      if (!inDropWindow(state))
+        return no('__window', '退课窗口仅第 ' + c.DROP_WINDOW[0] + '–' +
+          c.DROP_WINDOW[1] + ' 周，当前第 ' + state.week + ' 周');
+      if ((state.droppedCourses || []).indexOf(cid) >= 0)
+        return no(cid, '该课已退，不能重复退');
+      if (state.courses.indexOf(cid) < 0) return no(cid, '未选该课（或从未中签）');
+      var co = courseById(cid);
+      if (!co) return no(cid, '课程 id 未知: ' + cid);
+      if (co.required === true)
+        return no(cid, '教务保底必修不可退（兜学分窗下限，见 R-P3b-1 全表口径）');
+      var after = creditsOf(state.courses.filter(function (id) { return id !== cid; }));
+      if (after < c.CREDITS_WINDOW[0] || after > c.CREDITS_WINDOW[1])
+        return no(cid, '退课后总学分 ' + after + ' 出窗 ' + c.CREDITS_WINDOW[0] +
+          '-' + c.CREDITS_WINDOW[1] + '，不予退课');
+      return { ok: true, key: '', reason: '', creditsAfter: after };
+    }
+    // dropCourse：canDrop 通过才落账；返回 {ok, dropped, lost, reasons, creditsAfter}，
+    // dropped=累计退课清单（slice 防外部污染），reasons 键走 canDrop 的 key。
+    function dropCourse(state, cid) {
+      var v = canDrop(state, cid);
+      if (!v.ok) {
+        var reasons = {}; reasons[v.key] = v.reason;
+        return { ok: false, dropped: (state.droppedCourses || []).slice(),
+                 lost: [], reasons: reasons };
+      }
+      state.courses = state.courses.filter(function (id) { return id !== cid; });
+      state.droppedCourses.push(cid);
+      // 绩点/出勤留痕（总纲 §3.1）：已有成绩行盖 dropped 标记（分数原样保留=留痕，
+      // 不回拨不改写）；无成绩行补占位行（fail:false——退课≠挂科；该课已离表，
+      // academicScore/failCount 均不再消费，γ 选课闸面不受染）。出勤 attendance
+      // 原样留存=出勤留痕；prep 保留（沉没成本如实可见，归 P4 呈现）。
+      if (!state.courseGrades[cid])
+        state.courseGrades[cid] = { score: 0, gpa: 0, fail: false, bonus: 0, phase: '' };
+      state.courseGrades[cid].dropped = true;
+      return { ok: true, dropped: state.droppedCourses.slice(), lost: [], reasons: {},
+               creditsAfter: v.creditsAfter };
+    }
     G.enrollment = { pool: pool, settle: settle, courseById: courseById,
-                     requiredCourses: requiredCourses };
+                     requiredCourses: requiredCourses,
+                     canDrop: canDrop, dropCourse: dropCourse, inDropWindow: inDropWindow };
   }
   root.Game = root.Game || {};
   boot();
