@@ -208,6 +208,8 @@
     // D3 状态档位图标（§12.5「状态要可读、数值要藏」）：四常驻资源各一枚图标 + 四格档位。
     // 档位是显示层的四分位（≤25/50/75/100%），引擎字段与判定路径一律不动。
     function tierOf(v, max) {
+      // D3 修复环：0 值给 0 格（审查 #6——原实现恒 ≥1，「耗尽」与「很低」不可分）。
+      if (v <= 0) return 0;
       var r = max > 0 ? Math.max(0, Math.min(1, v / max)) : 0;
       return Math.max(1, Math.ceil(r * 4));
     }
@@ -219,20 +221,25 @@
     function renderTiers() {
       clear(tierBox);
       var e = tierOf(state.resources.energy, cfg.ENERGY_BASE);
-      var m = tierOf(state.resources.money, cfg.ALLOWANCE);
+      // D3 修复环（审查 #3）：金钱分母从 ALLOWANCE 改 ×2——原口径下计划收支余额
+      // 1690–3700 恒 ≥3/4 格，「钱包鼓瘪」失去表意；×2 后全学期落 2–4 格、破防掉格。
+      var m = tierOf(state.resources.money, cfg.ALLOWANCE * 2);
       var f = tierOf(state.resources.fatigue, cfg.FATIGUE_CAP);
       var s = tierOf(state.attrs.stress, 100);
       // 档位用格符（▮/▯）表达，不写数字——§12.5「数值要藏」与「状态要可读」同时满足。
       [['energy', TIER_ICON.energy + cells(e), e <= 1 ? ' low' : ''],
        ['money', TIER_ICON.money + cells(m), ''],
        ['fatigue', TIER_ICON.fatigue + cells(f), f >= 3 ? ' warn' : ''],
-       ['stress', STRESS_FACE[Math.min(3, s - 1)] + cells(s), s >= 3 ? ' warn' : '']]
+       // s=0（无压力）时下标钳到 0 格符空态——0 值改造后 s-1 可为 -1（审查 #6 连带）。
+       ['stress', STRESS_FACE[Math.max(0, Math.min(3, s - 1))] + cells(s), s >= 3 ? ' warn' : '']]
         .forEach(function (t) {
         tierBox.appendChild(el('span', 'tier tier-' + t[0] + t[2], t[1]));
       });
     }
     // D3 配色基调：奶油白底 + 墨青主色 + 金色强调（日间段），夜间段（晚课/黄金）自动切深；
     // themeBtn 三态循环 自动→浅→深。深浅走 body 上的 CSS 变量组，不写 state（复放铁律）。
+    // D3 修复环（审查 #5）body.className 归本函数专有的整体覆写面：假 DOM 无 documentElement/
+    // classList，后续波次要挂 body 的类（D2/P4）必须经本行拼接注册或改挂 #app，不得直写。
     function renderTheme() {
       var auto = state.slot >= 2;                       // evening_class / golden
       var mode = themeOverride || (auto ? 'dark' : 'light');

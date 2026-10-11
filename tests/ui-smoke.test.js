@@ -542,6 +542,36 @@ test('D3 配色与段光照：日间浅色·夜间段自动切深·主题钮三�
     '第三击回自动——slot=3 仍深色（跟段走）');
 });
 
+// D3 修复环钉（审查 #3/#6）
+test('D3 修复环：零值给 0 格空态——耗尽与很低可分，压力 0 不吐 undefined', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  const s = api.state;
+  s.resources.energy = 0; s.resources.money = 0; s.resources.fatigue = 0; s.attrs.stress = 0;
+  api.render();
+  const tiers = tierNodes(ui);
+  assert.strictEqual(tiers.length, 4);
+  assert.ok(!/▮/.test(tiers[0].textContent), '精力 0 应 0 格（空态）：' + tiers[0].textContent);
+  assert.ok(tiers[0].className.indexOf('low') >= 0, '精力空态仍带 low 警示色');
+  assert.ok(!/▮/.test(tiers[1].textContent), '金钱 0 应 0 格：' + tiers[1].textContent);
+  assert.ok(tiers[3].textContent.indexOf('undefined') === -1,
+    '压力 0 表情脸下标须钳位：' + tiers[3].textContent);
+  assert.ok(!/▮/.test(tiers[3].textContent), '压力 0 应 0 格：' + tiers[3].textContent);
+});
+
+test('D3 修复环：金钱档位分母改 ALLOWANCE×2——初始余额不满格，破防掉格、余裕满格', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  const s = api.state;
+  s.resources.money = 2000; api.render();       // 初始生活费面 ⇒ 半档，不再是旧口径的满格
+  let tiers = tierNodes(ui);
+  assert.strictEqual(tiers[1].textContent, '👛▮▮▯▯', '2000/4000 ⇒ 2 格：' + tiers[1].textContent);
+  s.resources.money = 1000; api.render();
+  tiers = tierNodes(ui);
+  assert.ok(tiers[1].textContent.indexOf('▮▮▮') === -1, '1000 不得 ≥3 格：' + tiers[1].textContent);
+  s.resources.money = 3900; api.render();
+  tiers = tierNodes(ui);
+  assert.ok(/▮▮▮▮/.test(tiers[1].textContent), '3900 余裕应满格：' + tiers[1].textContent);
+});
+
 test('D3 铁律：主题/光照/档位渲染零写 state、零烧 rng——同 seed 复放面不动', () => {
   const { c, doc: ui, api } = mountUI({ seed: 9, enrolledCourses: ['math', 'eng'] });
   const before = JSON.stringify(api.state);

@@ -12,18 +12,20 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 :root {
-  /* 浅色基调：奶油白底 + 墨青主色 + 金强调 */
+  /* 浅色基调：奶油白底 + 墨青主色 + 金强调。
+     D3 修复环：文字向 token（muted/energy/stress/gold）按 WCAG AA 压深一档，
+     --off 退回纯边框/分隔语义（审查发现浅底上 far 文字对比度≈1.2:1 近乎隐形）。 */
   --bg: #f6f1e6;
   --fg: #1f3a3d;
-  --muted: #6a7a7d;
+  --muted: #4f5f62;
   --panel: #fffaf0;
   --panel-2: #ece4d3;
   --accent: #2f5d6b;
-  --energy: #3f8f66;
-  --stress: #b8544f;
+  --energy: #2e7451;
+  --stress: #9e3b35;
   --money: #a9822f;
-  --off: #cdd6d4;
-  --gold: #b8891a;
+  --off: #b9c3c0;
+  --gold: #8a660f;
   --on-accent: #f6f1e6;
   /* 课程分类着色（D1 修复环入 token，D3 按浅色基调重调） */
   --cat-major: #d9e6ea;
