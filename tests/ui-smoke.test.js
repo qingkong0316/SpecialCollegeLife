@@ -660,10 +660,48 @@ test('D2 一次制：done/off/done 后重复挂载零再弹；步 7 残值在 pl
     assert.ok(!dom.hasClass(ui, 'tut-bubble'), v + ' 态不得弹引导');
     assert.ok(!dom.hasClass(ui, 'tut-hi'), v + ' 态不得挂高亮');
   }
-  const { c, doc: ui } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], tut: 7 });
-  assert.ok(!dom.hasClass(ui, 'tut-bubble'), 'scene 步在 plan 相应潜伏或越过，不得硬弹');
-  assert.ok(['7', 'done'].indexOf(c.localStorage._dump['ucls:tutorial']) >= 0,
-    '越界补位应落 done 哨兵：' + c.localStorage._dump['ucls:tutorial']);
+  // 审查修复环（重要#1）：mountUI 装载即走 browserBoot，read()=7≠null ⇒ boot 挂载已把
+  // 数字态 syncPhase 成 done——显式挂载拿不到数字入 scenario，断言形同虚设。改为自建
+  // ctx：boot 跑完后把键**复位**为 '7'，数字态交给显式挂载真走。
+  const c = H.makeContext();
+  const doc = dom.makeDom();
+  c.document = doc; c.localStorage = fakeStore();
+  c.localStorage.setItem('ucls:tutorial', '7');
+  UI_FILES.forEach(f => H.load(c, f));                        // boot 抢跑消耗 '7'
+  c.localStorage.setItem('ucls:tutorial', '7');               // 复位,显式挂载真走数字态
+  const s = c.Game.state.createInitialState(5);
+  s.flags.ui = { speed: c.Game.data.config.DEFAULT_TEXT_SPEED };
+  s.enrolled = true; s.courses = ['math', 'eng'];
+  c.Game.ui.mount(s);
+  const app = doc.getElementById('app');
+  assert.strictEqual(c.localStorage._dump['ucls:tutorial'], 'done',
+    '步 7（scene 锚点）在 plan 相应整段越过并落 done 哨兵');
+  assert.ok(!dom.hasClass(app, 'tut-bubble'), '越过不得硬弹气泡');
+  assert.ok(!dom.hasClass(app, 'tut-hi'), '越过不得挂高亮');
+});
+
+test('D2 boot 门控：done/off 老玩家裸浏览器直进主 UI，标题屏只留给空键', () => {
+  for (const v of ['done', 'off']) {
+    const c = H.makeContext();
+    const doc = dom.makeDom();
+    c.document = doc; c.localStorage = fakeStore();
+    c.localStorage.setItem('ucls:tutorial', v);
+    UI_FILES.forEach(f => H.load(c, f));                      // readyState=complete ⇒ 装载即 browserBoot
+    const app = doc.getElementById('app');
+    assert.ok(!dom.findNode(app, '大学生活模拟器'), v + ' 态不得显标题屏');
+    assert.ok(dom.hasClass(app, 'statusbar'), v + ' 态应直挂主 UI 骨架');
+    assert.ok(!dom.hasClass(app, 'tut-bubble'), v + ' 态当局零引导打扰');
+  }
+});
+
+test('D2 tut-hi 清理：Esc 弃导后高亮随气泡同帧摘除，无孤儿锚点', () => {
+  const { c, doc: ui } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], tut: 'fresh' });
+  assert.ok(dom.hasClass(ui, 'tut-hi'), '前置：步 4 高亮在场');
+  assert.ok(ui.descendants().some(n => n.className === 'tut-mask'), '前置：遮罩在场');
+  const kd = c.document.listeners.keydown || [];
+  kd[kd.length - 1]({ type: 'keydown', key: 'Escape' });
+  assert.ok(!dom.hasClass(ui, 'tut-hi'), '弃导后高亮必须随气泡同帧消失');
+  assert.ok(!ui.descendants().some(n => n.className === 'tut-mask'), '弃导后遮罩不得残留');
 });
 
 test('D2 Esc 弃导：一次写 off，此后任何锚点不再触发', () => {

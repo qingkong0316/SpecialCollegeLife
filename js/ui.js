@@ -629,6 +629,14 @@
       devEntries.length = 0;
       clear(boxChoices);
       phase = state.ended ? 'ended' : 'plan';
+      // D2 修复环（审查重要-2）：读档后相别可能与首挂补位时的不同——从未看过引导的老档
+      // 玩家走「继续存档」时，首挂以裸局 enroll 相为准写了步 1，入 plan 后永久潜伏不 done。
+      // 读盘尾部按新 phase 再 syncPhase 一次，把该洞闭合（tutStep 空/off/done 均不触碰）。
+      if (TUT && tutStep != null) {
+        var sn = G.tutorial.syncPhase(tutStep, phase);
+        if (typeof sn === 'number') { tutStep = sn; G.tutorial.write(sn); }
+        else { tutStep = null; G.tutorial.write(TUT.LS_DONE); }
+      }
       render();
     }
     function renderDev() {

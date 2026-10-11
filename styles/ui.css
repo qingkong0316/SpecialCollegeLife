@@ -55,13 +55,16 @@ button.picked { outline: 2px solid var(--accent); }
 .lit-morning { filter: saturate(1.12) brightness(1.03) contrast(1.02); }
 .lit-midday { filter: brightness(1.09) saturate(1.06); }
 .lit-evening_class { filter: sepia(.16) saturate(1.12) brightness(.98); }
-.lit-golden { filter: saturate(1.15); box-shadow: inset 0 0 30px rgba(72, 60, 140, .45); }
+.lit-golden { filter: saturate(1.15); }
+/* D2 修复环（审查次要-7）：深蓝紫遮罩只在 theme-dark 下生效——「手动锁浅色+黄金段」
+   边缘组合不再把暗遮罩压在浅底上牺牲小字；自动态黄金段恒暗（slot>=2），主路不受影响。 */
+body.theme-dark .lit-golden { box-shadow: inset 0 0 30px rgba(72, 60, 140, .45); }
 
 /* 地图:区域分组行 + 可横滑的地点块 */
 .map-grid { background: var(--panel); border-radius: 10px; padding: 10px; max-height: 34vh; overflow-y: auto; }
 /* 黄金段「深蓝紫底+暖黄灯点」：叠在 map-grid 底色上的纯 CSS 渐变（特异性须压过
-   上面 background 简写的 image 重置，故 .map-grid.lit-golden 放其后可覆盖）。 */
-.map-grid.lit-golden { background-image:
+   上面 background 简写的 image 重置，故后置声明；随 theme-dark 门控，理由同上条）。 */
+body.theme-dark .map-grid.lit-golden { background-image:
   radial-gradient(circle at 12% 16%, rgba(255, 205, 105, .9) 0 2px, rgba(255, 205, 105, 0) 5px),
   radial-gradient(circle at 55% 8%, rgba(255, 196, 88, .75) 0 2px, rgba(255, 196, 88, 0) 5px),
   radial-gradient(circle at 84% 26%, rgba(255, 214, 125, .6) 0 2px, rgba(255, 214, 125, 0) 5px),
