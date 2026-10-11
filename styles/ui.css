@@ -56,6 +56,24 @@ button.enroll-minus, button.enroll-plus { min-width: 44px; text-align: center; }
 .enroll-desc { flex: 1 1 100%; margin-left: 1.2em; color: var(--muted); font-size: .82rem; }
 .enroll-desc-line { margin: 2px 0; }
 
+/* P3c D1 三步向导:步进导航 + 迷你周网格(7列×4行,§12.5 课程表语言) + 过滤 chip + 校验行 */
+.enroll-nav { display: flex; gap: 6px; width: 100%; }
+button.enroll-step { flex: 1; text-align: center; }
+.weekgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; width: 100%;
+  background: var(--panel); border-radius: 8px; padding: 6px; }
+.wg { min-height: 28px; font-size: .62rem; line-height: 1.15; border-radius: 4px; padding: 2px;
+  background: var(--panel-2); overflow: hidden; word-break: break-all; }
+.wg-golden { box-shadow: inset 0 0 0 1px var(--gold); }
+.wg-bet { outline: 1px dashed var(--gold); }
+.cat-req { background: var(--off); }
+.cat-major { background: #233450; }
+.cat-lab { background: #2c3f38; }
+.cat-free { background: #403828; }
+.enroll-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; width: 100%; }
+.enroll-verify.bad { color: var(--stress); }
+.enroll-verify.ok { color: var(--energy); }
+.enroll-betline, .enroll-note { width: 100%; color: var(--muted); font-size: .82rem; margin: 2px 0; }
+
 @media (min-width: 760px) {
   #app { max-width: 720px; margin: 0 auto; padding: 20px; }
   .scene { min-height: 30vh; }

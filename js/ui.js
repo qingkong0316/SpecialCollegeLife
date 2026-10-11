@@ -17,6 +17,8 @@
     return 'free';
   }
   var DAY_CN = '一二三四五六七';
+  var HARDNESS_CN = { soft: '水课', normal: '普通', lab: '实践', hard: '硬课' };
+  var CAT_CN = { major: '专业课', lab: '实验实践', free: '公共任选' };
   var DIM_CN = { academic: '学业', network: '关系', experience: '体验',
                  self: '自我', selfreliance: '自立' };
   function mount(state, opts) {
@@ -34,6 +36,9 @@
     // 开局选课闸：enrollment 模块在场（index 接线在 Task 12）且未选课才挂 enroll 面。
     var phase = (!G.enrollment || state.enrolled) ? 'plan' : 'enroll';
     var bets = {};
+    // P3c D1 三步向导态（B1 spec）：1 总览+过滤 → 2 逐门投豆 → 3 确认页。草稿态
+    // （bets/drawers/expanded）跨步保留；引擎 settle 只在步骤三触发（唯一落账闸）。
+    var enrollStep = 1, catFilter = null;
     // P3b Task2 抽屉态（mount 闭包域，每局重挂自然重置）：组头默认全展开（undefined=开）；
     // expanded 记行内「详见」简介展开态（按课程 id）。
     var drawers = {}, expanded = {};
@@ -221,41 +226,127 @@
       });
       if (!any) panelActs.appendChild(el('p', 'hint', '该地点此段暂无可用行动——可直接推进，空着也是活。'));
     }
-    // P3b Task2：选课抽屉四组（教务已排/专业课/实验实践/公共任选）。分组判据 = 数据面
-    // category（Fix-Ring R1 归位，UI 零回退表）；保底组行判据 required===true。投豆 =
-    // 滑轨（0–BEAN_BET_MAX 连续、步进 1，落实 D-P3a-4）+ ±5 微调钮双用面（测试/无障碍），
-    // 两路同写 bets；同组互斥班次「后到覆盖」（UI 防呆，裁决语义仍归 enrollment.settle）。
-    // 假 DOM 无 range/input 事件面：滑轨赋值防护（type 回读不成即不写 value），测试全走 ±5。
+    // P3c D1 选课三步向导（B1 mini-spec，2026-10-12 用户授权）：步骤1 总览+过滤（教务
+    // 保底预填周网格 + 学分窗/豆总览 + category 三档过滤）；步骤2 逐门决策（卡面默认
+    // 只给课名/分类色/学分/热度四项，硬度/精力/疲劳/复习/给分上限/点名/教师全收进
+    // 「详见」；投豆滑轨+±5 双用面、同组后到覆盖沿用现行）；步骤3 确认页（全量网格 +
+    // 暂定学分窗校验行 + 豆余额逐门明细 + 唯一「确认选课」落账闸）。
+    // 铁律不破：category 分组判据唯一来源 = data/courses.js 字段（Fix-Ring R1 零回退表）；
+    // pool() 已由引擎缓存进 state.enrollPool，重渲染零额外抽样（四入口铁律）；裁决语义
+    // 仍归 enrollment.settle——UI 校验行只给警示色不预禁用（B1「禁用按钮」的实现侧
+    // 偏差：预禁用会掐死「改注重试收敛」活路径，勘注回写 B1 文档）。
+    var CAT_COLOR = function (co) { return co.required ? 'req' : co.category; };
+    function poolNow() { return G.enrollment.pool(state); }
+    function betOf(id) { return bets[id] || 0; }
+    function betSum() {
+      return poolNow().reduce(function (n, id) { return n + betOf(id); }, 0);
+    }
+    function reqCreditSum() {
+      return G.enrollment.requiredCourses().reduce(function (n, c) { return n + c.credits; }, 0);
+    }
+    function betCredits() {   // 确认页暂定学分 = 保底 + Σ(投注>0 条目学分)
+      return poolNow().reduce(function (n, id) {
+        return n + (betOf(id) > 0 ? G.enrollment.courseById(id).credits : 0);
+      }, reqCreditSum());
+    }
+    function applyBet(id, v) {
+      v = Math.round(Number(v) || 0);
+      v = Math.max(0, Math.min(cfg.BEAN_BET_MAX, v));
+      if (v > 0) {                              // 同组后到覆盖：他条目清零退回豆池（豆不双花）
+        var g = G.enrollment.courseById(id).group;
+        if (g) poolNow().forEach(function (other) {
+          if (other !== id && G.enrollment.courseById(other).group === g && bets[other])
+            bets[other] = 0;
+        });
+      }
+      bets[id] = v;                             // enrollErr 清空时机沿用现行（仅确认成功撤带）
+    }
+    // 迷你周网格 7 列×4 行（§12.5 课程表语言，slot-major 行序）；extraIds=暂定投注课
+    // 叠格标「·暂」；无固定排段课程（art 等）不画格，脚注如实说明。
+    function buildWeekGrid(extraIds) {
+      var g = el('div', 'weekgrid');
+      var byCell = {}, betSet = {};
+      G.enrollment.requiredCourses().forEach(function (c) {
+        c.meets.forEach(function (m) { byCell[m.day + '-' + m.slot] = c; });
+      });
+      (extraIds || []).forEach(function (id) {
+        var c = G.enrollment.courseById(id);
+        betSet[id] = 1;
+        c.meets.forEach(function (m) { byCell[m.day + '-' + m.slot] = c; });
+      });
+      G.clock.SLOTS.forEach(function (slot) {
+        for (var day = 1; day <= 7; day++) {
+          var co = byCell[day + '-' + slot];
+          var cls = 'wg wg-' + slot;
+          if (co) cls += ' cat-' + CAT_COLOR(co);
+          if (slot === 'golden' && !co) cls += ' wg-golden';
+          if (co && betSet[co.id]) cls += ' wg-bet';
+          g.appendChild(el('div', cls, co ? co.name + (betSet[co.id] ? '·暂' : '') : ''));
+        }
+      });
+      return g;
+    }
+    function doConfirm() {
+      var r = G.enrollment.settle(state, bets);
+      if (!r.ok) {
+        // 终审修复波 #4：拒绝文案落 mount 域 enrollErr（enroll-err 带渲染面），
+        // devMsg 同文喂 dev 抽屉。
+        enrollErr = '选课未生效：' + Object.keys(r.reasons).map(function (k) {
+          return k === '__total' || k === '__credits' ? r.reasons[k] : k + '：' + r.reasons[k];
+        }).join('；');
+        devMsg = enrollErr;
+        render();                            // 不落 phase——spec §3「报错停留，不动 state」
+        return;
+      }
+      enrollErr = '';                        // 确认成功即撤错误带
+      phase = 'plan'; render();
+    }
     function renderEnroll() {
       clear(panelActs);
-      var pool = G.enrollment.pool(state);
-      // Fix-Ring R1 M-3：总额节点先建（后挂）——courseRow 闭包捕获引用，拖动 input 期
-      // 就地改文案、不重建 DOM（旧实现 input 即 render() 整面重建，替换 range 节点、
-      // Chrome pointer-capture 拖动被中断）。
-      var totalNode = el('p', 'enroll-total');
+      var nav = el('div', 'enroll-nav');
+      [[1, '① 总览'], [2, '② 投豆'], [3, '③ 确认']].forEach(function (t) {
+        nav.appendChild(btn('enroll-step' + (enrollStep === t[0] ? ' picked' : ''), t[1],
+          function () { enrollStep = t[0]; render(); }));
+      });
+      panelActs.appendChild(nav);
+      if (enrollStep === 1) renderEnrollStep1();
+      else if (enrollStep === 2) renderEnrollStep2();
+      else renderEnrollStep3();
+      // enroll-err：拒绝原因同屏 class='enroll-err'（只认 enrollErr，非空即渲染）
+      if (enrollErr) panelActs.appendChild(el('p', 'enroll-err', enrollErr));
+    }
+    function renderEnrollStep1() {
+      panelActs.appendChild(el('p', 'hint', '先看全局：教务已排好保底课，学分窗 ' +
+        cfg.CREDITS_WINDOW[0] + '–' + cfg.CREDITS_WINDOW[1] + '，保底占 ' + reqCreditSum() +
+        ' 学分。一屏只回答一个问题——我缺哪类学分。'));
+      panelActs.appendChild(buildWeekGrid(null));
+      panelActs.appendChild(el('p', 'enroll-note', '无固定排段的课不画进网格，以考试为中心。'));
+      var chips = el('div', 'enroll-filter');
+      chips.appendChild(el('span', 'hint', '只看一类：'));
+      [[null, '全部'], ['major', CAT_CN.major], ['lab', CAT_CN.lab], ['free', CAT_CN.free]]
+        .forEach(function (t) {
+          chips.appendChild(btn('filter' + (catFilter === t[0] ? ' picked' : ''), t[1],
+            function () { catFilter = t[0]; render(); }));
+        });
+      panelActs.appendChild(chips);
+      panelActs.appendChild(el('p', 'enroll-total', '已投 ' + betSum() + '/' + cfg.BEANS_TOTAL));
+      panelActs.appendChild(btn('enroll-next', '下一步：挑课投豆', function () {
+        enrollStep = 2; render();
+      }));
+    }
+    function renderEnrollStep2() {
       panelActs.appendChild(el('p', 'hint', '开局抢课：总额 ' + cfg.BEANS_TOTAL +
         ' 豆，单门上限 ' + cfg.BEAN_BET_MAX + '。爆款课线在 ' +
         cfg.POPULARITY_LINES.star[0] + ' 以上——抢不到也是剧情。'));
-      function betOf(id) { return bets[id] || 0; }
-      function applyBet(id, v) {
-        v = Math.round(Number(v) || 0);
-        v = Math.max(0, Math.min(cfg.BEAN_BET_MAX, v));
-        if (v > 0) {                              // 同组后到覆盖：他条目清零退回豆池（豆不双花）
-          var g = G.enrollment.courseById(id).group;
-          if (g) pool.forEach(function (other) {
-            if (other !== id && G.enrollment.courseById(other).group === g && bets[other])
-              bets[other] = 0;
-          });
-        }
-        bets[id] = v;                             // enrollErr 清空时机沿用现行（仅确认成功撤带）
+      function infoOf(co) {   // 卡面默认四项：课名/分类色(样式类)/学分/热度
+        return co.name + '（' + co.credits + '学分·' + POP_CN[co.popularity] + '）';
       }
-      function infoOf(co) {
-        return co.name + '（' + co.credits + '学分·' + POP_CN[co.popularity] + '·复习' +
-          co.reviewNeed.final + '段·给分上限' + co.gpaCap + '·点名' +
-          (ROLL_CN[co.rollcallTendency] || co.rollcallTendency) + '）';
-      }
-      function descOf(co) {
+      function descOf(co) {   // 收纳层：硬度/代价/复习/给分/点名/教师 + 梗词/课次/star 提示
         var box = el('div', 'enroll-desc');
+        box.appendChild(el('p', 'enroll-desc-line', '硬度' + (HARDNESS_CN[co.hardness] || co.hardness) +
+          '·每段精力' + co.energyCost + '·周疲劳' + co.fatigueWeek + '·复习' +
+          co.reviewNeed.mid + '/' + co.reviewNeed.final + '段·给分上限' + co.gpaCap + '·点名' +
+          (ROLL_CN[co.rollcallTendency] || co.rollcallTendency) + '·' + co.teacher));
         box.appendChild(el('p', 'enroll-desc-line', (co.subjectGag || []).join('、')));
         var meetsCn = (co.meets || []).map(function (m) {
           return '周' + DAY_CN.charAt(m.day - 1) + (SLOT_CN[m.slot] || m.slot);
@@ -268,7 +359,7 @@
       }
       function courseRow(id, locked) {
         var co = G.enrollment.courseById(id);
-        var row = el('div', 'enroll-row');
+        var row = el('div', 'enroll-row cat-' + CAT_COLOR(co));
         row.appendChild(el('span', 'enroll-info', infoOf(co)));
         row.appendChild(btn('enroll-detail', '详见', function () {
           expanded[id] = !expanded[id]; render();
@@ -284,13 +375,12 @@
         if (r.type === 'range') r.value = String(b);   // 假 DOM 赋值防护：无 range 面即不写
         var betSpan = el('span', 'enroll-bet', '投豆·' + co.name + '：' + b);
         // Fix-Ring R1 M-3 分工：input（拖动实时）只就地更新本行豆数文本 + 总额文案，
-        // 闭包捕获节点引用、零 DOM 重建——旧实现双事件同走 applyBet+render()，拖动即
-        // 断手势；change（松手释放）才走提交面 applyBet+render() 全量重建。±5 钮路径不变。
+        // 闭包捕获节点引用、零 DOM 重建；change（松手）才走提交面 applyBet+render()。
         r.addEventListener('input', function () {
           var v = Math.max(0, Math.min(cfg.BEAN_BET_MAX, Math.round(Number(r.value) || 0)));
           betSpan.textContent = '投豆·' + co.name + '：' + v;
           var live = 0;
-          pool.forEach(function (other) { live += other === id ? v : betOf(other); });
+          poolNow().forEach(function (other) { live += other === id ? v : betOf(other); });
           totalNode.textContent = '已投 ' + live + '/' + cfg.BEANS_TOTAL;
         });
         r.addEventListener('change', function () { applyBet(id, Number(r.value)); render(); });
@@ -304,20 +394,23 @@
         row.appendChild(betSpan);
         return row;
       }
+      // 总额节点先建后挂（M-3 闭包捕获引用，拖动期不重建 DOM）——现行沿用。
+      var totalNode = el('p', 'enroll-total');
       var reqIds = G.enrollment.requiredCourses().map(function (c) { return c.id; });
       var byCat = { major: [], lab: [], free: [] };
-      pool.forEach(function (id) {
+      poolNow().forEach(function (id) {
         byCat[categoryOf(G.enrollment.courseById(id), function (msg) { devWarns.push(msg); })]
           .push(id);
       });
-      [
-        { name: '教务已排', items: reqIds, locked: true },
-        { name: '专业课', items: byCat.major },
-        { name: '实验实践', items: byCat.lab },
-        { name: '公共任选', items: byCat.free }
-      ].forEach(function (grp) {
-        // 终审 Minor-2：锁定组（教务已排=保底 required）不可投豆，组头省略「已投 0 豆」
-        // 小计——恒零属语义冗余；非锁定组形制不变。
+      var groups = [{ name: '教务已排', items: reqIds, locked: true },
+                    { name: CAT_CN.major, items: byCat.major },
+                    { name: CAT_CN.lab, items: byCat.lab },
+                    { name: CAT_CN.free, items: byCat.free }];
+      if (catFilter) groups = groups.filter(function (grp) {
+        return grp.locked || grp.name === CAT_CN[catFilter];
+      });
+      groups.forEach(function (grp) {
+        // 终审 Minor-2：锁定组（教务已排=保底）不可投豆，组头省略「已投 0 豆」小计。
         var headTxt;
         if (grp.locked) {
           headTxt = grp.name + '（' + grp.items.length + ' 条）';
@@ -334,30 +427,34 @@
           panelActs.appendChild(courseRow(id, !!grp.locked));
         });
       });
-      var sum = 0;
-      pool.forEach(function (id) { sum += betOf(id); });
-      totalNode.textContent = '已投 ' + sum + '/' + cfg.BEANS_TOTAL;
+      totalNode.textContent = '已投 ' + betSum() + '/' + cfg.BEANS_TOTAL;
       panelActs.appendChild(totalNode);
-      panelActs.appendChild(btn('enroll-confirm', '确认选课', function () {
-        var r = G.enrollment.settle(state, bets);
-        if (!r.ok) {
-          // 终审修复波 #4：拒绝文案落 mount 域 enrollErr（enroll-err 带渲染面），
-          // devMsg 同文喂 dev 抽屉——旧实现 enroll-err 直读 devMsg，靠"同一次 render
-          // 里 renderEnroll 先于 renderDev"的脆弱时序幸存。
-          enrollErr = '选课未生效：' + Object.keys(r.reasons).map(function (k) {
-            return k === '__total' || k === '__credits' ? r.reasons[k] : k + '：' + r.reasons[k];
-          }).join('；');
-          devMsg = enrollErr;
-          render();                            // 不落 phase——spec §3「报错停留，不动 state」
-          return;
-        }
-        enrollErr = '';                        // 确认成功即撤错误带
-        phase = 'plan'; render();
+      panelActs.appendChild(btn('enroll-back', '上一步', function () {
+        enrollStep = 1; render();
       }));
-      // enroll-err：拒绝原因同屏给一份 class='enroll-err'（只认 enrollErr，非空即渲染）
-      if (enrollErr) {
-        panelActs.appendChild(el('p', 'enroll-err', enrollErr));
-      }
+      panelActs.appendChild(btn('enroll-next', '下一步：确认课表', function () {
+        enrollStep = 3; render();
+      }));
+    }
+    function renderEnrollStep3() {
+      panelActs.appendChild(el('p', 'hint', '确认页：这是你开学要面对的全课表（投注课按「暂」' +
+        '显示——最终中签与否由教务抽签裁决）。'));
+      var picked = poolNow().filter(function (id) { return betOf(id) > 0; });
+      panelActs.appendChild(buildWeekGrid(picked));
+      var cr = betCredits(), lo = cfg.CREDITS_WINDOW[0], hi = cfg.CREDITS_WINDOW[1];
+      var okC = cr >= lo && cr <= hi;
+      panelActs.appendChild(el('p', 'enroll-verify' + (okC ? ' ok' : ' bad'),
+        '总学分（暂含投注 ' + picked.length + ' 门）' + cr + ' / 窗 ' + lo + '-' + hi +
+        (okC ? ' · 在窗内' : ' · 出窗——整单会被驳回，回上一步改注')));
+      panelActs.appendChild(el('p', 'enroll-total', '已投 ' + betSum() + '/' + cfg.BEANS_TOTAL));
+      picked.forEach(function (id) {
+        panelActs.appendChild(el('p', 'enroll-betline',
+          G.enrollment.courseById(id).name + '：' + betOf(id) + '豆'));
+      });
+      panelActs.appendChild(btn('enroll-back', '上一步', function () {
+        enrollStep = 2; render();
+      }));
+      panelActs.appendChild(btn('enroll-confirm', '确认选课', function () { doConfirm(); }));
     }
     // D-P3a-6：复习目标课 chip。文案英文键属"课程 id 即契约"豁免面——chip 以 id 定位，
     // 课程名已在选课/课表面汉化呈现。
@@ -503,7 +600,8 @@
       G.dialogue.start(ev.scene.lines, { speed: 0 });
       while (!G.dialogue.done()) G.dialogue.advance();
       renderChoices(ev);
-    } };
+    }, enrollStep: function () { return enrollStep; },
+      setEnrollStep: function (n) { if (n >= 1 && n <= 3) { enrollStep = n; render(); } } };
 
     G.ui.state = state;
     G.ui.render = render;
