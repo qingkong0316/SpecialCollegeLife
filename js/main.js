@@ -33,7 +33,9 @@
                          fatigue: after.fatigue - before.fatigue, stress: after.stress - before.stress } };
     }
     function settleEnding(state) {
-      if (state.ended && !state.endReason && G.endings && G.endings.resolve) {
+      // P3c A2 通面收口：endReason 态不再留白——resolve 内部按型分流
+      // （中途定局只领 cond.endReason 结局，无专属内容则内置兜底恒达）。
+      if (state.ended && G.endings && G.endings.resolve) {
         var ed = G.endings.resolve(state);
         if (ed && ed.id) state.endingId = ed.id;
       }
@@ -76,8 +78,8 @@
       // 读档等已 ended 入 step 的态补定局（重算同值覆写幂等，resolve 纯查询零烧 rng）。
       // 盘上 ended 自动档 endingId 恒 ''系设计使然——翻转步 G.save.auto 先于本挂点落盘；
       // ui 读档 handler 灌入后补一次 step 走头部位收口（见 ui.js 读档注释）。
-      // endReason（endGame 原子中途定局）不覆写——P3a 数据无 endGame，机制留通面
-      // 在 P3b 接结局 cond 时一并收口（ledger 备忘）。
+      // endReason（endGame 原子中途定局）：P3c A2 已收口（ledger「留通面」备忘销账）——
+      // settleEnding 不再按 endReason 缺席设闸，结局分流纪律见 endings.js appliesTo。
       settleEnding(state);
       if (report) report.settleLog = log;
       return state;

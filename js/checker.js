@@ -224,6 +224,14 @@
       var dimKeys = G.endings && G.endings.DIM_KEYS ? G.endings.DIM_KEYS : null;
       if (endingList) endingList.forEach(function (ed) {
         Object.keys(ed.cond || {}).forEach(function (dim) {
+          // P3c A2：endReason 是收口后的合法显式条件维（中途定局专用），
+          // 形制闸：必须带字符串 eq；min/max 区间语义不适用，跳过数值检查。
+          if (dim === 'endReason') {
+            if (typeof (ed.cond[dim] || {}).eq !== 'string')
+              errors.push({ code: 'bad-ending-cond', id: ed.id,
+                            msg: 'endReason 条件缺字符串 eq' });
+            return;
+          }
           if (dimKeys && dimKeys.indexOf(dim) < 0)
             errors.push({ code: 'bad-ending-cond', id: ed.id, msg: '未知维度 ' + dim });
           var r = ed.cond[dim] || {};

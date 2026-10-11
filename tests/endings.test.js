@@ -159,10 +159,67 @@ test('读档 ended 态入 step 头部收口：endingId 空补写同值，endReas
   assert.strictEqual(s.endingId, known);                      // 头部 settleEnding 补写同值
   assert.strictEqual(s.rngCounter, rc);                       // 补写路径零烧 rngCounter
   const s2 = JSON.parse(JSON.stringify(a));
-  s2.endingId = ''; s2.endReason = 'endGame';                 // endReason 留通（P3b 备忘面）
+  s2.endingId = ''; s2.endReason = 'endGame';
+  // P3c A2 通面收口（替代旧「endReason 留通不覆写」钉，spec 口径=显式条件）：
+  // endReason 态现走 endings.resolve 分流——数据池无 endReason 型结局 ⇒ 内置兜底恒达。
   const s2r = G.main.step(s2);
-  assert.strictEqual(s2r.endingId, '');                       // endReason 在场不覆写
-  assert.strictEqual(s2r.rngCounter, rc);
+  assert.strictEqual(s2r.endingId, G.endings.FALLBACK_ID);   // 不再留白 ''
+  assert.strictEqual(s2r.rngCounter, rc);                    // 补写路径依旧零烧 rng
+});
+
+// ---- P3c A2：endGame cond 收口（通面 ⇒ 显式条件）----
+const EARLY = { id: 'ed-early', title: '中途', lines: ['x', 'y'] };
+const DIMHIGH = { id: 'ed-dim', cond: { academic: { min: 0 } }, title: '维', lines: ['x', 'y'] };
+const WARN = { id: 'ed-warn2', require: { minFails: 2 }, title: '警', lines: ['x', 'y'] };
+function earlyPool(eq) {
+  return [Object.assign({}, EARLY, { cond: { endReason: { eq: eq } } }), DIMHIGH, WARN];
+}
+test('A2: endReason 态只领 cond.endReason 等值命中的结局，不串五维通面', () => {
+  const s = S(); s.endReason = 'storm_night';
+  s.courseGrades.math = { score: 96, gpa: 4, fail: false, bonus: 0 };  // 高学业也不领 ed-dim
+  assert.strictEqual(G.endings.resolve(s, earlyPool('storm_night')).id, 'ed-early');
+  const s2 = JSON.parse(JSON.stringify(s)); s2.endReason = 'other_reason';
+  assert.strictEqual(G.endings.resolve(s2, earlyPool('storm_night')).id,
+    G.endings.FALLBACK_ID, '等值不中 ⇒ 兜底，不落五维/警告结局');
+});
+test('A2: 自然定局不领 endReason 型结局（反向门）', () => {
+  const s = S();
+  s.courseGrades.math = { score: 96, gpa: 4, fail: false, bonus: 0 };
+  assert.strictEqual(G.endings.resolve(s, earlyPool('storm_night')).id, 'ed-dim');
+});
+test('A2: 挂科硬闸不覆盖中途定局（minFails 型闸同收口）', () => {
+  const s = S(); s.endReason = 'storm_night';
+  s.courseGrades.math = { score: 50, gpa: 0, fail: true, bonus: 0 };
+  s.courseGrades.eng = { score: 40, gpa: 0, fail: true, bonus: 0 };    // 两挂科
+  assert.strictEqual(G.endings.resolve(s, earlyPool('storm_night')).id, 'ed-early',
+    '早定局不被 ed-warn2 覆盖');
+  const nat = S();
+  nat.courseGrades.math = { score: 50, gpa: 0, fail: true, bonus: 0 };
+  nat.courseGrades.eng = { score: 40, gpa: 0, fail: true, bonus: 0 };
+  assert.strictEqual(G.endings.resolve(nat, earlyPool('storm_night')).id, 'ed-warn2',
+    '自然路两挂仍走硬闸覆盖（现行为不动）');
+});
+test('A2: endReason 分流纯查询零烧 rng 且同 state 双跑等值', () => {
+  const s = S(); s.endReason = 'r1';
+  const pool = earlyPool('r1');
+  const e1 = G.endings.resolve(s, pool), e2 = G.endings.resolve(s, pool);
+  assert.strictEqual(e1.id, e2.id);
+  assert.strictEqual(s.rngCounter, 0);
+});
+test('A2: checker 放行长 eq 的 endReason 条件、缺 eq 记 bad-ending-cond', () => {
+  const good = [{ id: 'ok-e', title: 't', lines: ['a', 'b'],
+                  cond: { endReason: { eq: 'storm_night' } } }];
+  const bad = [{ id: 'bad-e', title: 't', lines: ['a', 'b'],
+                 cond: { endReason: { min: 1 } } }];
+  const poolEvents = G.events.pool();
+  const locs = {}; G.data.locations.forEach(l => { locs[l.id] = l; });
+  const okErrs = G.checker.checkAll(poolEvents, {
+    locations: locs, courses: G.data.courses, endings: good });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(
+    okErrs.filter(e => e.code !== 'manifest-gap'))), []);
+  const badErrs = G.checker.checkAll(poolEvents, {
+    locations: locs, courses: G.data.courses, endings: bad });
+  assert.ok(badErrs.some(e => e.code === 'bad-ending-cond' && e.id === 'bad-e'));
 });
 
 module.exports = { cases };

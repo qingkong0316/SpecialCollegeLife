@@ -68,10 +68,17 @@
       return Object.keys(ed.cond || {}).length +
              Object.keys(ed.require || {}).length;
     }
+    // P3c A2 收口（总账：main.js「endReason 通面留 P3b」+ R-P3a-β 尾注）：
+    // 结局按 cond 是否声明 endReason 分为「中途结局」与「自然结局」两型，互不串门——
+    // state.endReason 在场只走 endReason 型（等值命中），缺席只走其余型；
+    // 两型各自无合法命中 ⇒ 内置兜底恒达（早结局专属文案属内容批次，机制先行）。
+    function isEarly(ed) { return !!(ed.cond && ed.cond.endReason); }
+    function appliesTo(ed, state) { return isEarly(ed) === !!state.endReason; }
     function matches(ed, d, state) {
       var cond = ed.cond || {};
       var ok = Object.keys(cond).every(function (dim) {
         var r = cond[dim] || {};
+        if (dim === 'endReason') return String(state.endReason || '') === String(r.eq || '');
         if (r.min !== undefined && d[dim] < r.min) return false;
         if (r.max !== undefined && d[dim] > r.max) return false;
         return true;
@@ -91,6 +98,8 @@
     // 命中即返回（覆盖常规匹配）；否则具体优先（specSize 降序、同数保数据序）
     // 取第一个全满足者；空池/全不满足 ⇒ 内置兜底恒达，resolve 永不抛。
     // R-P3a-β：resolve 为纯查询不写 state；endingId 写入归 Task9 main 挂点。
+    // P3c A2：minFails 硬闸与常规面都先过 appliesTo 型闸——中途定局（endReason）
+    // 不被挂科警告类结局覆盖，自然定局不领 endReason 专属结局。零抽样纪律不变。
     function resolve(state, list) {
       var pool = list || (G.data && G.data.endings) || [];
       var d = dims(state);
@@ -99,11 +108,11 @@
       for (i = 0; i < pool.length; i++) {
         var ed = pool[i];
         if (ed.require && ed.require.minFails !== undefined &&
-            fails >= ed.require.minFails) { hit = ed; break; }
+            appliesTo(ed, state) && fails >= ed.require.minFails) { hit = ed; break; }
       }
       if (!hit) {
         var sorted = pool.filter(function (ed) {
-          return !(ed.require && ed.require.minFails !== undefined);
+          return !(ed.require && ed.require.minFails !== undefined) && appliesTo(ed, state);
         }).sort(function (a, b) {
           var sa = specSize(a), sb = specSize(b);
           if (sb !== sa) return sb - sa;
