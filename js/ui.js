@@ -149,14 +149,16 @@
       renderSettings();
     }
     // P3d 舞台着色：开场一次性写背景/立绘（纯呈现态，零写 state、零抽样）。
+    // 路径=文档相对（内联 style/img src 按 index.html 基址解析，不带 ../——审后严重#1；
+    // styles/ui.css 里的 ../assets 按样式表位置解析，两处基址不同，勿混）。
     function paintStage(ev) {
       var bg = (ev && ev.scene && ev.scene.bg) || LOC_BG[state.location] || 'bg-campus-gate';
-      sceneBg.style.backgroundImage = "url('../assets/img/bg/" + bg + ".png')";
+      sceneBg.style.backgroundImage = "url('assets/img/bg/" + bg + ".png')";
       var npc = (ev && ev.scene && ev.scene.npc) || (ev && EVENT_SPEAKER[ev.id]) || null;
       var mood = (ev && ev.scene && ev.scene.portrait) || 'neutral';
       var set = npc && NPC_MOODS[npc];
       if (set && NPC_PORTRAIT[npc]) {
-        scenePortrait.src = '../assets/img/portrait/' +
+        scenePortrait.src = 'assets/img/portrait/' +
           NPC_PORTRAIT[npc] + '-' + (set[mood] || 'neutral') + '.png';
         scenePortrait.alt = npc;
         scenePortrait.className = 'scene-portrait';

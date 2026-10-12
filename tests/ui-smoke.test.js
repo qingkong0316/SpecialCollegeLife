@@ -852,8 +852,15 @@ test('P3d 素材管线：标题屏背景 url 落 assets/img/、HUD sticky 常驻
   const fs = require('fs');
   const path = require('path');
   const cssSrc = fs.readFileSync(path.join(H.ROOT, 'styles/ui.css'), 'utf8');
+  const jsSrc = fs.readFileSync(path.join(H.ROOT, 'js/ui.js'), 'utf8');
   assert.ok(cssSrc.indexOf("url('../assets/img/bg/bg-campus-gate.png')") >= 0,
-    '标题屏背景图引用（相对路径）');
+    '标题屏背景图引用（样式表相对路径）');
+  // 审后严重#1：内联 style/img src 按文档基址解析——ui.js 侧素材路径必须不带 ../、
+  // 不含协议外链（样式表侧 ../ 由 url 扫描钉另行看门）。
+  assert.ok(jsSrc.indexOf("url('assets/img/") >= 0, '舞台背景=文档相对 assets/img/');
+  assert.ok(jsSrc.indexOf("'../assets") < 0 && jsSrc.indexOf('"../assets') < 0,
+    'ui.js 禁 ../ 前缀素材路径（文档基址下会跳出仓库）');
+  assert.ok(!/assets[^'"\n]*(https?:)?\/\//.test(jsSrc), 'ui.js 素材路径禁协议外链');
   assert.ok(/\.statusbar\s*\{[^}]*position: sticky/.test(cssSrc), '时间头 sticky 常驻');
   assert.ok(/\.tiers\s*\{[^}]*position: sticky/.test(cssSrc), '档位条 sticky 常驻');
   ['bg-campus-gate', 'bg-classroom', 'bg-cafeteria', 'bg-library-read', 'bg-dorm-inside',
