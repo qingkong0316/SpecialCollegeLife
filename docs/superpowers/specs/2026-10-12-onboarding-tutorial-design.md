@@ -1,7 +1,6 @@
 # 引导层 mini-spec（B2 · 2026-10-12）
 
-状态：**已实现**（模块面 3ce9681 = js/tutorial.js+data/tutorial.js+8 钉；ui 接线 c5a50b5 =
-spotlight/标题屏/Esc/loadFirst/重看引导；审查修复环 badf8ee）。实现侧口径勘注见 §8。
+状态：**已实现 + 口径经用户 2026-10-13 晨追认定稿**（含 §8 勘注：步 5/6 相顺序位放宽、步 7「scene 相开即弹」子偏差；设置面入口/3 秒淡出=玩测后 P4 包）。实现链=3ce9681 模块面 + c5a50b5 ui 接线 + badf8ee 审查修复环。
 依据：`UI美工设计参考文档/DEEP_RESEARCH_同类游戏UI调研.md`
 §3 + §4.3（已批准口径：NN/g push vs pull、George Fan 十原则、gal 惯例）。
 总原则：**对白即教学，禁模态弹窗**；一切引导可跳过、老玩家零打扰。
