@@ -22,6 +22,35 @@
   // （.clock/.tier-glyph/.cell 规则在 styles/ui.css）——JS 侧零 emoji、零格符字面，
   // 根治旧环境豆腐块与读屏不可读；档位语义与 tierOf 口径不变。
   var CAT_CN = { major: '专业课', lab: '实验实践', free: '公共任选' };
+  // ---- P3d ADV 呈现映射表（纯显示层，零判据作用；地点/NPC 键跟数据面走）----
+  // 41 地点 → 16 背景图（assets/img/bg/）；scene.bg 事件侧覆写优先。
+  var LOC_BG = {
+    dorm: 'bg-dorm', student_home: 'bg-dorm', hometown: 'bg-dorm-inside',
+    bath: 'bg-dorm-inside', hotel: 'bg-dorm-inside',
+    canteen1: 'bg-cafeteria', canteen2: 'bg-cafeteria', canteen3: 'bg-cafeteria',
+    fastfood24: 'bg-cafeteria', restaurant: 'bg-cafeteria',
+    store: 'bg-mall', mall: 'bg-mall', express: 'bg-mall',
+    water: 'bg-river-night', lake: 'bg-river-night',
+    park: 'bg-field', field: 'bg-field', gym: 'bg-field', court: 'bg-field',
+    teach_old: 'bg-classroom', teach_new: 'bg-classroom', teach_lab: 'bg-classroom',
+    empty_room: 'bg-classroom', counselor: 'bg-classroom',
+    aca_aff: 'bg-hall', clinic: 'bg-hall', hall: 'bg-hall', cinema: 'bg-hall',
+    gate: 'bg-campus-gate', metro: 'bg-campus-gate', station: 'bg-campus-gate',
+    lib: 'bg-library-read', lib24: 'bg-library-read', bookstore: 'bg-library-read',
+    club: 'bg-clubroom', laboratory: 'bg-clubroom', print: 'bg-clubroom',
+    fitness: 'bg-clubroom', netcafe: 'bg-clubroom',
+    tea_street: 'bg-tea-street', night_market: 'bg-night-market'
+  };
+  // NPC → 占位立绘角色（正式立绘用户后补，届时只换本表+文件）；表情差分集合按现有素材。
+  var NPC_PORTRAIT = { npc_lin: 'p-senior', npc_zhao: 'p-roommate', npc_chen: 'p-lab' };
+  var NPC_MOODS = {
+    npc_lin:  { neutral: 'neutral', happy: 'happy', worried: 'worried', angry: 'worried' },
+    npc_zhao: { neutral: 'neutral', happy: 'happy', worried: 'angry', angry: 'angry' },
+    npc_chen: { neutral: 'neutral', happy: 'neutral', worried: 'worried', angry: 'angry' }
+  };
+  // 既有事件 → 具名说话人（docs/人物设定.md §3.5 映射表；W4b 文本波将改由 scene.npc 直标）。
+  var EVENT_SPEAKER = { 'sc-010': 'npc_lin', 'sc-006': 'npc_lin', 'sc-003': 'npc_lin',
+    'sc-002': 'npc_zhao', 'sc-009': 'npc_chen' };
   var DIM_CN = { academic: '学业', network: '关系', experience: '体验',
                  self: '自我', selfreliance: '自立' };
   function mount(state, opts) {
@@ -75,6 +104,10 @@
     var panelMap = el('section', 'map-grid');
     var panelActs = el('section', 'actions');
     var panelScene = el('section', 'scene');
+    // P3d ADV 三层舞台：背景图/暗色遮罩/立绘槽（台词与选项在 z 上层，CSS 分层）
+    var sceneBg = el('div', 'scene-bg');
+    var sceneVeil = el('div', 'scene-veil');
+    var scenePortrait = el('img', 'scene-portrait off');
     var boxLines = el('p', 'scene-lines');
     var boxChoices = el('div', 'choices');
     var btnAdvance = btn('advance', '推进本段', function () { onAdvance(); });
@@ -94,7 +127,9 @@
     var devBtn = btn('toggle-dev', '结算明细', function () { devOpen = !devOpen; renderDev(); });
     var backlogBtn = btn('toggle-backlog', '回看', function () { backlogOpen = !backlogOpen; renderBacklog(); });
     var tutBox = el('div', 'tutorial off');   // D2 引导 overlay 容器（fixed，零布局位移）
-    panelScene.appendChild(boxLines); panelScene.appendChild(btnNextLine); panelScene.appendChild(boxChoices);
+    panelScene.appendChild(sceneBg); panelScene.appendChild(sceneVeil);
+    panelScene.appendChild(boxLines); panelScene.appendChild(btnNextLine);
+    panelScene.appendChild(scenePortrait); panelScene.appendChild(boxChoices);
     settingsBar.appendChild(speedBtn); settingsBar.appendChild(themeBtn);
     settingsBar.appendChild(devBtn); settingsBar.appendChild(backlogBtn);
     [statusbar, barStats, tierBox, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox]
@@ -112,6 +147,22 @@
       var o = cfg.SPEED_ORDER, cur = state.flags.ui.speed || cfg.DEFAULT_TEXT_SPEED;
       state.flags.ui.speed = o[(o.indexOf(cur) + 1) % o.length];
       renderSettings();
+    }
+    // P3d 舞台着色：开场一次性写背景/立绘（纯呈现态，零写 state、零抽样）。
+    function paintStage(ev) {
+      var bg = (ev && ev.scene && ev.scene.bg) || LOC_BG[state.location] || 'bg-campus-gate';
+      sceneBg.style.backgroundImage = "url('../assets/img/bg/" + bg + ".png')";
+      var npc = (ev && ev.scene && ev.scene.npc) || (ev && EVENT_SPEAKER[ev.id]) || null;
+      var mood = (ev && ev.scene && ev.scene.portrait) || 'neutral';
+      var set = npc && NPC_MOODS[npc];
+      if (set && NPC_PORTRAIT[npc]) {
+        scenePortrait.src = '../assets/img/portrait/' +
+          NPC_PORTRAIT[npc] + '-' + (set[mood] || 'neutral') + '.png';
+        scenePortrait.alt = npc;
+        scenePortrait.className = 'scene-portrait';
+      } else {
+        scenePortrait.className = 'scene-portrait off';
+      }
     }
     function playNode(lines, read, then) {
       G.dialogue.start(lines, { speed: chars(), read: read });
@@ -152,6 +203,7 @@
       phase = 'scene';
       render();
       clear(boxChoices);
+      paintStage(ev);
       playNode(ev.scene.lines, !!state.readNodes[ev.id], function () { renderChoices(ev); });
     }
     function renderChoices(ev) {
@@ -677,6 +729,7 @@
     // （P3d：D1 时代的 enrollStep/setEnrollStep 步序注口随三步向导一并废止。）
     G.ui.__test = { renderSceneFor: function (ev) {
       phase = 'scene'; render(); clear(boxChoices);
+      paintStage(ev);
       // 假 DOM 无 setInterval：speed 0 直放全量台词，绕开打字机面，只验选项渲染终态
       G.dialogue.start(ev.scene.lines, { speed: 0 });
       while (!G.dialogue.done()) G.dialogue.advance();

@@ -639,6 +639,51 @@ test('D3 铁律：主题/光照/档位渲染零写 state、零烧 rng——同 s
   assert.strictEqual(JSON.stringify(api.state), before, '主题切换不写 state/存档');
 });
 
+test('P3d ADV 舞台三层：开场按当前地点着色背景、EVENT_SPEAKER 立绘在场、未知地点回退校门；零写 state 零烧 rng', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  const s = api.state;
+  const rc = s.rngCounter;
+  s.location = 'tea_street';
+  const before = JSON.stringify(s);                          // 基线取在改 location 之后
+  c.Game.ui.__test.renderSceneFor({ id: 'sc-002', scene: { lines: ['奶茶局开场。'] }, choices: [] });
+  const bg = ui.descendants().find(n => /(^|\s)scene-bg(\s|$)/.test(n.className));
+  assert.ok(bg && /bg-tea-street/.test(bg.style.backgroundImage || ''),
+    'tea_street 应着 bg-tea-street：' + (bg && bg.style.backgroundImage));
+  const p = ui.descendants().find(n => /(^|\s)scene-portrait(\s|$)/.test(n.className));
+  assert.ok(p && /p-roommate-neutral/.test(p.src || ''),
+    'sc-002 说话人=赵一鸣（室友占位立绘 neutral）：' + (p && p.src));
+  assert.ok(!/(^|\s)off(\s|$)/.test(p.className), '有立绘时不得挂 off');
+  s.location = 'nowhere-xyz';
+  c.Game.ui.__test.renderSceneFor({ id: 'sc-unknown-zzz', scene: { lines: ['x'] }, choices: [] });
+  assert.ok(/bg-campus-gate/.test(bg.style.backgroundImage),
+    '未知地点回退校门全景：' + bg.style.backgroundImage);
+  assert.ok(/(^|\s)off(\s|$)/.test(p.className), '无说话人事件立绘槽隐藏');
+  assert.strictEqual(s.rngCounter, rc, '舞台着色零抽样');
+  s.location = 'tea_street';
+  assert.strictEqual(JSON.stringify(s), before, '舞台零写 state（还原 location 后应等值）');
+});
+
+test('P3d ADV CSS：舞台分层/夜段滤镜/深浅双契约规则在场', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const cssSrc = fs.readFileSync(path.join(H.ROOT, 'styles/ui.css'), 'utf8');
+  ['.scene-bg', '.scene-veil', '.scene-portrait',
+   'body.theme-dark .scene-bg', 'body.theme-dark .scene-lines'].forEach(sel =>
+    assert.ok(cssSrc.indexOf(sel) >= 0, '缺规则：' + sel));
+  assert.ok(/body\.theme-dark \.scene-bg\s*\{[^}]*brightness\(\.5[0-9]/.test(cssSrc),
+    '夜段背景压暗 filter 在场');
+});
+
+test('P3d 场景事件 scene.bg 覆写优先于地点映射', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  api.state.location = 'dorm';
+  c.Game.ui.__test.renderSceneFor({ id: 'mn-grade-mid',
+    scene: { bg: 'bg-library-read', lines: ['成绩页。'] }, choices: [] });
+  const bg = ui.descendants().find(n => /(^|\s)scene-bg(\s|$)/.test(n.className));
+  assert.ok(/bg-library-read/.test(bg.style.backgroundImage),
+    'scene.bg 覆写应赢过 LOC_BG[dorm]：' + bg.style.backgroundImage);
+});
+
 test('study 目标 chip：pendingAction=study 时课程 chip 在场', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
   const s = api.state;
