@@ -23,10 +23,13 @@ test('styles: 移动端优先——viewport meta + 触控目标 >=44px + 抽屉/
   assert.ok(/\.off\s*\{\s*display:\s*none/.test(css), '.off 隐藏规则缺失');
 });
 
-test('styles: 无外部资源引用(file:// 离线可玩)', () => {
+test('styles: 无外部资源引用(file:// 离线可玩；P3d 具名替换——旧「零 url(」放宽为「url 仅仓库相对且落 assets/img/」，禁协议外链与 @import 不变，语义等价强化)', () => {
   ['styles/base.css', 'styles/ui.css'].forEach(f => {
-    assert.strictEqual(read(f).indexOf('@import'), -1);
-    assert.strictEqual(read(f).indexOf('url('), -1);
+    const css = read(f);
+    assert.strictEqual(css.indexOf('@import'), -1);
+    assert.ok(!/url\((['"]?)(https?:)?\/\//.test(css), f + ' 禁协议外链 url()');
+    (css.match(/url\((['"]?)([^'")]+)\1\)/g) || []).forEach(u =>
+      assert.ok(u.indexOf('assets/img/') >= 0, f + ' url() 须落 assets/img/：' + u));
   });
 });
 

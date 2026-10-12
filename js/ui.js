@@ -729,17 +729,28 @@
       if (dis) b.disabled = true; else b.addEventListener('click', fn);
       return b;
     }
-    app.appendChild(tel('h1', 'title-name', '大学生活模拟器'));
-    app.appendChild(mkBtn('title-new', '开始新游戏（带引导）', function () { mount(); }));
-    app.appendChild(mkBtn('title-skip', '跳过引导', function () {
+    // P3d 美工波：三层结构=全屏校园背景(.title-bg 走 CSS 相对路径素材)+暗色遮罩+玻璃
+    // 卡片。三键的类名/文案/行为原样保留（B2 §4 与 D2 钉契约不变）。
+    var wrap = tel('div', 'title-screen');
+    wrap.appendChild(tel('div', 'title-bg'));
+    wrap.appendChild(tel('div', 'title-veil'));
+    var card = tel('div', 'title-card');
+    card.appendChild(tel('h1', 'title-name', '大学生活模拟器'));
+    card.appendChild(tel('p', 'title-sub', '你的四年，从这扇门开始'));
+    var btns = tel('div', 'title-btns');
+    btns.appendChild(mkBtn('title-new', '开始新游戏（带引导）', function () { mount(); }));
+    btns.appendChild(mkBtn('title-skip', '跳过引导', function () {
       G.tutorial.write(G.data.tutorial.LS_OFF);
       mount();
     }));
     var raw = null;
     try { raw = root.localStorage && root.localStorage.getItem(G.data.config.SAVE_KEY); }
     catch (e) { raw = null; }
-    app.appendChild(mkBtn('title-load', '继续存档',
+    btns.appendChild(mkBtn('title-load', '继续存档',
       function () { mount(null, { loadFirst: true }); }, !raw));
+    card.appendChild(btns);
+    wrap.appendChild(card);
+    app.appendChild(wrap);
   }
   function browserBoot() {
     var G = root.Game;

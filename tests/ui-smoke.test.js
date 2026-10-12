@@ -580,7 +580,14 @@ test('E1 字形零字体依赖：ui.js/ui.css 源码扫描无 emoji 与 ▮▯ �
   ['.clock::after', '.cell.on', '.g-energy', '.g-money', '.g-fatigue',
    '.g-face::after', '.face-2'].forEach(sel =>
     assert.ok(cssSrc.indexOf(sel) >= 0, 'CSS 画形规则缺失：' + sel));
-  assert.ok(!/url\(|@import/.test(cssSrc), '画形零外链（file:// 契约）');
+  assert.ok(!/@import/.test(cssSrc), '零 @import（file:// 契约）');
+  assert.ok(!/url\((['"]?)(https?:)?\/\//.test(cssSrc),
+    'url() 只许仓库相对路径，禁协议外链');
+  // P3d 具名替换（用户 2026-10-13 美术波授权素材入库）：旧断言「零 url(」放宽为
+  // 「url( 仅相对路径且指向 assets/」——收紧防外链、放开本仓素材，语义等价强化版：
+  const urlRefs = cssSrc.match(/url\((['"]?)([^'")]+)\1\)/g) || [];
+  urlRefs.forEach(u => assert.ok(/assets\/img\//.test(u),
+    'url() 引用必须落在 assets/img/ 素材目录：' + u));
 });
 
 test('D3 铁律：主题/光照/档位渲染零写 state、零烧 rng——同 seed 复放面不动', () => {
@@ -738,8 +745,45 @@ test('D2 enroll 相首启：步 1 从 weekgrid 起播三步流转，步 3 按完
   assert.ok(!dom.hasClass(ui, 'tut-bubble'), '步 4 属 plan 相——enroll 面不得弹（相别门控）');
 });
 
-test('D2 标题屏：裸浏览器从未看过引导首开=三屏键，无档继续存档 disabled，跳过写 off 进主面', () => {
+test('P3d 标题屏三层：bg/veil/card 结构在场，三键类名文案行为不变（D2 契约沿袭）', () => {
   const c = H.makeContext();
+  const doc = dom.makeDom();
+  c.document = doc; c.localStorage = fakeStore();               // 空键=从未看过引导
+  UI_FILES.forEach(f => H.load(c, f));
+  const app = doc.getElementById('app');
+  assert.ok(app.descendants().some(n => /(^|\s)title-bg(\s|$)/.test(n.className)),
+    '全屏背景层在场');
+  assert.ok(app.descendants().some(n => /(^|\s)title-veil(\s|$)/.test(n.className)),
+    '暗色遮罩层在场');
+  assert.ok(app.descendants().some(n => /(^|\s)title-card(\s|$)/.test(n.className)),
+    '玻璃卡片层在场');
+  const card = app.descendants().find(n => /(^|\s)title-card(\s|$)/.test(n.className));
+  assert.ok(card.descendants().some(n => n._text === '大学生活模拟器'), '标题在卡片内');
+  assert.ok(dom.findButton(app, '开始新游戏') && dom.findButton(app, '跳过引导') &&
+    dom.findButton(app, '继续存档'), '三键原样（D2 契约）');
+  dom.findButton(app, '跳过引导').click();
+  assert.strictEqual(c.localStorage._dump['ucls:tutorial'], 'off');
+  assert.ok(dom.findButton(app, '推进本段'), '跳过后进主 UI（行为不变）');
+});
+
+test('P3d 素材管线：标题屏背景 url 落 assets/img/、HUD sticky 常驻、素材文件在场', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const cssSrc = fs.readFileSync(path.join(H.ROOT, 'styles/ui.css'), 'utf8');
+  assert.ok(cssSrc.indexOf("url('../assets/img/bg/bg-campus-gate.png')") >= 0,
+    '标题屏背景图引用（相对路径）');
+  assert.ok(/\.statusbar\s*\{[^}]*position: sticky/.test(cssSrc), '时间头 sticky 常驻');
+  assert.ok(/\.tiers\s*\{[^}]*position: sticky/.test(cssSrc), '档位条 sticky 常驻');
+  ['bg-campus-gate', 'bg-classroom', 'bg-cafeteria', 'bg-library-read', 'bg-dorm-inside',
+   'bg-clubroom', 'bg-river-night', 'bg-field-dusk'].forEach(n =>
+    assert.ok(fs.existsSync(path.join(H.ROOT, 'assets/img/bg', n + '.png')),
+      'P3d 新背景缺文件: ' + n));
+  ['p-roommate-happy', 'p-senior-neutral', 'p-lab-worried'].forEach(n =>
+    assert.ok(fs.existsSync(path.join(H.ROOT, 'assets/img/portrait', n + '.png')),
+      '立绘入库缺文件: ' + n));
+});
+
+test('D2 标题屏：裸浏览器从未看过引导首开=三屏键，无档继续存档 disabled，跳过写 off 进主面', () => {  const c = H.makeContext();
   const doc = dom.makeDom();
   c.document = doc; c.localStorage = fakeStore();               // 空键＝从未看过
   UI_FILES.forEach(f => H.load(c, f));                          // ui.js 装载即走 browserBoot

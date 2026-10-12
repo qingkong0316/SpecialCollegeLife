@@ -181,3 +181,32 @@ button.title-new, button.title-skip, button.title-load {
   #app { max-width: 720px; margin: 0 auto; padding: 20px; }
   .scene { min-height: 30vh; }
 }
+
+/* ---- P3d 美工波：标题屏三层（全屏背景+遮罩+玻璃卡片）与常驻 HUD ----
+   素材走仓库相对路径（file:// 直玩契约；扫描钉锁 url() 只许 assets/img/）。 */
+.title-screen { position: fixed; inset: 0; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; }
+.title-bg { position: absolute; inset: 0;
+  background: url('../assets/img/bg/bg-campus-gate.png') center/cover no-repeat; }
+.title-veil { position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(24, 38, 52, .22) 0%, rgba(24, 38, 52, .60) 100%); }
+.title-card { position: relative; z-index: 2; width: min(420px, 88vw);
+  padding: 34px 26px 28px; border-radius: 18px;
+  background: rgba(250, 245, 235, .84); border: 1px solid rgba(197, 164, 76, .45);
+  box-shadow: 0 18px 48px rgba(20, 30, 44, .38); backdrop-filter: blur(10px);
+  display: flex; flex-direction: column; gap: 12px; }
+.title-card .title-name { margin: 0; text-align: center; font-size: 1.7rem;
+  letter-spacing: .12em; color: var(--fg); }
+.title-sub { margin: 0 0 8px; text-align: center; color: var(--muted);
+  font-size: .86rem; letter-spacing: .08em; }
+.title-btns { display: flex; flex-direction: column; gap: 10px; }
+button.title-new, button.title-skip, button.title-load { width: 100%; min-height: 48px;
+  font-size: 1rem; border-radius: 12px; border: 1px solid var(--gold);
+  background: rgba(255, 255, 255, .55); color: var(--fg); }
+button.title-new { background: var(--gold); color: #2b2417; font-weight: 700; }
+button.title-load:disabled { opacity: .45; }
+/* 常驻 HUD：时间头+档位条钉在顶部，滚动时常驻（§12.5 状态可读的「常驻」面） */
+.statusbar { position: sticky; top: 0; z-index: 30; background: var(--bg);
+  margin: -12px -12px 0; padding: 12px 12px 8px;
+  box-shadow: 0 3px 10px rgba(40, 40, 40, .09); }
+.tiers { position: sticky; top: 56px; z-index: 29; background: var(--bg); }
