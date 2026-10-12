@@ -322,15 +322,15 @@
       return Math.max(0, Math.min(cfg.BEAN_BET_MAX, cfg.BEANS_TOTAL - (betSum() - betOf(id))));
     }
     function applyBet(id, v) {
+      // W1 修复环（审后核对点 1）：同组清零移到钳制**之前**——换投互斥班次（cs↔csadv、
+      // ds_w↔ds_l）时他门豆先回池，本门按新余量钳，不再「60 换 60 只得 40」。
       v = Math.round(Number(v) || 0);
+      var g = G.enrollment.courseById(id).group;
+      if (v > 0 && g) poolNow().forEach(function (other) {
+        if (other !== id && G.enrollment.courseById(other).group === g && bets[other])
+          bets[other] = 0;
+      });
       v = Math.max(0, Math.min(betCap(id), v));
-      if (v > 0) {                              // 同组后到覆盖：他条目清零退回豆池（豆不双花）
-        var g = G.enrollment.courseById(id).group;
-        if (g) poolNow().forEach(function (other) {
-          if (other !== id && G.enrollment.courseById(other).group === g && bets[other])
-            bets[other] = 0;
-        });
-      }
       bets[id] = v;                             // enrollErr 清空时机沿用现行（仅确认成功撤带）
     }
     // 周网格 5 列×4 段（P3d：周末不排课，周一~周五；slot-major 行序）；extraIds=暂定

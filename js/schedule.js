@@ -17,7 +17,9 @@
       return (state.courses || []).map(courseById).filter(Boolean);
     }
     function courseAt(state, day, slotName) {
-      if (slotName === 'golden') return undefined;         // 黄金段不排课
+      // P3d（2026-10-13 用户指令「周末不排课」）：总纲 §2.1「golden 不排课」口径作废——
+      // 周末五门迁课（pe/ideolog/history/ds_l/dist）落工作日黄金段后，黄金段可为真课。
+      // 引擎侧不加特判：courseAt 与 attendCourse 对四段一视同仁，出勤/精力/疲劳照常。
       var list = enrolled(state);
       for (var i = 0; i < list.length; i++) {
         var m = list[i].meets;

@@ -69,8 +69,8 @@ test('category 契约钉：17 条可抢各带 category∈{major|lab|free} 且归
 });
 
 test('排课契约：全条目 (day,slot) 两两无交集；无固定时段集合钉死；20 格满载（P3d 具名替换旧「21 格满载」钉——周末迁课后工作日 5×4=20 格恰满，mil 转网课）', () => {
-  // P3b 形制的 P3d 演进：5×4=20 格被 17 条有课次条目恰满占用（保底 5 条占 7 格 +
-  // 可抢 12 条占 13 格），seminar/art/writing/photo/ml/mil 六条无固定时段（空 meets 天然不撞）。
+  // P3b 形制的 P3d 演进：5×4=20 格被 17 条有课次条目恰满占用（保底 5 条占 8 格 +
+  // 可抢 12 条占 12 格），seminar/art/writing/photo/ml/mil 六条无固定时段（空 meets 天然不撞）。
   const seen = {};
   const noCell = [];
   G.data.courses.forEach(c => {

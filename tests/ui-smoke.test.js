@@ -346,6 +346,43 @@ test('P3d 投豆硬上限：单门 60 钳 + 总额 100 事前钳（不再整单�
   assert.strictEqual(api.state.enrolled, false, '投豆全程零写 state');
 });
 
+test('P3d 换投互斥班次：cs 满 60 后直改投 csadv 60 ⇒ 全额生效不被旧占位钳半（W1 修复环：清零先于钳制）', () => {
+  const { c, doc: ui } = mountUI({ seed: 2 });
+  setBet(ui, c, 'cs', 60);
+  setBet(ui, c, 'csadv', 60);
+  assert.strictEqual(betOf(ui, c, 'csadv'), 60, '同组他门豆先回池，本门按新余量可投满 60');
+  assert.strictEqual(betOf(ui, c, 'cs'), 0);
+  assert.ok(totalText(ui).indexOf('已投 60/100') >= 0, totalText(ui));
+});
+
+test('P3d 网格叠格：投注课即在周网格标「·暂」并挂 wg-bet，撤投即复原（具名补回旧 D1 确认页钉语义）', () => {
+  const { c, doc: ui } = mountUI({ seed: 3 });
+  const rows = c.Game.enrollment.pool(c.Game.ui.state);
+  setBet(ui, c, rows[0], 20);
+  assert.ok(dom.findNode(ui, '·暂'), '投注课网格格应带「·暂」后缀');
+  const betCells = ui.descendants().filter(n => /(^|\s)wg-bet(\s|$)/.test(n.className));
+  assert.ok(betCells.length > 0, '投注格应挂 wg-bet 描边类');
+  setBet(ui, c, rows[0], 0);
+  assert.ok(!dom.findNode(ui, '·暂'), '撤投后叠格复原');
+});
+
+test('P3d 拒绝带与收敛活路径：全铺投注确认 ⇒ 或整单拒(enroll-err 在场)或已中签过窗；卸豆重试终可 enrolled（具名补回旧「整单拒→err 带→卸豆重试」钉语义）', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 3 });
+  const rows = c.Game.enrollment.pool(api.state);
+  rows.forEach(id => setBet(ui, c, id, 10));           // 硬上限内铺满（钳后总额 ≤100）
+  dom.findButton(ui, '确认选课').click();
+  if (!api.state.enrolled) {
+    assert.ok(dom.findNode(ui, '选课未生效'), '未落账必走 enroll-err 带');
+    assert.ok(dom.hasClass(ui, 'enroll-err'), 'enroll-err class 在场');
+  }
+  for (let a = 0; a < 40 && !api.state.enrolled; a++) {
+    rows.forEach(id => setBet(ui, c, id, 0));
+    setBet(ui, c, rows[0], 1);
+    dom.findButton(ui, '确认选课').click();
+  }
+  assert.strictEqual(api.state.enrolled, true, '卸豆重试收敛是活路径（B1 勘注①沿袭）');
+});
+
 test('P3d 同组覆盖：投 cs 30 再投 csadv 20 ⇒ 只剩 csadv=20、总额回落（豆不双花）', () => {
   const { c, doc: ui } = mountUI({ seed: 2 });     // seed2 自然池含 cs+csadv 互斥双班次
   setBet(ui, c, 'cs', 30);

@@ -79,11 +79,16 @@ Object.keys(PERSONAS).forEach(function (key) {
   });
 });
 
-test('结构不变量: golden 段从不记 class', () => {
+test('P3d 黄金段课语义：仅迁课五门可记 golden class；旧 persona 课表（无五门）golden 恒零 class（具名替换旧「golden 段从不记 class」钉——总纲 §2.1 禁排口径被用户 2026-10-13 指令推翻）', () => {
   const c = loadGame();
   const s = c.Game.main.runPersona(1, persona(c,
     { courses: ['math','phys','cs','eng','lab','elec','seminar','art'], study: 0, work: 0, rest: 0 }));
   s.history.forEach(h => { if (h.s === 'golden') assert.notStrictEqual(h.category, 'class'); });
+  // 正向面：pe（周一黄金）/ideolog（周二黄金）在课表时，golden 段真记 class 且扣精力
+  const s2 = c.Game.main.runPersona(1, persona(c,
+    { courses: ['pe','ideolog'], study: 0, work: 0, rest: 0 }));
+  const goldenClass = s2.history.filter(h => h.s === 'golden' && h.category === 'class');
+  assert.ok(goldenClass.length >= 2 * 18, 'pe+ideolog 每周两枚黄金段出勤，18 周应 ≥36：' + goldenClass.length);
 });
 
 test('有效黄金段公式: 126×(1−侵占率) ≈ 50/88/113（总纲 §3.6.1）', () => {

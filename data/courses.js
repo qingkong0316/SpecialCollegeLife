@@ -16,10 +16,10 @@
   // P3d 变更（用户 2026-10-13 指令「周末不要给我安排课」）：
   //  · 周末零课：day6/day7 全部迁出——pe→1金、ideolog→2金、history→3金、ds_l→4金、
   //    dist→5金；mil 转 meets:[]（网课形制，同 water 五条）。
-  //  · 「golden 绝不排课」旧总纲口径就此作废（在场指令优先）；工作日 20 格全被课表占满
-  //    是「全中签」上界——保底仅占 7 格（含 pe/ideolog 两枚黄金段），玩家自由段=周末
-  //    14 格+未中签余格，较旧布局净增。
-  // 排课容量：工作日 5×4=20 格全占满（含黄金 5）；有固定课次条目 20 门、meets:[] 6 门
+  //  · 「golden 绝不排课」旧总纲口径就此作废（在场指令优先）；工作日 5×4=20 格全被
+  //    课表占满是「全中签」上界——保底 5 条有课次（math/phys/stats 各 2 + ideolog/pe
+  //    各 1）实占 8 格，玩家自由段=周末 8 格+工作日未中签余格。
+  // 排课容量：有固定课次条目 17 门恰满占 20 格；meets:[] 6 门
   // （seminar/art/writing/photo/ml/mil）。文件序即 requiredCourses() 输出序不变。
   root.Game.data.courses = [
     { id: 'math',  name: '高等数学',   credits: 4, hardness: 'hard',   gpaCap: 96,
