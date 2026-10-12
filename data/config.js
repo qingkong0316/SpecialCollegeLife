@@ -35,6 +35,9 @@
     ENROLL_POOL_SIZE: 10,          // 池 = 非 required 可抢条目抽 10（P3b：star 三条恒进 + soft≥1 保证）
     CREDITS_WINDOW: [10, 30],      // 入选学分和窗口（R-P3a-α 下限修正；R-P3b-1 全表口径：
                                    // 保底 14 学分前置计入 ⇒ 保底池兜窗，空投注合法），超限整单拒绝
+    EARLY_CREDITS_ENDING: false,      // P3d 主线裁决：默认关——creditsOf 是选课即定常量，满学分玩家会在第 1 周被判定局毁掉整局；真「早定局」需跨学期学分持久层（W5a 第 5 条 spec），机制与钉保留待 P5 开闸    // P3c 早定局开关：学分修满（Σ已选课 ≥ 上面窗上限）且学期未走完
+                                   // ⇒ main 跨周闸写 endReason 'credits_early'（ed-early-credits
+                                   // 的 cond 串，js/endings.js appliesTo 型闸认领）。false＝整面关闸。
     POPULARITY_LINES: { cold: [5, 12], normal: [10, 18],
                         hot: [15, 25],
                         // R-P3b-γ（用户 2026-10-10 拍板「重注可争取」：star [61,100]→[45,65]，

@@ -78,6 +78,26 @@
         if (G.events && G.events.onWeekEnd) G.events.onWeekEnd(state);
         // P3c A4 情报时效闸（同守卫风格；空 intel 恒等，基线零扰动）。
         if (G.intel && G.intel.onWeekEnd) G.intel.onWeekEnd(state);
+        // ---- P3c 早定局触发接线：ed-early-credits（data/endings.js:51 cond.endReason
+        // ='credits_early'）此前全仓无生产者，本挂点即那个生产者。----
+        // 判据：Σ已选课学分 ≥ cfg.CREDITS_WINDOW[1]（学分窗上限＝选课面能修满的顶格）
+        //   且 state.week < G.clock.WEEKS（学期未走完）且开关为真。
+        // 落账原语（读码结论，按简报要求登记）：引擎**没有**独立的 endGame 导出面——
+        //   endGame 只是 effects 的一种原子（js/effects.js:71-74：state.ended=true +
+        //   state.endReason=reason；D-P2-6「只置位不算结局」），故这里调 G.effects.apply
+        //   走既有原子，不发明第二条落账路；结局文本认领仍归本函数尾的 settleEnding 挂点
+        //   （js/endings.js:75-76 appliesTo 型闸：带 endReason 的态只领 cond.endReason 结局）。
+        // 学分求和单源 = G.enrollment.creditsOf（A3 退课复核件，本波随面导出，见 enrollment.js），
+        //   不在 main 里另写第二套 Σcredits。
+        // 纪律：守卫风格同 events/intel（enrollment 或 effects 缺席＝vm 旧清单 ⇒ 恒等跳过，
+        //   基线复放逐字节不变）；零抽样（不碰 rngCounter）；`!state.ended` 前置让自然定局那一步
+        //   （同一跨界里 crossedWeek 亦真）不被覆写 endReason，末周修满仍走五维通面结局。
+        if (!state.ended && G.data.config.EARLY_CREDITS_ENDING &&
+            G.enrollment && G.enrollment.creditsOf && G.effects && G.effects.apply &&
+            state.week < G.clock.WEEKS &&
+            G.enrollment.creditsOf(state.courses || []) >= G.data.config.CREDITS_WINDOW[1]) {
+          G.effects.apply(state, [{ endGame: 'credits_early' }]);
+        }
         if (G.save && G.save.auto) {
           try { G.save.auto(state); } catch (e) { /* 存储不可用:静默跳过 */ }
         }

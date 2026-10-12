@@ -1,35 +1,122 @@
-// data/npcs.js — P3c A4 人物数据骨架（总纲 §7.1 出没表 / §7.3 关系阶段）。
-// 人物内容全部占位（用户明令，等 NPC 卡审）：名字「占位X」形制同 data/courses.js
-// 教师占位；出没表权重与好感阈值均为占位参数——阈值调参归 P4，人格/剧情内容归
-// 人物批次。出没表是隐藏面（§7.1 修正记录：不直接给玩家，靠推断与预约两条路）。
+// data/npcs.js — P3c 人物建档（2026-10-13 定稿：docs/人物设定.md §2 四人卡 + §3.2 方案 A 出没表）。
+// 旧版是 A4 骨架的占位表（名字「占位林/占位赵」，用户明令等 NPC 卡审）；NPC 卡已定稿，
+// 本波按文档转正——总纲 §7.1 出没表 / §7.3 关系阶段。
+// 出没表口径（文档 §0 纠偏三条，全部以仓库为准）：
+//   · 键形制 'day-slot'，day∈1..7，slot∈morning|midday|evening_class|golden（js/clock.js 每天 4 段）；
+//   · loc 必须是 data/locations.js 的 41 个 id 之一（下划线形制；带连字符的 night-market/
+//     tea-street 是资源键 bg-*，不是 loc id）——写错即 intel.add 直拒（locExists），情报全线失效；
+//   · 权重档 3–7，每行 ≥2 候选：单 loc=100% 确定，会让 §7.1「靠推断堵人」失效。
+// 排表纪律（文档 §1.3 引擎硬约束，逐格核过）：X-golden 行禁放 openSlots 无 golden 的楼
+//   （teach_*/laboratory/bath/clinic/counselor/aca_aff）；club/hall/cinema 只走 evening_class|golden；
+//   night_market/netcafe/hotel 只走 golden；玩家保底必修占死的 9 格里文档 §1.3 只授权
+//   npc_lin 的 '3-morning' 一行（想见就得翘课，是张力不是主渠道）；本表另多出一格
+//   npc_zhao 的 '2-golden' 系既有测试钉所迫（见该条目行内具名登记），余行全在 19 个自由格。
+// 测试锚（改动前必读）：tests/intel-appoint.test.js:36/82 钉 npc_lin **不得**有 '2-morning'/
+//   '4-morning' 行；:38 钉 '1-evening_class' 行不含 gym；:74-90 钉该行候选集 = {lib, tea_street}；
+//   :104 钉 '3-morning' 行必存在；tests/ui-smoke.test.js:704 钉 npc_lin '5-golden' 行含 field、
+//   :711 钉 npc_zhao '2-golden' 行含 court（徽章/虚实线两条渲染路各占一行）。
+// 方案取舍：本波落文档 §3.2 **方案 A**（零测试改动，仅 §3.1 T1 名字钉具名替换）。文档 §3.3
+//   方案 B 的 npc_lin 四行扩行标注「需同步改 T2 相关断言」，本波不做（留口给主线统一裁决）。
+// 阈值纪律（具名登记）：npc_lin/npc_zhao 的 stageThresholds 保留 A4 骨架原值 **不动**——
+//   tests/social.test.js:46-67 硬钉 npc_lin 阈值 48/72 与 stoppedReason 原文（改文档 §3.2 建议值
+//   就得动既有断言，属弱化面）；文档 §5.2 亦自陈「数值未定稿，调参归 P4/待用户」。
+//   两名新增人物（chen/xiaoman）无既有钉，取文档 §3.2 建议值。
+// 纯数据位（文档 §3.4，引擎零消费不报错，等 UI/曝光波消费）：
+//   source:'academic'|'external'（总纲 §7.2 双池位，与事件 source 同名不同物）；
+//   romance:true|false（赵一鸣 false＝这条线不恋爱）；portraits 逻辑键→立绘键（小满无立绘＝{}）。
 (function (root) {
   'use strict';
   root.Game = root.Game || {};
   root.Game.data = root.Game.data || {};
   root.Game.data.npcs = [
     {
-      id: 'npc_lin', name: '占位林', archetype: '占位人设（待用户 NPC 卡）',
-      // 周网格出没表（隐藏）：键 'day-slot' → [{loc, w}] 权重档（引擎按权重抽样，
-      // 被已确认情报/预约钉死时改为必出，见 js/intel.js）。
+      // §2.1 学姐·校学生通讯社社长：情报枢纽＋社团线入口＋可攻略（型 A 低频高成本）。
+      // 四行是 intel-appoint.test.js 的锚点（T2/T3），扩行请走文档 §3.3 方案 B 并同步测试。
+      id: 'npc_lin', name: '林知遥',
+      archetype: '学姐·社团社长（信息枢纽／异质池型A：低频高成本，一次给一整段）',
+      source: 'external', romance: true,
+      portraits: { neutral: 'portrait-club-senior-neutral',
+                   happy: 'portrait-club-senior-happy',
+                   worried: 'portrait-club-senior-worried' },
       schedule: {
-        '1-evening_class': [{ loc: 'lib', w: 6 }, { loc: 'tea_street', w: 4 }],
-        '3-morning':       [{ loc: 'teach_new', w: 5 }, { loc: 'lib', w: 5 }],
-        '5-golden':        [{ loc: 'field', w: 7 }, { loc: 'club', w: 3 }],
-        '6-midday':        [{ loc: 'canteen1', w: 5 }, { loc: 'lib24', w: 5 }]
+        '1-evening_class': [{ loc: 'lib', w: 5 }, { loc: 'tea_street', w: 5 }],  // 赶稿→收工坐一会
+        '3-morning':       [{ loc: 'teach_new', w: 4 }, { loc: 'lib', w: 6 }],   // 玩家此格有高数：想见就得翘
+        '5-golden':        [{ loc: 'club', w: 7 }, { loc: 'field', w: 3 }],      // 例会主场
+        '6-midday':        [{ loc: 'canteen1', w: 4 }, { loc: 'lib24', w: 6 }]   // 周六中午最易撞见
       },
       // 好感阶段阈值（§7.3 陌生→认识→熟络→暧昧→在一起；阶段 0 无阈值）。
-      // 阶段 ≥3 另需个人线关键事件 flag `keyevt_<id>_<stage>`（引擎闸在 js/social.js，
-      // flag 写入归内容批次）。数值为占位，调参归 P4/待用户。
+      // 阶段 ≥3 另需个人线关键事件 flag `keyevt_npc_lin_3/4`（闸在 js/social.js；
+      // 写入方 = data/events/social.js 的 so-keyevt_npc_lin_3/4）。
       stageThresholds: { 1: 8, 2: 25, 3: 48, 4: 72 }
     },
     {
-      id: 'npc_zhao', name: '占位赵', archetype: '占位人设（待用户 NPC 卡）',
+      // §2.2 室友·同班：友情线（romance:false）——dormVibe 载体／压力出口／信息差渠道。
+      // 七行全落玩家自由段：舍友线刻意「便宜、容易撞见」（文档明文刻意不给 2-golden——
+      // 周二黄金段玩家必上思想政治课，同班的他也该在教室里，§7.2 曝光与投入分账）。
+      id: 'npc_zhao', name: '赵一鸣',
+      archetype: '室友·同班（友情线，非恋爱向：dormVibe 载体／压力出口／信息差渠道）',
+      source: 'academic', romance: false,
+      portraits: { neutral: 'portrait-roommate-neutral',
+                   happy: 'portrait-roommate-happy',
+                   angry: 'portrait-roommate-angry' },
       schedule: {
+        '1-midday':        [{ loc: 'canteen1', w: 6 }, { loc: 'express', w: 4 }],
+        // 既有钉先行（具名登记，优先级高于文档 §2.2「刻意不给 2-golden」的口径说明）：
+        // tests/ui-smoke.test.js:711-717（HEAD 2343c75 W3 修复环，424 基线在场）钉
+        // npc_zhao 须有 '2-golden' 行且含 court——suspected 虚线徽章那条断言要用。
+        // 文档 §2.2 反对的理由（周二黄金段双方都在上思想政治课）成立，但删既有断言
+        // 换口径不在本波授权面内；裁决权交主线，此处保数据兼容，权重沿用 A4 骨架原值。
         '2-golden':        [{ loc: 'court', w: 6 }, { loc: 'gym', w: 4 }],
-        '4-evening_class': [{ loc: 'club', w: 5 }, { loc: 'hall', w: 5 }],
-        '7-midday':        [{ loc: 'mall', w: 4 }, { loc: 'bookstore', w: 6 }]
+        '4-morning':       [{ loc: 'teach_new', w: 6 }, { loc: 'empty_room', w: 4 }],
+        '4-golden':        [{ loc: 'court', w: 6 }, { loc: 'gym', w: 4 }],
+        '3-golden':        [{ loc: 'dorm', w: 5 }, { loc: 'field', w: 5 }],
+        '5-evening_class': [{ loc: 'lib24', w: 5 }, { loc: 'store', w: 5 }],
+        '6-midday':        [{ loc: 'canteen2', w: 4 }, { loc: 'court', w: 3 }, { loc: 'dorm', w: 3 }],
+        '7-evening_class': [{ loc: 'dorm', w: 7 }, { loc: 'field', w: 3 }]
       },
+      // 同班被动曝光量大 ⇒ 阈值抬高本应「躺着刷满」（文档 §3.2 建议 6/26/52/78），但
+      // 既有钉先占（见文件头「阈值纪律」）——保留 A4 原值，调参归 P4。
       stageThresholds: { 1: 8, 2: 25, 3: 48, 4: 72 }
+    },
+    {
+      // §2.3 实验搭档·同班：同质池窄门——上课自动曝光只送到阶段 2，暧昧起必须专门给段。
+      // 与小满共享 '6-midday' 的 bookstore（共同熟人数→suspicion 涨速的可写内容位，非巧合）。
+      id: 'npc_chen', name: '陈屿',
+      archetype: '实验搭档·同班（同质池窄门：上课只送到阶段2，暧昧起要专门给段）',
+      source: 'academic', romance: true,
+      portraits: { neutral: 'portrait-lab-partner-neutral',
+                   worried: 'portrait-lab-partner-worried',
+                   angry: 'portrait-lab-partner-angry' },
+      schedule: {
+        '1-midday':        [{ loc: 'teach_lab', w: 5 }, { loc: 'empty_room', w: 5 }],
+        '3-evening_class': [{ loc: 'teach_new', w: 4 }, { loc: 'lib', w: 6 }],   // 实验课段=强曝光
+        '4-morning':       [{ loc: 'laboratory', w: 6 }, { loc: 'teach_lab', w: 4 }],
+        '5-evening_class': [{ loc: 'laboratory', w: 7 }, { loc: 'lib24', w: 3 }],
+        '6-midday':        [{ loc: 'lib', w: 5 }, { loc: 'bookstore', w: 5 }],   // 与小满共享格子
+        '7-golden':        [{ loc: 'field', w: 6 }, { loc: 'lib24', w: 4 }]      // 夜跑：唯一非学业格子
+      },
+      stageThresholds: { 1: 8, 2: 25, 3: 50, 4: 75 }
+    },
+    {
+      // §2.4 奶茶店兼职生：异质池型 B——高频低成本，钱买场合买不到好感（摆阔负收益挂这条线）。
+      // 出没全在 golden/evening_class 为主的校外段（她的时间被课和班切碎）；night_market 只走
+      // golden（js/map.js openSlots 闸），配夜归 24:00 前口径。
+      id: 'npc_xiaoman', name: '小满',
+      archetype: '奶茶店兼职生·外校系（异质池型B：高频低成本，钱买场合买不到好感）',
+      source: 'external', romance: true,
+      // 无立绘（等用户出正式稿）：留空对象＝美术缺口如实进数据，checker 的 manifest-gap
+      // 只查事件 scene.portrait/reply.portrait，本波不消费此位（docs/人物设定.md §3.6 缺口表）。
+      portraits: {},
+      schedule: {
+        '2-evening_class': [{ loc: 'tea_street', w: 7 }, { loc: 'mall', w: 3 }],
+        '4-golden':        [{ loc: 'tea_street', w: 6 }, { loc: 'night_market', w: 4 }],
+        '5-golden':        [{ loc: 'night_market', w: 7 }, { loc: 'fastfood24', w: 3 }],
+        '6-midday':        [{ loc: 'mall', w: 5 }, { loc: 'bookstore', w: 5 }],
+        '6-golden':        [{ loc: 'tea_street', w: 6 }, { loc: 'restaurant', w: 4 }],
+        '7-morning':       [{ loc: 'bookstore', w: 6 }, { loc: 'gate', w: 4 }]   // 唯一不排班的早上
+      },
+      // 高频低成本 ⇒ 1 阶阈值最高（常客≠熟），后段与其他线拉平。
+      stageThresholds: { 1: 10, 2: 28, 3: 50, 4: 74 }
     }
   ];
 })(typeof globalThis !== 'undefined' ? globalThis : this);

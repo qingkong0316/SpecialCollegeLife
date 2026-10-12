@@ -1,6 +1,7 @@
 // js/checker.js — 内容静态校验(逻辑全在引擎侧,tools/checker.html 只是壳)
 // TODO(P3): 结局分布模拟器（D-P2-11）在此扩展
-// code 集共二十种（P3a 六码：missing-course-field/bad-course-ref/bad-prep-expr/
+// code 集共廿一种（P3c 人物建档追加一码 bad-schedule-row=出没表行候选<2；原二十种：
+// P3a 六码：missing-course-field/bad-course-ref/bad-prep-expr/
 // bad-choice-when-field/bad-ending-cond/missing-ending-lines）：brief 固定八种(dup-id/bad-location/bad-slot/bad-source/missing-reply/
 // unknown-when-field/missing-event-ref/manifest-gap) + ledger Task2/5/6/7/9 累加五种
 // (bad-attr-key/bad-stress-value/bad-when-shape/bad-weight/missing-field) + 整枝终审
@@ -18,6 +19,8 @@
 // data/config.js → data/*.js → js/clock.js → js/rules.js → js/effects.js → js/events.js
 // → 本文件；缺任一前置依赖，checkAll 调用即抛，不再静默走第二套白名单。
 // P3a world 兼容侧裁定：world.courses/world.endings 在场才校验对应六码，缺席跳过（守 vm 旧清单零破坏）。
+// P3c 人物建档追加同一条裁定：world.npcs 在场才校验出没表两条（loc ∈ locations 复用
+// bad-location、行候选 ≥2 走新码 bad-schedule-row），缺席跳过——不另开特例。
 (function (root) {
   'use strict';
   function boot() {
@@ -241,6 +244,29 @@
         if (!Array.isArray(ed.lines) || ed.lines.length < 2 || ed.lines.length > 5)
           errors.push({ code: 'missing-ending-lines', id: ed.id,
                         msg: '结局 lines 行数越出 2-5' });
+      });
+      // ---- P3c 人物建档（docs/人物设定.md §3.4 提醒的硬校验，world.npcs 在场才校验，
+      // 同 courses/endings 的「在场制」口径——vm 旧清单零破坏）----
+      // 此前 js/checker.js 不校验 data/npcs.js，表错了要到运行期才炸，且两种破法都是
+      // 静默失效：坏 loc 走 intel.add 的 locExists 直拒（情报事件全线不出）、
+      // 单候选行让 whereAt 100% 必出（总纲 §7.1「靠推断堵人」的整条机制失效）。
+      // code 面（沿用 bad-attr-key「违例复用既有 code」先例，不无限增殖）：
+      //   · loc ∉ locations → 复用既有 bad-location（与 when.location 同一判据）；
+      //   · 行候选 <2 → 新增 bad-schedule-row（第二十一码，登记见文件头）。
+      // 未做第三判据（文档另建议的「X-golden 行 loc 须 openSlots 含 golden」）：该闸要
+      // 读 locations.openSlots 语义、与 js/map.js 的可达性判定同源，本波不另立第二真理源。
+      var npcList = world && world.npcs ? world.npcs : null;
+      if (npcList) npcList.forEach(function (npc) {
+        var sched = npc.schedule || {};
+        Object.keys(sched).forEach(function (k) {
+          var row = sched[k];
+          function nerr(code, msg) { errors.push({ code: code, id: npc.id, msg: msg }); }
+          if (!Array.isArray(row) || row.length < 2)
+            nerr('bad-schedule-row', '出没表 ' + k + ' 行候选不足 2（单 loc=必出，§7.1 推断面失效）');
+          if (Array.isArray(row)) row.forEach(function (e) {
+            if (!locs[e.loc]) nerr('bad-location', '出没表 ' + k + ' 引用不存在地点 ' + e.loc);
+          });
+        });
       });
       errors.warnings = warnings;   // warning 面:随数组属性输出,JSON 往返不污染 error 断言
       return errors;

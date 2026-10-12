@@ -6,7 +6,13 @@
     function cfg() { return G.data.config; }
     function bucket(name) { return G.data[name] || []; }
     function pool() {
-      return bucket('scripted').concat(bucket('eventsMain'), bucket('ambient'));
+      // P3c W4 文本波：eventsSocial（data/events/social.js，社交个人线 + 通用校园事件）
+      // 追加在**末位**——抽序纪律：firstTier(['main','scripted']) 按数组序先到先得，
+      // 本桶内 layer:'ambient' 的通用条目只经 ambientPick、layer:'npc' 的个人线条目只走
+      // npc 层（main/scripted 之后、ambient 之前），故末位并入不抢任何既有事件的段位，
+      // 现网抽序逐字节不变（桶缺席时 bucket() 回 []，旧 vm 清单零副作用）。
+      return bucket('scripted').concat(bucket('eventsMain'), bucket('ambient'),
+                                       bucket('eventsSocial'));
     }
     function consumed(state, ev) {
       // R-P2-6a 闭环(Task 7,处方 (a) 收敛式):门只认 consumedEvents 成员资格,

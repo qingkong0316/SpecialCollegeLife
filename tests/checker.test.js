@@ -9,18 +9,22 @@ function test(name, fn){ cases.push([name, fn]); }
 // + locations/activities 数据 + 三个事件数据文件 + 被测 js/checker.js。
 // Task11 追加 data/courses.js：事件数据工厂（main 考试 28 条/scripted 知识 14 条）装载时
 // 即消费 Game.data.courses，载入顺序须先行——纯形制补齐，断言零改动。
+// P3c 人物建档追加 data/npcs.js + world.npcs：为「现网出没表零错」总钉供数据面，
+// 判定逻辑全在 js/checker.js（壳/world 只提供引用，零逻辑）——既有断言逐字不动。
 function loadCk() {
   const c = H.makeContext();
   ['data/config.js', 'data/courses.js', 'js/clock.js', 'js/state.js', 'js/rules.js', 'js/rng.js',
    'js/effects.js', 'js/events.js',
-   'data/locations.js', 'data/activities.js',
-   'data/events/scripted.js', 'data/events/main.js', 'data/events/ambient.js',
+   'data/locations.js', 'data/activities.js', 'data/npcs.js',
+   'data/events/scripted.js', 'data/events/social.js', 'data/events/main.js', 'data/events/ambient.js',
    'js/checker.js'].forEach(f => H.load(c, f));
   c.world = function () {
     const locations = {}, activities = {};
     c.Game.data.locations.forEach(l => { locations[l.id] = l; });
     c.Game.data.activities.forEach(a => { activities[a.id] = a; });
-    return { locations, activities, events: c.Game.data.scripted };
+    // P3c 人物建档：world.npcs 在场制（data/npcs.js 进对账面——上面的「全部事件零错」总钉
+    // 从此同时守住出没表两条：loc ∈ locations、每行候选 ≥2）。
+    return { locations, activities, events: c.Game.data.scripted, npcs: c.Game.data.npcs };
   };
   return c;
 }
@@ -264,6 +268,34 @@ test('checker: effects/clock 装载链缺席 → fail-loud 即抛(终审 Minor,�
   H.load(noClk, 'js/checker.js');
   assert.throws(() => noClk.Game.checker.checkAll([], { locations: {}, activities: {} }),
                 /SLOTS/);
+});
+
+test('checker: npcs 出没表对账——坏 loc 复用 bad-location、行候选<2 记 bad-schedule-row，现网表零错(P3c 人物建档)', () => {
+  const c = loadCk();
+  const goodNpcs = [{ id: 'npc_ok',
+                      schedule: { '1-morning': [{ loc: 'lib', w: 5 }, { loc: 'club', w: 5 }] } }];
+  // 现网 data/npcs.js（经 c.world() 注入 npcs）已由上面「当前全部事件零错」总钉守住；
+  // 此处再单钉一次，防日后 events 面变红把 npcs 面的信号一起淹掉。
+  const live = c.Game.checker.checkAll(c.Game.events.pool(), c.world());
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(
+    live.filter(e => e.code === 'bad-location' || e.code === 'bad-schedule-row'))), [],
+    '现网出没表两条都过: ' + JSON.stringify(live));
+  // 红样①：行内引用不存在地点 → bad-location（与 when.location 同 code，复用不增殖）
+  const badLoc = [{ id: 'npc_x', schedule: { '1-morning': [{ loc: 'lib', w: 5 },
+                                                            { loc: 'no_such_loc', w: 5 }] } }];
+  const gotLoc = c.Game.checker.checkAll([], Object.assign(c.world(), { npcs: badLoc }));
+  assert.ok(gotLoc.some(e => e.code === 'bad-location' && e.id === 'npc_x'),
+    JSON.stringify(gotLoc));
+  // 红样②：单候选行（100% 必出＝§7.1 靠推断堵人失效）→ bad-schedule-row
+  const thin = [{ id: 'npc_y', schedule: { '3-golden': [{ loc: 'lib', w: 10 }] } }];
+  assert.ok(c.Game.checker.checkAll([], Object.assign(c.world(), { npcs: thin }))
+    .some(e => e.code === 'bad-schedule-row' && e.id === 'npc_y'), '单候选行必红');
+  // 合规样不误伤 + world.npcs 缺席跳过（vm 旧清单零破坏，同 courses/endings 在场制）
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(
+    c.Game.checker.checkAll([], Object.assign(c.world(), { npcs: goodNpcs })))), []);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(
+    c.Game.checker.checkAll([], { locations: c.world().locations }))), [],
+    'npcs 缺席 ⇒ 两条判定跳过（在场制）');
 });
 
 module.exports = { cases };

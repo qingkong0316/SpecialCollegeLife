@@ -187,4 +187,70 @@ test('main: 出窗(week2+)/空池(无 events 数据)seed 零注入(恒等面)', 
   assert.deepStrictEqual(JSON.parse(JSON.stringify(t.eventQueue)), []);
 });
 
+// ---- P3c 早定局触发接线（endGame 生产者 → ed-early-credits）两钉 ----
+// 装载面补齐：base 清单(loadGame) + enrollment(学分和单源 creditsOf) + endings/data-endings
+// （cond.endReason 型结局认领）。既有各钉的 loadGame/loadGameNoEvents 清单逐字不动——
+// 早定局闸的守卫风格同 events/intel：这两件模块缺席时闸恒假，基线复放因此零扰动。
+function loadGameEarlyEnd() {
+  const c = loadGame();
+  ['js/enrollment.js', 'js/endings.js', 'data/endings.js'].forEach(f => H.load(c, f));
+  return c;
+}
+// 保底 6 门(14 学分) + 六门可抢(17 学分) = 31 ≥ CREDITS_WINDOW[1]=30（修满口径＝顶格窗）
+const FULL_CREDITS = ['math', 'phys', 'stats', 'ideolog', 'pe', 'mil',
+                      'cs', 'csadv', 'ds_w', 'comp', 'dist', 'econs'];
+// 保底 14 + 三门可抢 9 = 23 < 30（未修满对照）
+const PART_CREDITS = ['math', 'phys', 'stats', 'ideolog', 'pe', 'mil', 'cs', 'csadv', 'ds_w'];
+
+test('早定局接线：学分修满(Σ≥窗上限)+week<18 ⇒ 跨周步走既有 endGame 原子，endingId=ed-early-credits', () => {
+  const c = loadGameEarlyEnd(); const G = c.Game;
+  G.data.config.EARLY_CREDITS_ENDING = true;   // 默认已关(见 config 注)，钉显式开闸验机制——具名登记 P3d
+  function run(seed) {
+    const s = G.state.createInitialState(seed);
+    s.enrolled = true; s.courses = FULL_CREDITS.slice();
+    s.week = 5; s.day = 7; s.slot = 3;                  // 周日黄金段：步完即跨周（周末无课=空置段）
+    const rc = s.rngCounter;
+    G.main.step(s, {});
+    assert.strictEqual(s.rngCounter, rc, '早定局闸零抽样（四入口铁律不破）');
+    return s;
+  }
+  const s = run(3);
+  assert.strictEqual(s.ended, true, '修满即提前定局');
+  assert.strictEqual(s.endReason, 'credits_early', '写的是 data/endings.js ed-early-credits 的 cond 串');
+  assert.strictEqual(s.endingId, 'ed-early-credits', 'step 尾 settleEnding 经 appliesTo 型闸认领早结局');
+  assert.strictEqual(s.week, 6, '时钟照常跨界（闸在周账之后，不回拨不越权）');
+  assert.strictEqual(s.settledCount, 1, '只结算了那一段，之后 loop 因 ended 短路');
+  const b = run(3);
+  assert.strictEqual(JSON.stringify(s), JSON.stringify(b), '同 seed 复放逐字节同（决定论钉不破）');
+});
+
+test('早定局不误触发：未修满跨周照常推进；开关 EARLY_CREDITS_ENDING=false 时满学分也不触发', () => {
+  const c = loadGameEarlyEnd(); const G = c.Game;
+  function run(credits, switchOn, week) {
+    G.data.config.EARLY_CREDITS_ENDING = switchOn;
+    const s = G.state.createInitialState(4);
+    s.enrolled = true; s.courses = credits.slice();
+    s.week = week; s.day = 7; s.slot = 3;
+    G.main.step(s, {});
+    return s;
+  }
+  const under = run(PART_CREDITS, true, 5);            // Σ=23 < 30
+  assert.strictEqual(under.ended, false, '未修满不得误判早退');
+  assert.strictEqual(under.endReason, undefined, 'endReason 键只在定局后存在(save.js 口径)');
+  assert.strictEqual(under.endingId, '');
+  assert.strictEqual(under.week, 6, '未触发时跨周账面照常');
+  assert.strictEqual(under.settledCount, 1);
+  // 关闸面：满学分也不写 endReason（整面可关，data/config.js EARLY_CREDITS_ENDING）
+  const off = run(FULL_CREDITS, false, 5);
+  assert.strictEqual(off.ended, false, '开关为假 ⇒ 修满也走满学期');
+  assert.strictEqual(off.endReason, undefined);
+  assert.strictEqual(off.endingId, '');
+  // 末周面：week 已到 18 的那一步由 clock.advance 自然定局，闸不抢 endReason（!state.ended 前置）
+  G.data.config.EARLY_CREDITS_ENDING = true;
+  const last = run(FULL_CREDITS, true, G.clock.WEEKS);
+  assert.strictEqual(last.ended, true, '第 18 周走完＝自然定局');
+  assert.strictEqual(last.endReason, undefined, '自然定局不领 credits_early（否则串早结局文本）');
+  assert.notStrictEqual(last.endingId, 'ed-early-credits', '自然定局走五维通面');
+});
+
 module.exports = { cases };

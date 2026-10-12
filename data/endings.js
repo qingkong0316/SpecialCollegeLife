@@ -38,6 +38,22 @@
               '走钢丝的人不问风往哪吹，只问下一步落脚在哪。'] },
     { id: 'ed-nothing', title: '什么都没发生的一学期',
       lines: ['一学期翻页，没有大事发生。', '没有掌声，也没有事故，日历安安静静走完了。',
-              '你把这段日子原样收进抽屉——它也是你活过的一季。'] }
+              '你把这段日子原样收进抽屉——它也是你活过的一季。'] },
+    // P3c W4 文本波：早定局专属结局（js/endings.js appliesTo 的 endReason 型；
+    // docs/2026-10-12-夜间自主工作记录.md §「留 P4」项销账——A2 收口时 data 侧无 endReason
+    // 条目，中途定局只能领内置兜底）。
+    // 条件串 = 'credits_early'，**写入方在本波不存在**：state 无学分聚合字段、
+    // rules.evalWhen 无 credits 面、effects 也无从判定「提前修满」——触发归引擎
+    // （选课结算侧或 content 事件 { endGame: 'credits_early' }），本条只把结局文本补齐。
+    // lines 钉 5 行（js/checker.js missing-ending-lines 上限 5，与简报 5~8 行取交集）。
+    // 口径：不暗贬（不写「你错过了什么」），也不钦定成功（不写「你赢了」）——
+    // 只把「格子先填完、段却还没花掉」这件事实摆出来。
+    { id: 'ed-early-credits', cond: { endReason: { eq: 'credits_early' } },
+      title: '提前翻完的日历',
+      lines: ['教务系统里那一行字亮得比校历早。',
+              '课表上的格子先被填完，剩下的段没人替你安排。',
+              '你连着三天不知道该把它们给谁——六楼的灯还开着，活动中心的钥匙还在原处。',
+              '钱没花完，话没说完，排班表背面还留着空白天。',
+              '日历在这一格合上：不是被判定结束，是被你提前过完了。'] }
   ];
 })(typeof globalThis !== 'undefined' ? globalThis : this);

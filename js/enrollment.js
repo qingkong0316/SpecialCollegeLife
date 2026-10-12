@@ -111,6 +111,9 @@
     // 保底课不可退：R-P3b-1 学分窗全表口径靠保底 14 兜下限，放开保底即破该口径
     // （该条属引擎自洽约束，非调参面）；退课对「已投豆」不产生余额返还——
     // state 无豆余额字段，DROP_BEAN_REFUND_RATIO=0 钉「不退」，退豆面归 P4 拍板。
+    // creditsOf：学分和单源（A3 起是退课复核的私有件；P3c 早定局接线波随面导出，
+    // 导出处登记——js/main.js 的 crossedWeek 闸消费它算「Σ已选课学分」，避免第二套
+    // 学分求和真源；ids 里查不到的课按 0 计，与 canDrop 的旧口径一致）。
     function creditsOf(ids) {
       return ids.reduce(function (n, id) {
         var c = courseById(id); return n + (c ? c.credits : 0);
@@ -165,7 +168,7 @@
                creditsAfter: v.creditsAfter };
     }
     G.enrollment = { pool: pool, settle: settle, courseById: courseById,
-                     requiredCourses: requiredCourses,
+                     requiredCourses: requiredCourses, creditsOf: creditsOf,
                      canDrop: canDrop, dropCourse: dropCourse, inDropWindow: inDropWindow };
   }
   root.Game = root.Game || {};

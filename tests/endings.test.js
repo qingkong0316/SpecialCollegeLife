@@ -23,7 +23,7 @@ const ctx = H.makeContext();
  'js/fatigue.js','js/activities.js','js/rules.js',
  'js/effects.js','js/events.js','js/scenes.js','js/dialogue.js','js/checker.js',
  'js/main.js',
- 'data/events/scripted.js','data/events/main.js','data/events/ambient.js',
+ 'data/events/scripted.js','data/events/social.js','data/events/main.js','data/events/ambient.js',
  'data/endings.js']
   .forEach(f => H.load(ctx, f));
 const G = ctx.Game;
