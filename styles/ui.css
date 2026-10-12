@@ -270,3 +270,9 @@ button.loc.here { border-color: var(--gold); background: var(--gold); color: #2b
 .flash-line { margin: 2px 0; font-size: .86rem; letter-spacing: .04em; }
 @keyframes flash-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .map-avatar { transition: none; } .settle-flash { animation: none; } }
+
+/* ---- P3d W5b D2 收尾 ---- */
+/* 气泡操作提示 3 秒自动淡出（B2 §5 第三条；纯 CSS animation，假 DOM 无计时器面） */
+.tut-hint { animation: tut-hint-fade .8s ease 3s forwards; }
+@keyframes tut-hint-fade { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tut-hint { animation: none; } }

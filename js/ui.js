@@ -133,6 +133,14 @@
     panelScene.appendChild(scenePortrait); panelScene.appendChild(boxChoices);
     settingsBar.appendChild(speedBtn); settingsBar.appendChild(themeBtn);
     settingsBar.appendChild(devBtn); settingsBar.appendChild(backlogBtn);
+    // P3d W5b（用户指令 #2·D2 收尾）：引导管理升为正式设置面入口（dev 抽屉按钮保留并
+    // 改名让位）。「不再看引导」写 off=永久静默；「重看引导」reset 回首启按当前相补位。
+    if (TUT) {
+      settingsBar.appendChild(btn('tutorial-replay', '重看引导', function () { tutReplay(); }));
+      settingsBar.appendChild(btn('tutorial-off', '不再看引导', function () {
+        G.tutorial.write(TUT.LS_OFF); tutStep = null; render();
+      }));
+    }
     [statusbar, barStats, tierBox, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox]
       .forEach(function (n) { app.appendChild(n); });
     var bars = {};
@@ -329,7 +337,9 @@
     function renderStats() {
       bars.energy.style.width = pct(state.resources.energy, cfg.ENERGY_BASE) + '%';
       bars.stress.style.width = pct(state.attrs.stress, 100) + '%';
-      bars.money.style.width = pct(state.resources.money, cfg.ALLOWANCE) + '%';
+      // P3d W5b 金钱双轨统一（D2 审后遗留 #5）：状态栏条与档位条同分母 ALLOWANCE×2，
+      // ≥2000 不再恒满格，钱包压力可视化与 tier-money 口径一致。
+      bars.money.style.width = pct(state.resources.money, cfg.ALLOWANCE * 2) + '%';
     }
     // P3d W3 大地图：纯 CSS 定位校园示意（借鉴华师大普陀校区布局意象：丽娃河斜带+
     // 共青场+分区建筑块；假 DOM 无 setAttribute，SVG 属性面不可测，div 层真浏览器同构）。
@@ -706,14 +716,8 @@
       // 读档原地清空再灌入——保持 Game.ui.state 引用同一对象(main/ui 闭包共享)。
       devBox.appendChild(btn('toggle-save', '存档', function () { G.save && G.save.save(state); }));
       devBox.appendChild(btn('toggle-load', '读档', function () { tryLoadSave(); }));
-      // D2 §4 重看引导：清记录回首启再按当前相补位起播（区别 off——玩家明确跳过不覆盖）
-      if (TUT) devBox.appendChild(btn('tutorial-replay', '重看引导', function () {
-        G.tutorial.reset();
-        var rn = G.tutorial.syncPhase(1, phase);
-        tutStep = (typeof rn === 'number') ? rn : null;
-        if (typeof rn === 'number') G.tutorial.write(rn);
-        render();
-      }));
+      // D2 §4 重看引导（P3d：逻辑抽 tutReplay 与设置面正式入口共用）
+      if (TUT) devBox.appendChild(btn('tutorial-replay', 'dev 重看引导', function () { tutReplay(); }));
       devEntries.slice(-30).forEach(function (log) {
         function fmt(n) { return (n > 0 ? '+' : '') + n; }
         // dev 面板英文键豁免,但能汉化就汉化:段名走 SLOT_CN,scene 条目读作"事件".
@@ -741,6 +745,15 @@
     // ---- P3c D2 引导呈现（B2 §3/§5）：遮罩挖孔（CSS 呼吸动画，不拦滚动、零布局位移）
     // + 对白式气泡 + 「点击任意处继续」；禁 <dialog>/alert 模态；一次制——看完/跳过永不再弹。
     // 步号只走 js/tutorial.js（localStorage 面），state/存档零接触。 ----
+    // P3d W5b：重看引导=清记录回首启再按当前相补位（区别 off——玩家明确跳过不覆盖）。
+    // mount 域函数声明提升，设置条装配处可前向引用。
+    function tutReplay() {
+      G.tutorial.reset();
+      var rn = G.tutorial.syncPhase(1, phase);
+      tutStep = (typeof rn === 'number') ? rn : null;
+      if (typeof rn === 'number') G.tutorial.write(rn);
+      render();
+    }
     function findByClass(node, cls) {
       if ((' ' + node.className + ' ').indexOf(' ' + cls + ' ') >= 0) return node;
       var kids = node.children || [];

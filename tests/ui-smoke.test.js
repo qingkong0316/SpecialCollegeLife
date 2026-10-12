@@ -950,6 +950,43 @@ test('D2 继续存档路径：mount(null,{loadFirst}) 与 dev 读档共用 tryLo
   assert.strictEqual(c.Game.ui.state.rngCounter, rc, '读档复放面照旧（沿用 dev 读档语义）');
 });
 
+test('P3d W5b 设置面正式引导入口：重看即弹步 4、不再看写 off 永静默（dev 抽屉按钮改名让位共存）', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], tut: 'done' });
+  dom.findButton(ui, '结算明细').click();                            // dev 抽屉默认收起
+  assert.ok(dom.findButton(ui, 'dev 重看引导'), 'dev 抽屉按钮保留（改名让位）');
+  dom.findButtonExact(ui, '重看引导').click();
+  assert.strictEqual(c.localStorage._dump['ucls:tutorial'], '4', 'plan 相补位自步 4');
+  assert.ok(dom.findNode(ui, '一天四段，先把今天想做什么定下来。'), '重看应即弹步 4');
+  dom.findButtonExact(ui, '不再看引导').click();
+  assert.strictEqual(c.localStorage._dump['ucls:tutorial'], 'off', '正式入口写 off');
+  assert.ok(!dom.hasClass(ui, 'tut-bubble'), 'off 后气泡静默');
+  api.render();
+  assert.ok(!dom.hasClass(ui, 'tut-bubble'), '再渲染永不再弹');
+});
+
+test('P3d W5b 金钱双轨统一：状态栏金钱条分母=ALLOWANCE×2（2000⇒50%、500⇒12.5%，与 tier-money 同轨）', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  const s = api.state;
+  s.resources.money = 2000; api.render();
+  const bar = ui.descendants().find(n => /(^|\s)bar-money(\s|$)/.test(n.className));
+  const fill = bar.descendants().find(n => /(^|\s)fill(\s|$)/.test(n.className));
+  assert.strictEqual(fill.style.width, '50%');
+  s.resources.money = 500; api.render();
+  assert.strictEqual(fill.style.width, '12.5%');
+});
+
+test('P3d W5b CSS：气泡提示 3 秒淡出动画与 reduced-motion 降级在场（假 DOM 无计时器，源面锁）', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const cssSrc = fs.readFileSync(path.join(H.ROOT, 'styles/ui.css'), 'utf8');
+  assert.ok(/\.tut-hint\s*\{[^}]*animation:\s*tut-hint-fade[^}]*3s/.test(cssSrc),
+    '.tut-hint 3s 后淡出动画在场');
+  assert.ok(cssSrc.indexOf('tut-hint-fade') >= 0 && /@keyframes tut-hint-fade/.test(cssSrc),
+    '淡出 keyframes 在场');
+  assert.ok(/prefers-reduced-motion[^{]*\{\s*\.tut-hint\s*\{\s*animation:\s*none/.test(cssSrc),
+    'reduced-motion 降级在场');
+});
+
 test('D2 重看引导：dev 抽屉 reset 回首启并按当前相补位（区别 off）', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], tut: 'done' });
   dom.findButton(ui, '结算明细').click();                        // 开 dev 抽屉
