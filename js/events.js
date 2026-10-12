@@ -5,14 +5,77 @@
     var G = root.Game;
     function cfg() { return G.data.config; }
     function bucket(name) { return G.data[name] || []; }
+    // ── 规范五条 · #4：事件继承（CDDA copy-from 同型，调研 §9 [19]）───────────────────
+    // 事件带 `extends:'<parentId>'` ⇒ 以父条目为基底深合并：子覆盖同名键、纯对象递归合
+    // （when/scene/where 可只写差异位）、数组与 choices 整组覆盖不拼接、归一产物删 extends 键。
+    // 纪律：零 rng、零共享数据改写（子事件产出**新对象**，父条目与原桶逐字节不动）；
+    // 无 extends 者**返回原引用** ⇒ 现网（零 extends 使用者）抽序与身份面旧行为不变。
+    // 悬空父 id / 链成环 ⇒ extends 视为无操作、原样返回（装配期抛错会炸掉整局抽事件）。
+    // memo 只在单次 pool() 调用内生效：测试会就地 data.eventsMain.push(...)，跨调用缓存读脏快照。
+    // 覆盖面＝pool() 的全部读者（firstTier/ambientPick/gated/checker/coverage）；
+    // **seedMainline 读原桶不读 pool**（它判 onceFlag/when.week，继承子若改这两位在注入面暂不生效）——
+    // 现网无 extends 使用者，改读面会动 seedMainline 既有钉测，故该接线与内容批次同归 P5。
+    function isPlainObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+    function mergeInto(base, over) {
+      var out = {}, i;
+      for (i in base) if (Object.prototype.hasOwnProperty.call(base, i)) out[i] = base[i];
+      for (i in over) if (Object.prototype.hasOwnProperty.call(over, i)) {
+        var b = base[i], o = over[i];
+        out[i] = (isPlainObj(b) && isPlainObj(o)) ? mergeInto(b, o) : o;
+      }
+      delete out.extends;                       // 归一形态：再解析一次结果不变（幂等）
+      return out;
+    }
+    function resolveExtends(list) {
+      var own = Object.prototype.hasOwnProperty;
+      var byId = {}, i, e;
+      for (i = 0; i < list.length; i++) {
+        e = list[i];
+        if (e && typeof e.id === 'string' && !own.call(byId, e.id)) byId[e.id] = e;
+      }
+      // 环检测：沿 extends 链走，重复访问即成环 ⇒ 环及其下游一律把 extends 当无操作（原样返回）。
+      // 悬空父 id（byId 查无）同样无操作——装配期抛错会炸掉整局抽事件，故只容忍不报错。
+      function cyclic(entry) {
+        var chain = [], cur = entry, guard = 0;
+        while (cur && typeof cur.extends === 'string' && cur.extends) {
+          if (chain.indexOf(cur) >= 0) return true;
+          chain.push(cur);
+          cur = byId[cur.extends];
+          if (++guard > list.length) return true;     // 双保险：绝不无限循环
+        }
+        return false;
+      }
+      // memo 按**对象身份**记忆（不用 id 键：重复 id 的条目在 dup-id 违例下仍须各自解析）；
+      // 只在单次 pool() 调用内有效，不跨调用缓存（测试会就地 data.eventsMain.push(...)）。
+      var memoSrc = [], memoOut = [];
+      function resolve(entry) {
+        if (!entry || typeof entry.extends !== 'string' || !entry.extends) return entry;
+        var at = memoSrc.indexOf(entry);
+        if (at >= 0) return memoOut[at];
+        var out = entry;
+        if (!cyclic(entry)) {
+          var parent = byId[entry.extends];
+          if (parent) {
+            var p = resolve(parent);
+            out = isPlainObj(p) ? mergeInto(p, entry) : entry;
+          }
+        }
+        memoSrc.push(entry); memoOut.push(out);
+        return out;
+      }
+      var resolved = list.slice();
+      for (i = 0; i < list.length; i++) resolved[i] = resolve(list[i]);
+      return resolved;
+    }
     function pool() {
       // P3c W4 文本波：eventsSocial（data/events/social.js，社交个人线 + 通用校园事件）
       // 追加在**末位**——抽序纪律：firstTier(['main','scripted']) 按数组序先到先得，
       // 本桶内 layer:'ambient' 的通用条目只经 ambientPick、layer:'npc' 的个人线条目只走
       // npc 层（main/scripted 之后、ambient 之前），故末位并入不抢任何既有事件的段位，
       // 现网抽序逐字节不变（桶缺席时 bucket() 回 []，旧 vm 清单零副作用）。
-      return bucket('scripted').concat(bucket('eventsMain'), bucket('ambient'),
-                                       bucket('eventsSocial'));
+      // 继承归一（#4）在 concat 之后、任何消费面之前一次完成：桶序与段位语义不变。
+      return resolveExtends(bucket('scripted').concat(bucket('eventsMain'), bucket('ambient'),
+                                       bucket('eventsSocial')));
     }
     function consumed(state, ev) {
       // R-P2-6a 闭环(Task 7,处方 (a) 收敛式):门只认 consumedEvents 成员资格,
@@ -206,7 +269,9 @@
                  onWeekEnd: onWeekEnd, eligible: eligible, seedMainline: seedMainline,
                  onceFlag: onceFlag,   // 终审 I3：once 位形判定单源，scenes.consume 改调
                  // brief Produces 面：供测试直接注入候选的 ambient 抽样入口
-                 __ambientPick: ambientPick };
+                 __ambientPick: ambientPick,
+                 // 规范五条 #4 面：继承解析器（pool() 内部同一函数，供钉测直取装配语义）
+                 __resolveExtends: resolveExtends };
   }
   root.Game = root.Game || {};
   boot();

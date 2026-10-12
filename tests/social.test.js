@@ -59,8 +59,11 @@ test('A4 数据契约：npcs 建档条目——id 唯一、正式姓名（非占
 test('social: 阈值逐级连跳，阶段≥3 被关键事件 flag 闸停（曝光刷不出暧昧）', () => {
   const s = S();
   G.effects.apply(s, [{ addAffection: ['npc_lin', 30] }]);   // 好感过 1/2 阈值、未到 3 的 48
+  // P3d W5a 闭环具名调整：effects.addAffection 现顺势自动推阶（覆盖率波），
+  // 显式 advance 由「0→2」变幂等「2→2」——连跳与 flag 闸语义全保留。
+  assert.strictEqual(G.social.stageOf(s, 'npc_lin'), 2, 'effect 后已在阶段 2');
   let r = G.social.advance(s, 'npc_lin');
-  assert.strictEqual(r.from, 0);
+  assert.strictEqual(r.from, 2);
   assert.strictEqual(r.to, 2);
   assert.ok(/好感 30 < 阈值 48/.test(r.stoppedReason), '停在 2：' + r.stoppedReason);
   s.npcRelations.npc_lin.affection = 50;                      // 好感够 3 但无关键事件

@@ -52,6 +52,10 @@
           var fc = cfg().AFFECTION_CAP;
           var r = rel(state, a.addAffection[0]);
           r.affection = clamp(r.affection + a.addAffection[1], fc[0], fc[1]);
+          // P3d W5a 覆盖率波：好感变动后顺势推阶（social.advance 幂等零抽样，同
+          // appointments.onSettle 挂点口径）——此前推阶只由预约兑现触发，事件面
+          // addAffection 攒的好感永不升段 ⇒ 18 条 npcGate 个人线事件不可达（tools/coverage.js 实证）。
+          if (G.social && G.social.advance) G.social.advance(state, a.addAffection[0]);
         } else if (a.addScore) {
           // P3a D-P3a-9：{addScore:[courseId, delta]} → courseGrades[cid].bonus 累加。
           // 出分前只攒 bonus；exams.settleExam 消费后置终值。坏课程 id 必抛（原子全集纪律）。

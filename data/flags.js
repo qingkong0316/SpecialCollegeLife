@@ -1,0 +1,252 @@
+// data/flags.js — 全仓 flag 键注册表（规范五条 · #3 · 2026-10-13）
+// 依据：docs/DEEP_RESEARCH_同类游戏开发逻辑规范.md §2/§6（Yarn `<<declare>>` 声明表纪律 [9]）；
+//   mini-spec：docs/superpowers/specs/2026-10-13-flag-registry-design.md
+// 定位：**声明表，不是运行期强制**。本文件无消费方装载（index.html 不接线，P5 若要
+//   运行时校验再一次性接）；唯一消费者=tests/flags-registry.test.js（读侧对账 + 查重 + 形制）。
+// 口径：`state.flags` 的布尔痕迹键全量——data/events/*.js 的 flag/setFlag 写入面 176 键
+//   逐条一行（写方=置位的事件与选项，读方=消费该键的 when.flags 或引擎闸，语义=痕迹代表什么）；
+//   动态命名族（引擎拼键）走 patterns。
+// 不收录：state.consumedEvents / state.recentEvents（事件消费表与冷却环，不是 flag 面）。
+(function (root) {
+  'use strict';
+  function F(key, writer, reader, note) {
+    return { key: key, writer: writer, reader: reader, note: note };
+  }
+  // ── 主线事件（data/events/main.js：mn-001 班会 + mn-002 选课指导周）────────────────
+  var entries = [
+    F('attended_orientation', 'mn-001 选1「去班会」', '—（预留：防骗/宣讲后续内容位）',
+      '开学第一周班会到场，听过选课与防骗宣讲'),
+    F('skipped_orientation', 'mn-001 选2「翘了，先研究选课」', '—（预留）',
+      '翘掉班会（stress+5 的同一分支），宣讲内容错过'),
+    F('guide_followed', 'mn-002 选1「按帖主清单排投注」', '—（预留：抢关结果复盘文案位）',
+      '抢课照教程帖清单排投注'),
+    F('guide_own', 'mn-002 选2「关掉帖子，按自己感觉来」', '—（预留）',
+      '抢课不信帖子、只凭自己的感觉'),
+
+    // ── scripted 通用校园（data/events/scripted.js sc-001…sc-010）──────────────────
+    F('guilt_makeup', 'sc-001 选1「恶补到吐」', '—', '翘课愧疚→硬把四十页看下去'),
+    F('guilt_treat', 'sc-001 选2「点杯奶茶压一压」', '—', '愧疚用奶茶对冲（"情绪理财"）'),
+    F('guilt_sleep', 'sc-001 选3「直接睡觉，什么也不想」', '—', '愧疚靠睡觉扛过去'),
+    F('tea_joined', 'sc-002 选1「去」', '—', '奶茶局全勤（钱-25/stress-6）'),
+    F('tea_skipped', 'sc-002 选2「谎称有自习，溜了」', '—', '撒谎躲掉奶茶局（stress+2）'),
+    F('tea_half', 'sc-002 选3「去，但只坐半小时」', '—', '奶茶局只坐半小时就走'),
+    F('seat_taken', 'sc-003 选1「把包挪走，自己坐下」', '—', '长期占座的包被挪走，自己坐下'),
+    F('seat_patience', 'sc-003 选2「礼貌地等一等」', '—', '在楼梯间等回位，小事当场化解'),
+    F('seat_24h', 'sc-003 选3「转身去 24h 自习区」', '—', '不抢位，转去 lib24'),
+    F('tutor_prepared', 'sc-004 选1「按准备的提纲认真讲」', '—', '家教首课按提纲从定义讲起'),
+    F('tutor_diagnose', 'sc-004 选2（诊断孩子卡点）', '—', '家教首课先查孩子卡在哪'),
+    F('tutor_finish_it', 'sc-004 选3（赶进度讲完）', '—', '家教首课只把内容灌完'),
+    F('wall_card', 'sc-006 选1「读完第二遍，走人」', '—', '招新柱上的表白墙卡片读完全文'),
+    F('wall_skipped', 'sc-007 选2「关掉，背三个单词」', '—', '睡前表白墙没刷下去，去背单词'),
+    F('plan_shared', 'sc-008 选1「把真实计划摆出来」', '—', '辅导员办公室摊开期中真实计划'),
+    F('plan_vague', 'sc-008 选2「口头表态会调整」', '—', '在辅导员面前口头表态但不落实'),
+    F('plan_silent', 'sc-008 选3「不说话，一直点头」', '—', '辅导员谈话全程沉默点头'),
+    F('lab_stayed', 'sc-009 选1「帮调到会为止」', 'so-keyevt_npc_chen_3（when.flags）',
+      '实验楼陪陈屿把仪器调到会（陈屿关键事件前置）'),
+    F('lab_note', 'sc-009 选2「记笔记，带回宿舍查手册」', '—', '实验问题抄下来回宿舍自查'),
+    F('lab_left', 'sc-009 选3「先撤」', '—', '九点半实验没调完就先走'),
+    F('club_joined', 'sc-010 选1「认真填一个部门」', 'so-keyevt_npc_lin_3（when.flags）',
+      '社团活动中心填了部门表（林知遥线入口）'),
+    F('club_contacts', 'sc-010 选2「只扫码加群」', '—', '只加群不填表，留了联系方式'),
+    F('club_pass', 'sc-010 选3「笑笑走开」', '—', '招新摊一个没停，直接走开'),
+    F('gate_sprint', 'sc-005 选1「冲刺，把这一圈跑完」', '—', '门禁倒计时前跑完最后一圈'),
+    F('gate_sideway', 'sc-005 选2「绕侧门，慢慢走回」', '—', '绕侧门回宿舍，卡不上门禁'),
+    F('gate_chat', 'sc-005 选3「停下来跟保安聊两句」', '—', '校门口与保安搭了两句话'),
+
+    // ── 随堂知识点（sc-k-<cid> 写入 ⇒ 该课考试选项4「把随堂那张清单掏出来」解锁，+6 分档）─
+    F('knowledge_math', 'sc-k-math（随堂抽查）', 'mn-exam-mid/final-math 选4', '高等数学随堂清单到手'),
+    F('knowledge_phys', 'sc-k-phys（随堂抽查）', 'mn-exam-mid/final-phys 选4', '大学物理随堂清单到手'),
+    F('knowledge_cs', 'sc-k-cs（随堂抽查）', 'mn-exam-mid/final-cs 选4', '程序设计随堂清单到手'),
+    F('knowledge_eng', 'sc-k-eng（随堂抽查）', 'mn-exam-mid/final-eng 选4', '大学英语随堂清单到手'),
+    F('knowledge_lab', 'sc-k-lab（随堂抽查）', 'mn-exam-mid/final-lab 选4', '物理实验随堂清单到手'),
+    F('knowledge_elec', 'sc-k-elec（随堂抽查）', 'mn-exam-mid/final-elec 选4', '电路实验随堂清单到手'),
+    F('knowledge_seminar', 'sc-k-seminar（随堂抽查）', 'mn-exam-mid/final-seminar 选4', '通识讲座随堂清单到手'),
+    F('knowledge_art', 'sc-k-art（随堂抽查）', 'mn-exam-mid/final-art 选4', '艺术鉴赏随堂清单到手'),
+    F('knowledge_stats', 'sc-k-stats（随堂抽查）', 'mn-exam-mid/final-stats 选4', '概率统计随堂清单到手'),
+    F('knowledge_psycho', 'sc-k-psycho（随堂抽查）', 'mn-exam-mid/final-psycho 选4', '普通心理学随堂清单到手'),
+    F('knowledge_econs', 'sc-k-econs（随堂抽查）', 'mn-exam-mid/final-econs 选4', '经济学原理随堂清单到手'),
+    F('knowledge_writing', 'sc-k-writing（随堂抽查）', 'mn-exam-mid/final-writing 选4', '大学写作随堂清单到手'),
+    F('knowledge_photo', 'sc-k-photo（随堂抽查）', 'mn-exam-mid/final-photo 选4', '摄影基础随堂清单到手'),
+    F('knowledge_history', 'sc-k-history（随堂抽查）', 'mn-exam-mid/final-history 选4', '中国近代史随堂清单到手'),
+    F('knowledge_ideolog', 'sc-k-ideolog（随堂抽查）', 'mn-exam-mid/final-ideolog 选4', '思想政治随堂清单到手'),
+    F('knowledge_pe', 'sc-k-pe（随堂抽查）', 'mn-exam-mid/final-pe 选4', '体育随堂清单到手'),
+    F('knowledge_mil', 'sc-k-mil（随堂抽查）', 'mn-exam-mid/final-mil 选4', '军事理论随堂清单到手'),
+    F('knowledge_csadv', 'sc-k-csadv（随堂抽查）', 'mn-exam-mid/final-csadv 选4', '程序设计（进阶）随堂清单到手'),
+    F('knowledge_ds_w', 'sc-k-ds_w（随堂抽查）', 'mn-exam-mid/final-ds_w 选4', '数据结构（王教授班）随堂清单到手'),
+    F('knowledge_ds_l', 'sc-k-ds_l（随堂抽查）', 'mn-exam-mid/final-ds_l 选4', '数据结构（李副教授班）随堂清单到手'),
+    F('knowledge_comp', 'sc-k-comp（随堂抽查）', 'mn-exam-mid/final-comp 选4', '编译原理随堂清单到手'),
+    F('knowledge_dist', 'sc-k-dist（随堂抽查）', 'mn-exam-mid/final-dist 选4', '分布式系统随堂清单到手'),
+    F('knowledge_ml', 'sc-k-ml（随堂抽查）', 'mn-exam-mid/final-ml 选4', '机器学习导论随堂清单到手'),
+
+    // ── ambient 池（data/events/ambient.js：期末周校医院 2 条）───────────────────────
+    F('clinic_listen', 'amb-001 选1「听完这一章再走」', '—', '输液室把专业课录音听完，重点记在病历背面'),
+    F('clinic_leave_early', 'amb-001 选2「拔掉针，回宿舍背书」', '—', '输液未结束就签提前离院'),
+    F('clinic_pamphlet', 'amb-002 选1「把宣教册看完」', '—', '读完健康宣教册，撕下考前焦虑那页'),
+    F('clinic_throat_candy', 'amb-002 选2「顺便买盒润喉糖」', '—', '候诊时去隔壁药房买了润喉糖'),
+
+    // ── 通用校园 ambient 14 条（data/events/social.js 的 ge-* 桶）────────────────────
+    F('fair_form_filled', 'ge-club-fair 选1', '—', '社团招新摊填了报名表'),
+    F('fair_group_only', 'ge-club-fair 选2', '—', '招新只扫码进大群，没填表'),
+    F('fair_walked_past', 'ge-club-fair 选3', '—', '招新摊前走过去了，什么都没停'),
+    F('all_night_stayed', 'ge-allnight-lib 选1', '—', '通宵区熬到闭馆'),
+    F('all_night_quit', 'ge-allnight-lib 选2', '—', '通宵到一半先撤'),
+    F('all_night_hall_nap', 'ge-allnight-lib 选3', '—', '通宵后在大厅趴了片刻'),
+    F('meal_taken_away', 'ge-canteen-window 选1', '—', '食堂窗口打包带走'),
+    F('new_window_tried', 'ge-canteen-window 选2', '—', '试了没吃过的窗口'),
+    F('old_window_kept', 'ge-canteen-window 选3', '—', '照旧排常去的那个窗口'),
+    F('lake_full_loop', 'ge-lake-walk 选1', '—', '湖/草坪走完一整圈'),
+    F('lake_bench_ten', 'ge-lake-walk 选2', '—', '湖边长椅坐了十分钟'),
+    F('lake_turned_back', 'ge-lake-walk 选3', '—', '走了一半折返'),
+    F('rain_bought_umbrella', 'ge-rain 选1', '—', '下雨买了把伞'),
+    F('rain_ran_through', 'ge-rain 选2', '—', '没买伞，直接淋着跑过去'),
+    F('rain_waited_out', 'ge-rain 选3', '—', '屋檐下等雨停'),
+    F('exam_week_witnessed', 'ge-exam-week 选1', '—', '考试周在自习区见证了全员熬夜'),
+    F('exam_week_river_break', 'ge-exam-week 选2', '—', '考试周中午到河边/草坪透气'),
+    F('exam_week_thin_first', 'ge-exam-week 选3', '—', '考试周先把复习量压薄'),
+    F('express_queued_through', 'ge-express-queue 选1', '—', '快递点排队排到底'),
+    F('express_paid_runner', 'ge-express-queue 选2', '—', '花钱找代取跑腿'),
+    F('express_returned_item', 'ge-express-queue 选3', '—', '顺手把不合意的件退回'),
+    F('field_ran_two', 'ge-field-night 选1', '—', '夜操场跑了两圈'),
+    F('field_stands_listened', 'ge-field-night 选2', '—', '站在操场听社团/吉他那头的声音'),
+    F('field_headphones_walk', 'ge-field-night 选3', '—', '戴耳机绕场走一圈'),
+    F('tea_shared_two', 'ge-tea-shop 选1', '—', '奶茶店请了别人一杯（两杯一起买）'),
+    F('tea_cheaper_cup', 'ge-tea-shop 选2', '—', '只点最便宜的那杯'),
+    F('tea_skipped_purchase', 'ge-tea-shop 选3', '—', '排到队又没买'),
+    F('lecture_asked_once', 'ge-lecture 选1', '—', '通识讲座提问问了一次'),
+    F('lecture_signed_off', 'ge-lecture 选2', '—', '讲座签到后走人'),
+    F('lecture_left_backdoor', 'ge-lecture 选3', '—', '讲座从后门提前溜'),
+    F('clinic_treated', 'ge-clinic 选1', '—', '校医院按流程看完处理'),
+    F('clinic_note_got', 'ge-clinic 选2', '—', '看完顺手拿到了病历/医嘱要点'),
+    F('clinic_walked_off', 'ge-clinic 选3', '—', '排队排到一半走了'),
+    F('lost_notice_posted', 'ge-lost-found 选1', '—', '失物处贴了启事'),
+    F('lost_page_taken', 'ge-lost-found 选2', '—', '撕下失物清单那一页留着'),
+    F('lost_umbrella_used', 'ge-lost-found 选3', '—', '领回了那把无人认领的伞'),
+    F('mart_full_cart', 'ge-supermarket 选1', '—', '小卖部买了一整车'),
+    F('mart_bag_shared', 'ge-supermarket 选2', '—', '把袋子分给同楼的人'),
+    F('mart_items_returned', 'ge-supermarket 选3', '—', '买到的东西又退回去了'),
+    F('final_slept_first', 'ge-final-night 选1', '—', '期末夜先睡，把最难的留到早上'),
+    F('final_whiteboard_reply', 'ge-final-night 选2', '—', '在白板/易拉板上写完答案再走'),
+    F('final_seat_given', 'ge-final-night 选3', '—', '把自习位让给别人'),
+
+    // ── NPC 个人线：林知遥（npc_lin，学姐·社团社长）─────────────────────────────────
+    F('lin_booth_held', 'so-lin-01 选1', '—', '帮林知遥按住招新摊子'),
+    F('lin_qr_only', 'so-lin-01 选2', '—', '只扫码，摊子没停'),
+    F('lin_roster', 'so-lin-01 选3', '—', '在通讯社名单上留下了名字'),
+    F('lin_proof', 'so-lin-02 选1', '—', '给林知遥交了稿/证据，她被编辑问住时你有材料'),
+    F('lin_quiet_share', 'so-lin-02 选2', '—', '安静地把资料分给她'),
+    F('lin_warm_cup', 'so-lin-02 选3', '—', '递过去一杯热的'),
+    F('lin_asked_back', 'so-lin-11 选1', '—', '林知遥反过来问了你一件事'),
+    F('lin_first_draft', 'so-lin-11 选2', '—', '你的第一稿交了出去'),
+    F('lin_quiet_work', 'so-lin-11 选3', '—', '不聊天，只一起干活'),
+    F('lin_left_table', 'so-lin-12 选1', '—', '饭桌还没收你就先离席'),
+    F('lin_lunch_table', 'so-lin-12 选2', '—', '和她同桌吃了顿午饭'),
+    F('lin_remembered_you', 'so-lin-12 选3', '—', '她记得你（名字/习惯被记住的痕迹）'),
+    F('lin_deadline_known', 'so-lin-21 选1', '—', '你知道了她某个截稿日'),
+    F('lin_nap_note', 'so-lin-21 选2', '—', '给她留了张"先去睡"的条'),
+    F('lin_shelf_help', 'so-lin-21 选3', '—', '在图书馆帮她搬/归过架'),
+    F('lin_key_first', 'so-keyevt_npc_lin_3 选1', '—', '关键事件：你先开口'),
+    F('lin_key_late', 'so-keyevt_npc_lin_3 选2', '—', '关键事件：你说晚了'),
+    F('lin_key_why', 'so-keyevt_npc_lin_3 选3', '—', '关键事件：问了"为什么"'),
+    F('lin_card_asked', 'so-keyevt_npc_lin_4 选1', '—', '卡片事件：你当面问清'),
+    F('lin_card_signed', 'so-keyevt_npc_lin_4 选2', '—', '卡片事件：你签了名'),
+    F('lin_card_silent', 'so-keyevt_npc_lin_4 选3', '—', '卡片事件：你什么都没说'),
+
+    // ── NPC 个人线：赵一鸣（npc_zhao，室友·同班）────────────────────────────────────
+    F('zhao_door_plate', 'so-zhao-01 选1', '—', '和赵一鸣确认了宿舍门牌'),
+    F('zhao_luggage', 'so-zhao-01 选2', '—', '行李那事你搭了手'),
+    F('zhao_own_carry', 'so-zhao-01 选3', '—', '自己的行李自己扛'),
+    F('zhao_noodle_treated', 'so-zhao-11 选1', '—', '赵一鸣请你吃了面'),
+    F('zhao_noodle_refused', 'so-zhao-11 选2', '—', '那碗面你推掉了'),
+    F('zhao_owes_attendance', 'so-zhao-11 选3', '—', '他记着你一次缺勤（信息差把柄）'),
+    F('zhao_boxes_split', 'so-zhao-12 选1', '—', '快递箱和他分着搬'),
+    F('zhao_carried_alone', 'so-zhao-12 选2', '—', '箱子你一个人搬完了'),
+    F('zhao_named_your_box', 'so-zhao-12 选3', '—', '他在你箱子上写了名字'),
+    F('zhao_timetable', 'so-zhao-21 选1', '—', '你拿到了他的课表'),
+    F('zhao_phone_witness', 'so-zhao-21 选2', '—', '他那通电话你听见了（目击内容）'),
+    F('zhao_sprinted_off', 'so-zhao-21 选3', '—', '他撂下你先跑了'),
+    F('zhao_cut_in', 'so-keyevt_npc_zhao_3 选1', '—', '关键事件：你打断了他'),
+    F('zhao_pretended', 'so-keyevt_npc_zhao_3 选2', '—', '关键事件：你装作没听见'),
+    F('zhao_stayed_still', 'so-keyevt_npc_zhao_3 选3', '—', '关键事件：你原地没动'),
+    F('zhao_rollcall_taken', 'so-keyevt_npc_zhao_4 选1', '—', '点名事件：你替他答了到'),
+    F('zhao_rollcall_blurred', 'so-keyevt_npc_zhao_4 选2', '—', '点名事件：你含糊带过'),
+    F('zhao_rollcall_silent', 'so-keyevt_npc_zhao_4 选3', '—', '点名事件：你一声没出'),
+
+    // ── NPC 个人线：陈屿（npc_chen，实验搭档·同班）───────────────────────────────────
+    F('chen_own_try', 'so-chen-01 选1', '—', '实验你先让他自己试'),
+    F('chen_sheet_borrowed', 'so-chen-01 选2', '—', '他借看了你的数据单'),
+    F('chen_three_ways', 'so-chen-01 选3', '—', '同一个数你们对算了三种方法'),
+    F('chen_asking_why', 'so-chen-11 选1', '—', '陈屿开始问"为什么"'),
+    F('chen_format_fixed', 'so-chen-11 选2', '—', '报告格式你帮他把了关'),
+    F('chen_water_given', 'so-chen-11 选3', '—', '你递了水过去'),
+    F('chen_data_aligned', 'so-chen-21 选1', '—', '你和他的数据终于对上'),
+    F('chen_left_early', 'so-chen-21 选2', '—', '实验他先走了'),
+    F('chen_own_fault_said', 'so-chen-21 选3', '—', '他把责任归到自己身上说了口'),
+    F('chen_half_frame', 'so-keyevt_npc_chen_3 选1', '—', '关键事件：画面只讲了一半'),
+    F('chen_hours_asked', 'so-keyevt_npc_chen_3 选2', '—', '关键事件：他问你花了多少小时'),
+    F('chen_night_stayed', 'so-keyevt_npc_chen_3 选3', '—', '关键事件：夜里你留在实验楼'),
+    F('chen_coat_morning', 'so-keyevt_npc_chen_4 选1', '—', '外套事件：早上他给了外套'),
+    F('chen_finished_line', 'so-keyevt_npc_chen_4 选2', '—', '线让他接完了（关键事件的收尾分支）'),
+    F('chen_woke_first', 'so-keyevt_npc_chen_4 选3', '—', '关键事件：他先到/先醒'),
+
+    // ── NPC 个人线：小满（npc_xiaoman，奶茶店兼职生）────────────────────────────────
+    F('xm_regular', 'so-xm-01 选1', '—', '成了小满店里的常客'),
+    F('xm_switched_order', 'so-xm-01 选2', '—', '你换了单子（她记住了这点）'),
+    F('xm_takeaway_only', 'so-xm-01 选3', '—', '只带走，不在店里坐'),
+    F('xm_cookie_back', 'so-xm-11 选1', '—', '她退了你一块饼干/小费'),
+    F('xm_paid_the_cookie', 'so-xm-11 选2', '—', '那饼干你付了钱'),
+    F('xm_stayed_one_cup', 'so-xm-11 选3', '—', '一杯坐到店里打烊前'),
+    F('xm_asked_wage', 'so-xm-21 选1', '—', '你问了她时薪'),
+    F('xm_bought_the_table', 'so-xm-21 选2', '—', '你把那张桌子"买"了下来'),
+    F('xm_one_cup_only', 'so-xm-21 选3', 'so-keyevt_npc_xiaoman_3（when.flags）',
+      '只点一杯占座到底（小满关键事件前置）'),
+    F('xm_asked_price', 'so-keyevt_npc_xiaoman_3 选1', '—', '关键事件：你问了定价'),
+    F('xm_booked_by_table', 'so-keyevt_npc_xiaoman_3 选2', '—', '关键事件：她按桌子给你留位'),
+    F('xm_stayed_without_table', 'so-keyevt_npc_xiaoman_3 选3', '—', '关键事件：没位子你也留下了'),
+    F('xm_stay_question', 'so-keyevt_npc_xiaoman_4 选1', '—', '她问了"你为什么来"'),
+    F('xm_table_photo', 'so-keyevt_npc_xiaoman_4 选2', '—', '那张桌子拍了照'),
+    F('xm_whole_day', 'so-keyevt_npc_xiaoman_4 选3', '—', '你看着她上了一整天班'),
+
+    // ── 个人线关键事件 flag 的字面量位（同时也是 so-keyevt_*_4 的 when.flags 读面）──
+    F('keyevt_npc_lin_3', 'so-keyevt_npc_lin_3（三个分支同写）',
+      'so-keyevt_npc_lin_4（when.flags）+ js/social.js:40 阶段 3 闸', '林知遥暧昧段关键事件已发生'),
+    F('keyevt_npc_lin_4', 'so-keyevt_npc_lin_4（三个分支同写）', '—（阶段 4 闸读同族）',
+      '林知遥在一起段关键事件已发生'),
+    F('keyevt_npc_zhao_3', 'so-keyevt_npc_zhao_3（三个分支同写）',
+      'so-keyevt_npc_zhao_4（when.flags）+ js/social.js:40 阶段 3 闸', '赵一鸣冲突段关键事件已发生'),
+    F('keyevt_npc_zhao_4', 'so-keyevt_npc_zhao_4（三个分支同写）', '—（阶段 4 闸读同族）',
+      '赵一鸣和解段关键事件已发生'),
+    F('keyevt_npc_chen_3', 'so-keyevt_npc_chen_3（三个分支同写）',
+      'so-keyevt_npc_chen_4（when.flags）+ js/social.js:40 阶段 3 闸', '陈屿暧昧段关键事件已发生'),
+    F('keyevt_npc_chen_4', 'so-keyevt_npc_chen_4（三个分支同写）', '—（阶段 4 闸读同族）',
+      '陈屿在一起段关键事件已发生'),
+    F('keyevt_npc_xiaoman_3', 'so-keyevt_npc_xiaoman_3（三个分支同写）',
+      'so-keyevt_npc_xiaoman_4（when.flags）+ js/social.js:40 阶段 3 闸', '小满暧昧段关键事件已发生'),
+    F('keyevt_npc_xiaoman_4', 'so-keyevt_npc_xiaoman_4（三个分支同写）', '—（阶段 4 闸读同族）',
+      '小满在一起段关键事件已发生'),
+
+    // ── 引擎侧异质键 ───────────────────────────────────────────────────────────────
+    F('ui', 'js/ui.js:66（建档）/:687（读档兜底）', 'js/ui.js:154/156/741（打字速度循环）',
+      '唯一非布尔痕迹键：值是 {speed} 设置对象，随档序列化，P5 写方校验须按值形分支')
+  ];
+
+  // ── 动态命名族（引擎拼键，entries 收不下）─────────────────────────────────────────
+  // prefix 语义：裸名前缀匹配（when.flags 的 !取反在读侧已剥）。
+  var patterns = [
+    { prefix: 'keyevt_', writer: '内容批次事件（现网字面量位见 entries 的 keyevt_npc_*_3/4）',
+      reader: 'js/social.js:40（stage≥3 双闸）+ so-keyevt_*_4 的 when.flags',
+      note: '个人线关键事件命名空间：keyevt_<npcId>_<stage>，被动曝光刷不出暧昧及以上（§7.2/§7.3）' },
+    { prefix: 'broke_promise_', writer: 'js/appointments.js:83（爽约支）',
+      reader: '—（§10.4 摩擦事件预留位，内容批次消费）',
+      note: '对某人爽过一次：broke_promise_<npcId>' },
+    { prefix: 'ident_', writer: '—（P4 自我维内容批次待填）',
+      reader: 'js/endings.js:44 selfScore（前缀计数，每枚 +10）',
+      note: '自我认同痕迹族：结局「自我」维的显式计数面' },
+    { prefix: 'candid_', writer: '—（P4 自我维内容批次待填）',
+      reader: 'js/endings.js:44 selfScore（同上计数）',
+      note: '率真/自曝痕迹族：与 ident_ 同计，内容面区分两种姿态' }
+  ];
+
+  root.Game = root.Game || {};
+  root.Game.data = root.Game.data || {};
+  root.Game.data.flagRegistry = { entries: entries, patterns: patterns };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
