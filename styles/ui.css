@@ -229,35 +229,41 @@ body.theme-dark .scene-lines { background: rgba(22, 30, 44, .88); color: #eef2f7
   border-radius: 12px; min-height: 44px; text-align: left; padding: 8px 14px; }
 body.theme-dark .scene .choices button { background: rgba(22, 30, 44, .88); color: #eef2f7; }
 
-/* ---- P3d W3 大地图：CSS 定位校园示意 + 头像 + 信念徽章 + 预约环 + 结算浮条 ---- */
-.map-grid { position: relative; height: 62vh; min-height: 380px; overflow: hidden;
-  border-radius: 14px; background: linear-gradient(160deg, #f3ecdc 0%, #e9dfc9 60%, #e2d6bd 100%);
-  box-shadow: inset 0 0 0 1px rgba(43, 60, 74, .12), 0 10px 28px rgba(20, 30, 44, .18); }
+/* ---- P3d W3 大地图：CSS 定位校园示意 + 头像 + 信念徽章 + 预约环 + 结算浮条 ----
+   修复环（审后严重#1/#3）：壳 .map-grid 滚动、内壳 .map-canvas min-width 660 保距；
+   配色全走 token（theme-dark 自动反转可读）；far 用 --muted 且作用域锁 .loc。 */
+.map-grid { position: relative; height: 62vh; min-height: 380px; overflow: auto;
+  border-radius: 14px; box-shadow: inset 0 0 0 1px rgba(43, 60, 74, .12), 0 10px 28px rgba(20, 30, 44, .18); }
+.map-canvas { position: relative; min-width: 660px; height: 100%; min-height: 560px;
+  background: linear-gradient(160deg, var(--bg) 0%, var(--panel) 100%); }
 .map-river { position: absolute; z-index: 1; left: 46%; top: -6%; width: 9%; height: 118%;
   background: linear-gradient(90deg, rgba(122, 168, 178, .55), rgba(154, 196, 204, .75));
   transform: rotate(14deg); border-radius: 46% 54% 50% 50% / 12%; opacity: .8; }
 .map-road-h { position: absolute; z-index: 1; left: 0; right: 0; top: 50%; height: 5px;
-  background: rgba(255, 252, 244, .8); box-shadow: 0 0 0 1px rgba(43, 60, 74, .08); }
+  background: var(--panel-2); box-shadow: 0 0 0 1px rgba(43, 60, 74, .08); }
 .map-road-v { position: absolute; z-index: 1; top: 0; bottom: 0; left: 27%; width: 5px;
-  background: rgba(255, 252, 244, .8); box-shadow: 0 0 0 1px rgba(43, 60, 74, .08); }
+  background: var(--panel-2); box-shadow: 0 0 0 1px rgba(43, 60, 74, .08); }
 .map-district { position: absolute; z-index: 2; border-radius: 12px;
-  background: rgba(250, 245, 235, .5); border: 1px dashed rgba(43, 60, 74, .25); }
+  background: var(--panel); border: 1px dashed var(--off); }
 .district-label { position: absolute; top: 3px; left: 7px; font-size: .68rem;
-  color: rgba(43, 60, 74, .62); letter-spacing: .14em; }
-button.loc { position: absolute; z-index: 3; transform: translate(-50%, -50%);
-  min-width: 0; min-height: 0; padding: 3px 7px; font-size: .7rem; line-height: 1.25;
-  border-radius: 10px; border: 1px solid rgba(43, 60, 74, .35);
-  background: rgba(250, 245, 235, .92); color: var(--fg);
+  color: var(--muted); letter-spacing: .14em; }
+.map-locs { position: absolute; inset: 0; z-index: 3; }
+button.loc { position: absolute; transform: translate(-50%, -50%);
+  min-width: 0; min-height: 36px; padding: 3px 8px; font-size: .7rem; line-height: 1.25;
+  border-radius: 10px; border: 1px solid var(--off);
+  background: var(--panel-2); color: var(--fg);
+  white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis;
   box-shadow: 0 2px 6px rgba(20, 30, 44, .16); }
-button.loc:disabled { opacity: .38; }
-button.loc.here { border-color: var(--gold); background: var(--gold); color: #2b2417;
+button.loc.far { color: var(--muted); opacity: .55; }
+button.loc.here { border-color: var(--gold); background: var(--gold); color: var(--bg);
   font-weight: 700; box-shadow: 0 0 0 3px rgba(197, 164, 76, .35), 0 2px 8px rgba(20, 30, 44, .3); }
 .npc-badge { position: absolute; right: -7px; top: -7px; min-width: 16px; height: 16px;
-  border-radius: 50%; background: var(--teal, #2b3c4a); color: #f6f1e6; font-size: .58rem;
-  line-height: 16px; text-align: center; border: 1px dashed rgba(246, 241, 230, .9); }
-.npc-badge.conf { border-style: solid; background: var(--stress, #a4494f); }
-.appt-mark { position: absolute; left: -7px; top: -7px; width: 12px; height: 12px;
-  border-radius: 50%; border: 2px solid var(--gold); background: transparent;
+  border-radius: 50%; background: var(--fg); color: var(--bg); font-size: .58rem;
+  line-height: 16px; text-align: center; border: 1px dashed var(--bg); }
+.npc-badge.conf { border-style: solid; background: var(--stress); }
+.appt-mark { position: absolute; left: -7px; top: -7px; min-width: 14px; height: 14px;
+  border-radius: 50%; border: 2px solid var(--gold); background: var(--panel);
+  color: var(--fg); font-size: .54rem; line-height: 11px; text-align: center;
   box-shadow: 0 0 6px rgba(197, 164, 76, .8); }
 .map-avatar { position: absolute; z-index: 4; transform: translate(-50%, -50%);
   width: 22px; height: 22px; border-radius: 50%; background: var(--fg); color: var(--bg);
@@ -265,7 +271,7 @@ button.loc.here { border-color: var(--gold); background: var(--gold); color: #2b
   border: 2px solid var(--gold); box-shadow: 0 3px 8px rgba(20, 30, 44, .4);
   transition: left .45s ease, top .45s ease; }
 .settle-flash { width: 100%; margin-top: 6px; padding: 8px 12px; border-radius: 12px;
-  background: rgba(43, 60, 74, .9); color: #f3ecdc; box-shadow: 0 6px 16px rgba(20, 30, 44, .3);
+  background: var(--fg); color: var(--bg); box-shadow: 0 6px 16px rgba(20, 30, 44, .3);
   animation: flash-in .5s ease; }
 .flash-line { margin: 2px 0; font-size: .86rem; letter-spacing: .04em; }
 @keyframes flash-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }

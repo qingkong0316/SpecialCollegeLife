@@ -707,12 +707,29 @@ test('P3d W3 大地图：41 节点+装饰层+头像定位当前地点；信念�
   const badges = ui.descendants().filter(n => /(^|\s)npc-badge(\s|$)/.test(n.className));
   assert.strictEqual(badges.length, 1, 'confirmed 信念出徽章');
   assert.ok(/(^|\s)conf(\s|$)/.test(badges[0].className), 'confirmed 徽章带 conf 实线类');
-  // 预约环：直接压一条 pending 预约到 hall（同当前周昼夜段）
+  // suspected 信念：zhao 真实行 2-golden→court，切到 day2 验证虚线徽章
+  assert.strictEqual(c.Game.intel.add(s, { kind: 'npc_loc', npc: 'npc_zhao', loc: 'court',
+    day: 2, slot: 'golden', certainty: 'suspected', source: 'gossip' }).ok, true);
+  s.day = 2;
+  api.render();
+  const badges2 = ui.descendants().filter(n => /(^|\s)npc-badge(\s|$)/.test(n.className));
+  assert.strictEqual(badges2.length, 1, 'day2 golden 仅 zhao suspected 徽章');
+  assert.ok(!/(^|\s)conf(\s|$)/.test(badges2[0].className), 'suspected 不带 conf 类');
+  s.day = 5;
+  // 预约环：直接压一条 pending 预约到 hall（同当前周昼夜段）+ 带姓氏首字
   s.appointments.push({ id: 'ap-t', npc: 'npc_zhao', week: 5, day: 5, slot: 'golden',
     loc: 'hall', status: 'pending', source: 'face' });
   api.render();
-  assert.ok(ui.descendants().some(n => /(^|\s)appt-mark(\s|$)/.test(n.className)), '预约金环在场');
+  const marks = ui.descendants().filter(n => /(^|\s)appt-mark(\s|$)/.test(n.className));
+  assert.strictEqual(marks.length, 1, '预约金环在场');
+  assert.ok(marks[0]._text.length >= 1, '金环带人姓氏首字（审后次要#1）');
   assert.strictEqual(s.rngCounter, rc, '地图渲染零抽样');
+  // 头像持久节点：连续两次 render 同一节点对象（修复环严重#2——重建=瞬移）
+  const av2 = ui.descendants().find(n => /(^|\s)map-avatar(\s|$)/.test(n.className));
+  assert.strictEqual(av, av2, '头像跨渲染同节点（transition 起点保真）');
+  const stateJson = JSON.stringify(s);
+  api.render();
+  assert.strictEqual(JSON.stringify(s), stateJson, '地图渲染零写 state');
 });
 
 test('P3d W3 结算浮条：选择落账后 plan 相显示一次、再渲染即消失（定性词不泄资源数字）', () => {

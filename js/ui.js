@@ -241,6 +241,10 @@
         var before = { money: state.resources.money, energy: state.resources.energy,
                        fatigue: state.resources.fatigue, stress: state.attrs.stress };
         G.scenes.applyChoice(state, ev, i);       // 先演完 reply 才结算(D5 顺序)
+        // P3d W3 修复环（审后严重#4）：见面即亲见闭环——具名事件在场 NPC 走
+        // intel.observe（真相面裁决，写 confirmed 信念；该段此人不在场则自然失败零写）。
+        var sp = (ev.scene && ev.scene.npc) || EVENT_SPEAKER[ev.id];
+        if (sp && G.intel && G.intel.observe) G.intel.observe(state, sp, state.week, state.day, slotName());
         var r = state.resources, a = state.attrs;
         devEntries.push({ week: state.week, day: state.day, slot: slotName(),
           category: 'scene', activityId: ev.id,
@@ -252,10 +256,11 @@
     }
     function buildFlash(snap) {
       var r = state.resources, a = state.attrs, lines = [];
-      if (r.energy !== snap.energy) lines.push('精力 ' + (r.energy > snap.energy ? '↑' : '↓'));
-      if (r.fatigue !== snap.fatigue) lines.push('疲劳 ' + (r.fatigue > snap.fatigue ? '↑' : '↓'));
-      if (a.stress !== snap.stress) lines.push('心情 ' + (a.stress < snap.stress ? '松快了些' : '沉了些'));
-      if (r.money !== snap.money) lines.push('钱包 ' + (r.money > snap.money ? '鼓了' : '瘪了'));
+      // 审后次要：不用 ↑↓ 箭头字形（E1 零字体依赖精神），纯文字差分。
+      if (r.energy !== snap.energy) lines.push('精力' + (r.energy > snap.energy ? '涨了' : '掉了'));
+      if (r.fatigue !== snap.fatigue) lines.push('疲劳' + (r.fatigue > snap.fatigue ? '上来了' : '缓了些'));
+      if (a.stress !== snap.stress) lines.push('心情' + (a.stress < snap.stress ? '松快了些' : '沉了些'));
+      if (r.money !== snap.money) lines.push('钱包' + (r.money > snap.money ? '鼓了' : '瘪了'));
       var dn = (state.intel || []).length - snap.intel;
       if (dn > 0) lines.push('新情报 +' + dn + ' 条');
       (G.data.npcs || []).forEach(function (n) {
@@ -341,10 +346,11 @@
       // ≥2000 不再恒满格，钱包压力可视化与 tier-money 口径一致。
       bars.money.style.width = pct(state.resources.money, cfg.ALLOWANCE * 2) + '%';
     }
-    // P3d W3 大地图：纯 CSS 定位校园示意（借鉴华师大普陀校区布局意象：丽娃河斜带+
-    // 共青场+分区建筑块；假 DOM 无 setAttribute，SVG 属性面不可测，div 层真浏览器同构）。
-    // 徽章=信念面（intel §5「渲染信念不是真相」）：confirmed 实线、suspected 虚线；
-    // 预约金环只读 state.appointments。头像标记随当前地点 CSS transition 移动。
+    // P3d W3 大地图（修复环后形制）：.map-grid 作滚动壳，.map-canvas 常驻内壳
+    // （min-width 660 保节点间距，小屏横滚不重叠——审后严重#3）；装饰/分区/头像一次
+    // 装配，loc 节点每轮重建。头像=同一 DOM 节点改 left/top ⇒ transition 真移动
+    // （审后严重#2：旧版每轮重建节点=瞬移）。徽章=信念面（intel §5 渲染信念不是
+    // 真相），预约环带人姓氏首字（审后次要）。假 DOM 无 setAttribute ⇒ 弃 SVG 用 div。
     var MAP_DISTRICTS = {
       '宿舍区': { x: 3, y: 5, w: 15, h: 15 },
       '生活区': { x: 3, y: 24, w: 22, h: 38 },
@@ -355,7 +361,8 @@
       '校外商业': { x: 74, y: 6, w: 23, h: 34 },
       '校外自然': { x: 71, y: 44, w: 26, h: 26 }
     };
-    function locLayout() {   // id → {x,y} 百分比坐标（数据序确定性布局，mount 域缓存）
+    var mapCanvas = null, mapAvatar = null, mapLocRow = null;
+    function locLayout() {   // id → {x,y} 百分比坐标（间距感知：横距≥10.5%、纵距≥5.4%）
       if (locLayout.cache) return locLayout.cache;
       var byRegion = {}, m = {};
       G.data.locations.forEach(function (l) {
@@ -364,8 +371,9 @@
       Object.keys(byRegion).forEach(function (r) {
         var d = MAP_DISTRICTS[r] || { x: 3, y: 70, w: 20, h: 22 };
         var ids = byRegion[r];
-        var cols = Math.max(1, Math.min(4, Math.round(Math.sqrt(ids.length * 2))));
+        var cols = Math.max(1, Math.min(ids.length, Math.floor(d.w / 10.5)));
         var rows = Math.ceil(ids.length / cols);
+        while (rows * 5.4 > d.h && cols > 1) { cols--; rows = Math.ceil(ids.length / cols); }
         ids.forEach(function (id, i) {
           m[id] = { x: d.x + ((i % cols) + 0.5) * d.w / cols,
                     y: d.y + (Math.floor(i / cols) + 0.5) * d.h / rows };
@@ -376,32 +384,42 @@
     }
     function npcBadgesAt(locId) {
       var out = [];
-      if (!G.intel) return out;   // 模块缺席守卫（UI 冒烟链不载 intel.js，同 main.js 挂点惯例）
+      if (!G.intel) return out;   // 模块缺席守卫（旧 vm 清单不载 intel.js）
       (G.data.npcs || []).forEach(function (n) {
         var b = G.intel.belief(state, n.id, state.day, slotName());
         if (b && b.loc === locId) out.push({ ch: n.name.charAt(0), conf: b.certainty === 'confirmed' });
       });
       return out;
     }
-    function apptAt(locId) {
+    function apptsAt(locId) {
       var slot = slotName();
-      return (state.appointments || []).some(function (a) {
+      return (state.appointments || []).filter(function (a) {
         return a.status === 'pending' && a.loc === locId &&
           a.week === state.week && a.day === state.day && a.slot === slot;
       });
     }
-    function renderMap() {
-      clear(panelMap);
-      panelMap.appendChild(el('div', 'map-river'));
-      panelMap.appendChild(el('div', 'map-road-h'));
-      panelMap.appendChild(el('div', 'map-road-v'));
+    function buildMapShell() {
+      if (mapCanvas) return;
+      mapCanvas = el('div', 'map-canvas');
+      mapCanvas.appendChild(el('div', 'map-river'));
+      mapCanvas.appendChild(el('div', 'map-road-h'));
+      mapCanvas.appendChild(el('div', 'map-road-v'));
       Object.keys(MAP_DISTRICTS).forEach(function (r) {
         var d = MAP_DISTRICTS[r], box = el('div', 'map-district');
         box.style.left = d.x + '%'; box.style.top = d.y + '%';
         box.style.width = d.w + '%'; box.style.height = d.h + '%';
         box.appendChild(el('span', 'district-label', r));
-        panelMap.appendChild(box);
+        mapCanvas.appendChild(box);
       });
+      mapLocRow = el('div', 'map-locs');
+      mapCanvas.appendChild(mapLocRow);
+      mapAvatar = el('div', 'map-avatar', '我');
+      mapCanvas.appendChild(mapAvatar);
+    }
+    function renderMap() {
+      if (!mapCanvas) buildMapShell();
+      clear(mapLocRow);
+      if (mapCanvas.parent !== panelMap) panelMap.appendChild(mapCanvas);  // 假 DOM append 不去重
       var pos = locLayout();
       G.data.locations.forEach(function (l) {
         var p = pos[l.id] || { x: 5, y: 90 };
@@ -412,16 +430,18 @@
         });
         if (!reach) b.disabled = true;
         b.style.left = p.x + '%'; b.style.top = p.y + '%';
-        if (apptAt(l.id)) b.appendChild(el('span', 'appt-mark'));
+        apptsAt(l.id).forEach(function (a) {
+          var nm = null;
+          (G.data.npcs || []).forEach(function (n) { if (n.id === a.npc) nm = n; });
+          b.appendChild(el('span', 'appt-mark', nm ? nm.name.charAt(0) : ''));
+        });
         npcBadgesAt(l.id).forEach(function (bd) {
           b.appendChild(el('span', 'npc-badge' + (bd.conf ? ' conf' : ''), bd.ch));
         });
-        panelMap.appendChild(b);
+        mapLocRow.appendChild(b);
       });
       var me = pos[state.location] || { x: 5, y: 90 };
-      var av = el('div', 'map-avatar', '我');
-      av.style.left = me.x + '%'; av.style.top = (me.y - 6) + '%';
-      panelMap.appendChild(av);
+      mapAvatar.style.left = me.x + '%'; mapAvatar.style.top = (me.y - 6) + '%';
     }
     function renderActs() {
       clear(panelActs);
