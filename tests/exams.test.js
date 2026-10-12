@@ -150,7 +150,7 @@ test('settleExam：公式钉 + 微扰烧 1 + 幂等冻结', () => {
   G.exams.settleExam(s, { examFor: 'math', examPhase: 'final' });
   const g = s.courseGrades.math;
   assert.strictEqual(s.rngCounter, rc + 1);
-  assert.ok(g.score >= 85 && g.score <= 91, 'score=' + g.score);  // base=70+10+8=88 ±3
+  assert.ok(g.score >= 93 && g.score <= 96, 'score=' + g.score);  // P3d 0.8 口径：base=80+10+8=98 钳 gpaCap96 ±3
   assert.strictEqual(g.gpa, G.exams.gpaOf(g.score));
   assert.strictEqual(g.fail, false);
   assert.strictEqual(g.bonus, 8);                    // bonus 保留可审计
@@ -163,7 +163,7 @@ test('settleExam mid 用 mid 分母；prep 0 ⇒ fail', () => {
   const s = S(); s.courses = ['math'];
   s.prep.math = 30;                                  // mid 满位 3×10=30 ⇒ 100%
   G.exams.settleExam(s, { examFor: 'math', examPhase: 'mid' });
-  assert.ok(s.courseGrades.math.score >= 67);        // base=70+0+0，jitter ≥ −3
+  assert.ok(s.courseGrades.math.score >= 77);        // P3d 0.8 口径：base=80+0+0，jitter ≥ −3
   const s2 = S(); s2.courses = ['eng'];
   G.exams.settleExam(s2, { examFor: 'eng', examPhase: 'final' });
   const g2 = s2.courseGrades.eng;
@@ -179,7 +179,7 @@ test('phase 冻结：mid 被 final 覆盖、mid 盖 mid 与 final 后任何事�
   G.exams.settleExam(s, { examFor: 'math', examPhase: 'mid' });
   const mid = s.courseGrades.math;
   assert.strictEqual(mid.phase, 'mid');
-  assert.ok(mid.score <= 67);                               // 50%×0.7=35 ±3，gpaCap 不触
+  assert.ok(mid.score <= 67);                               // 50%×0.8=40 ±3，gpaCap 不触
   const rc1 = s.rngCounter;
   G.exams.settleExam(s, { examFor: 'math', examPhase: 'mid' });
   assert.strictEqual(s.rngCounter, rc1);                   // mid 盖 mid：不重烧

@@ -57,7 +57,20 @@
       var termEnded = state.ended;
       var crossedDay = termEnded || (state.day !== beforeDay && state.slot === 0);
       var crossedWeek = termEnded || (state.week !== beforeWeek && state.day === 1 && state.slot === 0);
-      if (crossedDay) G.economy.tickDay(state);
+      if (crossedDay) {
+        G.economy.tickDay(state);
+        // P3d 数值定稿（用户 2026-10-13 指令 #1，蒙特卡洛代测见 tools/balance.js）：
+        // 过夜睡眠回 NIGHT_ENERGY_RECOVER 精力，钳到疲劳推导的精力上限（总纲 §5 口径，
+        // rest 从唯一回复面降为补充面——旧经济 drain≫recovery，全策略第 2 周精力见底）。
+        if (G.fatigue && G.fatigue.energyCap) {
+          var ncap = G.fatigue.energyCap(state);
+          state.resources.energy = Math.min(ncap,
+            state.resources.energy + G.data.config.NIGHT_ENERGY_RECOVER);
+        } else {
+          state.resources.energy = Math.min(G.data.config.ENERGY_BASE,
+            state.resources.energy + G.data.config.NIGHT_ENERGY_RECOVER);
+        }
+      }
       if (crossedWeek) {
         G.economy.tickWeek(state);
         G.fatigue.tickWeek(state);

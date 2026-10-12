@@ -45,7 +45,7 @@ test('schedule: attendCourse 扣精力、累疲劳、记出勤', () => {
   const before = s.resources.energy;
   const r = c.Game.schedule.attendCourse(s, 1, 'morning');
   assert.strictEqual(r.category, 'class');
-  assert.strictEqual(s.resources.energy, before - 20);   // math.energyCost=20
+  assert.strictEqual(s.resources.energy, before - 14);   // math.energyCost=14（P3d 数值定稿：hard 20→14，见 docs/数值口径.md）
   assert.strictEqual(s.weekFatigueAccum, 3);              // math.fatigueWeek=3
   assert.strictEqual(s.attendance.math, 1);
 });
