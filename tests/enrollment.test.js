@@ -32,7 +32,7 @@ test('课程池契约：23 条目、字段齐、star 恰 3(ds_w/comp/dist)、保
     const n = NEED[c.hardness];
     assert.deepStrictEqual([c.reviewNeed.mid, c.reviewNeed.final], n, c.id + ' reviewNeed 应照硬度表');
     assert.ok(c.teacher && c.teacher.indexOf('占位') >= 0, c.id + ' 教师必须占位名');
-    c.meets.forEach(m => assert.notStrictEqual(m.slot, 'golden', c.id + ' 黄金段不排课'));
+    c.meets.forEach(m => assert.ok(m.day <= 5, c.id + ' 违规周末排课（P3d：周末不排课）'));
   });
   const star = J(cs.filter(c => c.popularity === 'star').map(c => c.id).sort());
   assert.deepStrictEqual(star, ['comp', 'dist', 'ds_w']);   // R-P3b-1：star 挂专业课，三条恒定
@@ -68,10 +68,9 @@ test('category 契约钉：17 条可抢各带 category∈{major|lab|free} 且归
   Object.keys(byCat).forEach(k => assert.ok(byCat[k].length > 0, k + ' 组不得为空'));
 });
 
-test('排课契约：全条目 (day,slot) 两两无交集；无固定时段集合钉死；21 格满载', () => {
-  // 简报「19 条目两两无交集」钉的 P3b 形制：7×3=21 格被 18 条有课次条目恰满占用
-  // （保底 9 课次段 + 可抢 12 段），seminar/art/writing/photo/ml 五条无固定时段
-  // （空 meets 天然不撞，见报告偏差②）。
+test('排课契约：全条目 (day,slot) 两两无交集；无固定时段集合钉死；20 格满载（P3d 具名替换旧「21 格满载」钉——周末迁课后工作日 5×4=20 格恰满，mil 转网课）', () => {
+  // P3b 形制的 P3d 演进：5×4=20 格被 17 条有课次条目恰满占用（保底 5 条占 7 格 +
+  // 可抢 12 条占 13 格），seminar/art/writing/photo/ml/mil 六条无固定时段（空 meets 天然不撞）。
   const seen = {};
   const noCell = [];
   G.data.courses.forEach(c => {
@@ -82,8 +81,8 @@ test('排课契约：全条目 (day,slot) 两两无交集；无固定时段集�
       seen[k] = c.id;
     });
   });
-  assert.strictEqual(Object.keys(seen).length, 21);
-  assert.deepStrictEqual(noCell.sort(), ['art', 'ml', 'photo', 'seminar', 'writing']);
+  assert.strictEqual(Object.keys(seen).length, 20);
+  assert.deepStrictEqual(noCell.sort(), ['art', 'mil', 'ml', 'photo', 'seminar', 'writing']);
 });
 
 test('pool：10 门、恒含 3 star 且零保底 id、soft ≥1、缓存幂等、rngCounter 恰 +1', () => {

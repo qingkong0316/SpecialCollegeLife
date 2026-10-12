@@ -3,7 +3,7 @@
   'use strict';
   root.Game = root.Game || {};
   root.Game.data = root.Game.data || {};
-  // golden 绝不出现（总纲 §2.1）。meets 为 {day:1..7, slot:morning|midday|evening_class}。
+  // meets 为 {day:1..7, slot:morning|midday|evening_class|golden}。
   // P3a 三新字段（spec §2.2）：popularity 抢课档；reviewNeed{mid,final} 复习需求段数
   // （总纲 §3.2 硬度表：水0/1 普通2/4 实验2/5 硬3/6）；subjectGag 考试模板占位梗文本（可整批换）。
   // P3b 变更（用户 2026-10-10 拍板，R-P3b-1）：
@@ -13,10 +13,14 @@
   //  · star 改挂专业课（ds_w/comp/dist 三条恒定；econs/writing 降 hot）。
   //  · category 三值 major|lab|free，仅可抢条目携带（保底组判据是 required===true）；
   //    分组文案见 js/ui.js 的组名常量（引擎/内容分离，分类归数据面）。
-  // 排课容量裁定（报告偏差①②）：7×3=21 格，保底恒占 9 格 ⇒ 有课次可抢条目至多 12；
-  // 表列 17 条可抢中 water 5 条（seminar/art/writing/photo/ml）以 meets:[] 入表
-  // （无固定排段的线上/自主课形制，天然不撞段），其余 12 条恰满占 12 空格。
-  // 文件序即 requiredCourses() 输出序：既有 14 条原地改不移动，新增 9 条按表序追加。
+  // P3d 变更（用户 2026-10-13 指令「周末不要给我安排课」）：
+  //  · 周末零课：day6/day7 全部迁出——pe→1金、ideolog→2金、history→3金、ds_l→4金、
+  //    dist→5金；mil 转 meets:[]（网课形制，同 water 五条）。
+  //  · 「golden 绝不排课」旧总纲口径就此作废（在场指令优先）；工作日 20 格全被课表占满
+  //    是「全中签」上界——保底仅占 7 格（含 pe/ideolog 两枚黄金段），玩家自由段=周末
+  //    14 格+未中签余格，较旧布局净增。
+  // 排课容量：工作日 5×4=20 格全占满（含黄金 5）；有固定课次条目 20 门、meets:[] 6 门
+  // （seminar/art/writing/photo/ml/mil）。文件序即 requiredCourses() 输出序不变。
   root.Game.data.courses = [
     { id: 'math',  name: '高等数学',   credits: 4, hardness: 'hard',   gpaCap: 96,
       meets: [{day:1,slot:'morning'},{day:3,slot:'morning'}],
@@ -84,23 +88,23 @@
       popularity: 'cold', reviewNeed: {mid:0, final:1}, subjectGag: ['曝光三要素'],
       category: 'free' },
     { id: 'history', name: '中国近代史', credits: 3, hardness: 'normal', gpaCap: 92,
-      meets: [{day:6,slot:'morning'}],
+      meets: [{day:3,slot:'golden'}],                          // P3d：用户令周末不排课，六门周末课迁入工作日黄金段/转线上
       energyCost: 12, fatigueWeek: 1, teacher: 't_deng(占位)',  rollcallTendency: 'mid',
       popularity: 'cold', reviewNeed: {mid:2, final:4}, subjectGag: ['时间线默写'],
       category: 'free' },
     // ---- P3b 新增 9 条（保底 3 + 可抢 6），表序追加，不动既有条目位置 ----
     { id: 'ideolog', name: '思想政治', credits: 2, hardness: 'normal', gpaCap: 92,
-      meets: [{day:6,slot:'midday'}],
+      meets: [{day:2,slot:'golden'}],                          // P3d：周末迁周二黄金段
       energyCost: 12, fatigueWeek: 1, teacher: 't_feng(占位)',  rollcallTendency: 'high',
       popularity: 'cold', reviewNeed: {mid:2, final:4}, subjectGag: ['名词解释默写'],
       required: true },
     { id: 'pe',    name: '体育',       credits: 1, hardness: 'soft',   gpaCap: 88,
-      meets: [{day:7,slot:'morning'}],
+      meets: [{day:1,slot:'golden'}],                          // P3d：体育挪周一黄金段（晚间运动队形制）
       energyCost: 6,  fatigueWeek: 0, teacher: 't_coach(占位)', rollcallTendency: 'high',
       popularity: 'cold', reviewNeed: {mid:0, final:1}, subjectGag: ['体能测试'],
       required: true },
     { id: 'mil',   name: '军事理论',   credits: 1, hardness: 'soft',   gpaCap: 88,
-      meets: [{day:7,slot:'midday'}],
+      meets: [],                                               // P3d：用户令周末不排课，军事理论转无固定排段网课形制
       energyCost: 6,  fatigueWeek: 0, teacher: 't_shi(占位)',   rollcallTendency: 'low',
       popularity: 'cold', reviewNeed: {mid:0, final:1}, subjectGag: ['轻武器常识'],
       required: true },
@@ -115,7 +119,7 @@
       popularity: 'star', reviewNeed: {mid:3, final:6}, subjectGag: ['红黑树旋转', '图的存储'],
       category: 'major', group: 'ds' },
     { id: 'ds_l',  name: '数据结构（李副教授班）', credits: 3, hardness: 'hard', gpaCap: 92,
-      meets: [{day:6,slot:'evening_class'}],
+      meets: [{day:4,slot:'golden'}],                          // P3d：李班保留夜课形制，周六晚→周四黄金段
       energyCost: 20, fatigueWeek: 3, teacher: 't_li2(占位)',   rollcallTendency: 'mid',
       popularity: 'hot', reviewNeed: {mid:3, final:6}, subjectGag: ['红黑树旋转', '图的存储'],
       category: 'major', group: 'ds' },
@@ -125,7 +129,7 @@
       popularity: 'star', reviewNeed: {mid:3, final:6}, subjectGag: ['语法分析表', '寄存器分配'],
       category: 'major' },
     { id: 'dist',  name: '分布式系统', credits: 3, hardness: 'hard',   gpaCap: 96,
-      meets: [{day:7,slot:'evening_class'}],                   // P3b：7晚课由 writing 让位（writing 转无固定排段）
+      meets: [{day:5,slot:'golden'}],                          // P3d：周日晚课迁周五黄金段（writing 保持无固定排段不再回迁）
       energyCost: 20, fatigueWeek: 3, teacher: 't_dist(占位)',  rollcallTendency: 'mid',
       popularity: 'star', reviewNeed: {mid:3, final:6}, subjectGag: ['一致性哈希', '拜占庭将军'],
       category: 'major' },

@@ -26,10 +26,15 @@ function loadAllData() {
   return c;
 }
 
-test('courses: 无课落在 golden 段（总纲 §2.1）', () => {
+test('courses: 周末零排课 + 黄金段课恰 P3d 五门（具名替换旧「无课落 golden 段·总纲 §2.1」钉——用户 2026-10-13 指令「周末不要给我安排课」推翻 golden 禁排口径）', () => {
   const c = loadAllData();
   c.Game.data.courses.forEach(course =>
-    course.meets.forEach(m => assert.notStrictEqual(m.slot, 'golden', course.id)));
+    course.meets.forEach(m => assert.ok(m.day <= 5, course.id + ' 违规周末排课: day' + m.day)));
+  const gold = [];
+  c.Game.data.courses.forEach(co =>
+    co.meets.forEach(m => { if (m.slot === 'golden') gold.push(co.id); }));
+  assert.deepStrictEqual(gold.sort(), ['dist', 'ds_l', 'history', 'ideolog', 'pe'],
+    '黄金段课=周末迁课五门（pe/ideolog/history/ds_l/dist），不得再多');
 });
 
 test('locations: 校内>=20、校外>=15', () => {
