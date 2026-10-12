@@ -75,6 +75,7 @@
     var drawers = {};
     var timer = null, afterPlay = null, devEntries = [], devOpen = false, backlogOpen = false, devMsg = '';
     var enrollErr = '';   // 终审修复波 #4：选课拒绝文案的 mount 域副本（enroll-err 带渲染只认它）
+    var settleFlash = null;   // P3d W3：事件选择后的段结算浮条（一次性，plan 相渲染即清）
     // Fix-Ring R1：数据缺 category 的 dev 面板告警缓冲——render() 头部清空、renderEnroll
     // 分组时经 categoryOf 重新灌入（每轮全量渲染自净，不跨 phase 残留）。
     var devWarns = [];
@@ -221,6 +222,12 @@
     function choose(ev, i) {
       var ch = ev.choices[i];
       clear(boxChoices);
+      // P3d W3 结算浮条基线快照（含好感与情报数；数值藏原则下只做定性差分）
+      var snap = { money: state.resources.money, energy: state.resources.energy,
+                   fatigue: state.resources.fatigue, stress: state.attrs.stress,
+                   intel: (state.intel || []).length, aff: {} };
+      (G.data.npcs || []).forEach(function (n) {
+        snap.aff[n.id] = ((state.npcRelations[n.id] || {}).affection) || 0; });
       playNode(ch.reply.lines, !!state.readNodes[ev.id], function () {
         // applyChoice 在 main.settle 之外改账:手动补 diff,事件增量才进结算明细(策划审计面)
         var before = { money: state.resources.money, energy: state.resources.energy,
@@ -231,8 +238,24 @@
           category: 'scene', activityId: ev.id,
           deltas: { money: r.money - before.money, energy: r.energy - before.energy,
                     fatigue: r.fatigue - before.fatigue, stress: a.stress - before.stress } });
+        buildFlash(snap);
         doStep();
       });
+    }
+    function buildFlash(snap) {
+      var r = state.resources, a = state.attrs, lines = [];
+      if (r.energy !== snap.energy) lines.push('精力 ' + (r.energy > snap.energy ? '↑' : '↓'));
+      if (r.fatigue !== snap.fatigue) lines.push('疲劳 ' + (r.fatigue > snap.fatigue ? '↑' : '↓'));
+      if (a.stress !== snap.stress) lines.push('心情 ' + (a.stress < snap.stress ? '松快了些' : '沉了些'));
+      if (r.money !== snap.money) lines.push('钱包 ' + (r.money > snap.money ? '鼓了' : '瘪了'));
+      var dn = (state.intel || []).length - snap.intel;
+      if (dn > 0) lines.push('新情报 +' + dn + ' 条');
+      (G.data.npcs || []).forEach(function (n) {
+        var now = ((state.npcRelations[n.id] || {}).affection) || 0;
+        if (now !== snap.aff[n.id])
+          lines.push(n.name + (now > snap.aff[n.id] ? ' 待见你多了' : ' 待见你淡了'));
+      });
+      settleFlash = lines.length ? lines : null;
     }
     function doStep() {
       var report = {};
@@ -308,26 +331,87 @@
       bars.stress.style.width = pct(state.attrs.stress, 100) + '%';
       bars.money.style.width = pct(state.resources.money, cfg.ALLOWANCE) + '%';
     }
-    function renderMap() {
-      clear(panelMap);
-      var regions = {};
+    // P3d W3 大地图：纯 CSS 定位校园示意（借鉴华师大普陀校区布局意象：丽娃河斜带+
+    // 共青场+分区建筑块；假 DOM 无 setAttribute，SVG 属性面不可测，div 层真浏览器同构）。
+    // 徽章=信念面（intel §5「渲染信念不是真相」）：confirmed 实线、suspected 虚线；
+    // 预约金环只读 state.appointments。头像标记随当前地点 CSS transition 移动。
+    var MAP_DISTRICTS = {
+      '宿舍区': { x: 3, y: 5, w: 15, h: 15 },
+      '生活区': { x: 3, y: 24, w: 22, h: 38 },
+      '教学区': { x: 29, y: 6, w: 26, h: 44 },
+      '运动区': { x: 29, y: 54, w: 22, h: 28 },
+      '夜街': { x: 58, y: 6, w: 13, h: 24 },
+      '交通': { x: 55, y: 56, w: 12, h: 26 },
+      '校外商业': { x: 74, y: 6, w: 23, h: 34 },
+      '校外自然': { x: 71, y: 44, w: 26, h: 26 }
+    };
+    function locLayout() {   // id → {x,y} 百分比坐标（数据序确定性布局，mount 域缓存）
+      if (locLayout.cache) return locLayout.cache;
+      var byRegion = {}, m = {};
       G.data.locations.forEach(function (l) {
-        (regions[l.region] = regions[l.region] || []).push(l);
+        (byRegion[l.region] = byRegion[l.region] || []).push(l.id);
       });
-      Object.keys(regions).forEach(function (r) {
-        panelMap.appendChild(el('div', 'region-label', r));
-        var row = el('div', 'region-row');
-        panelMap.appendChild(row);
-        regions[r].forEach(function (l) {
-          var reach = G.map.isReachable(state, l.id, slotName());
-          var b = btn('loc' + (l.id === state.location ? ' here' : '') + (reach ? '' : ' far'),
-                      l.name, function () {
-            state.location = l.id; state.pendingAction = null; render();
-          });
-          if (!reach) b.disabled = true;
-          row.appendChild(b);
+      Object.keys(byRegion).forEach(function (r) {
+        var d = MAP_DISTRICTS[r] || { x: 3, y: 70, w: 20, h: 22 };
+        var ids = byRegion[r];
+        var cols = Math.max(1, Math.min(4, Math.round(Math.sqrt(ids.length * 2))));
+        var rows = Math.ceil(ids.length / cols);
+        ids.forEach(function (id, i) {
+          m[id] = { x: d.x + ((i % cols) + 0.5) * d.w / cols,
+                    y: d.y + (Math.floor(i / cols) + 0.5) * d.h / rows };
         });
       });
+      locLayout.cache = m;
+      return m;
+    }
+    function npcBadgesAt(locId) {
+      var out = [];
+      if (!G.intel) return out;   // 模块缺席守卫（UI 冒烟链不载 intel.js，同 main.js 挂点惯例）
+      (G.data.npcs || []).forEach(function (n) {
+        var b = G.intel.belief(state, n.id, state.day, slotName());
+        if (b && b.loc === locId) out.push({ ch: n.name.charAt(0), conf: b.certainty === 'confirmed' });
+      });
+      return out;
+    }
+    function apptAt(locId) {
+      var slot = slotName();
+      return (state.appointments || []).some(function (a) {
+        return a.status === 'pending' && a.loc === locId &&
+          a.week === state.week && a.day === state.day && a.slot === slot;
+      });
+    }
+    function renderMap() {
+      clear(panelMap);
+      panelMap.appendChild(el('div', 'map-river'));
+      panelMap.appendChild(el('div', 'map-road-h'));
+      panelMap.appendChild(el('div', 'map-road-v'));
+      Object.keys(MAP_DISTRICTS).forEach(function (r) {
+        var d = MAP_DISTRICTS[r], box = el('div', 'map-district');
+        box.style.left = d.x + '%'; box.style.top = d.y + '%';
+        box.style.width = d.w + '%'; box.style.height = d.h + '%';
+        box.appendChild(el('span', 'district-label', r));
+        panelMap.appendChild(box);
+      });
+      var pos = locLayout();
+      G.data.locations.forEach(function (l) {
+        var p = pos[l.id] || { x: 5, y: 90 };
+        var reach = G.map.isReachable(state, l.id, slotName());
+        var b = btn('loc' + (l.id === state.location ? ' here' : '') + (reach ? '' : ' far'),
+                    l.name, function () {
+          state.location = l.id; state.pendingAction = null; render();
+        });
+        if (!reach) b.disabled = true;
+        b.style.left = p.x + '%'; b.style.top = p.y + '%';
+        if (apptAt(l.id)) b.appendChild(el('span', 'appt-mark'));
+        npcBadgesAt(l.id).forEach(function (bd) {
+          b.appendChild(el('span', 'npc-badge' + (bd.conf ? ' conf' : ''), bd.ch));
+        });
+        panelMap.appendChild(b);
+      });
+      var me = pos[state.location] || { x: 5, y: 90 };
+      var av = el('div', 'map-avatar', '我');
+      av.style.left = me.x + '%'; av.style.top = (me.y - 6) + '%';
+      panelMap.appendChild(av);
     }
     function renderActs() {
       clear(panelActs);
@@ -723,6 +807,12 @@
         renderMap();
         if (isClass()) renderClass(); else renderActs();
         renderTargets();
+        if (settleFlash) {   // P3d 结算浮条：只活一屏（用户指令 #6「最后显示结算信息」）
+          var fl = el('div', 'settle-flash');
+          settleFlash.forEach(function (t) { fl.appendChild(el('p', 'flash-line', t)); });
+          panelActs.appendChild(fl);
+          settleFlash = null;
+        }
       }
       renderDev(); renderBacklog(); renderTutorial();
     }

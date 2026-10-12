@@ -18,10 +18,10 @@ function fakeStore() {
 // D2 引导环境：opts.tut='fresh'=留空键（首启面）；opts.tut=<值>=预置；
 // opts.noStore=无 localStorage 环境；缺省=老玩家 done（既有一切钉零引导 DOM 扰动）。
 const UI_FILES = ['data/config.js','data/courses.js','data/locations.js','data/activities.js',
-  'data/events/scripted.js','data/tutorial.js','js/state.js','js/rng.js','js/clock.js','js/content.js',
+  'data/events/scripted.js','data/npcs.js','data/tutorial.js','js/state.js','js/rng.js','js/clock.js','js/content.js',
   'js/schedule.js','js/map.js','js/economy.js','js/fatigue.js','js/activities.js',
   'js/dialogue.js','js/rules.js','js/effects.js','js/events.js','js/scenes.js',
-  'js/enrollment.js','js/exams.js','js/save.js','js/tutorial.js','js/main.js','js/ui.js'];
+  'js/enrollment.js','js/exams.js','js/intel.js','js/save.js','js/tutorial.js','js/main.js','js/ui.js'];
 function mountUI(opts) {
   opts = opts || {};
   const c = H.makeContext();
@@ -682,6 +682,59 @@ test('P3d 场景事件 scene.bg 覆写优先于地点映射', () => {
   const bg = ui.descendants().find(n => /(^|\s)scene-bg(\s|$)/.test(n.className));
   assert.ok(/bg-library-read/.test(bg.style.backgroundImage),
     'scene.bg 覆写应赢过 LOC_BG[dorm]：' + bg.style.backgroundImage);
+});
+
+test('P3d W3 大地图：41 节点+装饰层+头像定位当前地点；信念徽章 confirmed 带 conf、suspected 不带；预约金环；渲染零烧 rng', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  const s = api.state;
+  s.week = 5; s.day = 5; s.slot = 3; s.location = 'field';
+  const rc = s.rngCounter;
+  api.render();
+  const nodes = ui.descendants().filter(n => n.tag === 'button' && /(^|\s)loc(\s|$)/.test(n.className));
+  assert.strictEqual(nodes.length, c.Game.data.locations.length, '每地点一枚节点');
+  assert.ok(ui.descendants().some(n => /(^|\s)map-river(\s|$)/.test(n.className)), '丽娃河装饰层');
+  assert.ok(ui.descendants().some(n => /(^|\s)map-district(\s|$)/.test(n.className)), '分区块在场');
+  const av = ui.descendants().find(n => /(^|\s)map-avatar(\s|$)/.test(n.className));
+  assert.ok(av && /%$/.test(av.style.left || '') && /%$/.test(av.style.top || ''),
+    '头像有百分比定位');
+  const here = nodes.filter(n => /(^|\s)here(\s|$)/.test(n.className));
+  assert.strictEqual(here.length, 1, '当前地点唯一');
+  assert.ok(here[0].style.left === av.style.left, '头像横坐标=当前地点');
+  // 信念徽章：注入一条 confirmed（npc_lin 出没表真实行 5-golden→field）
+  assert.strictEqual(c.Game.intel.add(s, { kind: 'npc_loc', npc: 'npc_lin', loc: 'field',
+    day: 5, slot: 'golden', certainty: 'confirmed', source: 'test' }).ok, true);
+  api.render();
+  const badges = ui.descendants().filter(n => /(^|\s)npc-badge(\s|$)/.test(n.className));
+  assert.strictEqual(badges.length, 1, 'confirmed 信念出徽章');
+  assert.ok(/(^|\s)conf(\s|$)/.test(badges[0].className), 'confirmed 徽章带 conf 实线类');
+  // 预约环：直接压一条 pending 预约到 hall（同当前周昼夜段）
+  s.appointments.push({ id: 'ap-t', npc: 'npc_zhao', week: 5, day: 5, slot: 'golden',
+    loc: 'hall', status: 'pending', source: 'face' });
+  api.render();
+  assert.ok(ui.descendants().some(n => /(^|\s)appt-mark(\s|$)/.test(n.className)), '预约金环在场');
+  assert.strictEqual(s.rngCounter, rc, '地图渲染零抽样');
+});
+
+test('P3d W3 结算浮条：选择落账后 plan 相显示一次、再渲染即消失（定性词不泄资源数字）', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  const s = api.state;
+  s.location = 'tea_street'; s.week = 5; s.day = 1; s.slot = 1;   // 1中=cs 未选⇒空闲段
+  s.flags.ui.speed = 'off';
+  c.Game.ui.__test.renderSceneFor({ id: 'so-test-flash',
+    scene: { lines: ['测试台本。'] }, choices: [
+      { text: '选它试试', reply: { lines: ['回一句。', '再回一句。'] },
+        effects: [{ addStress: 2 }] } ] });
+  dom.findButton(ui, '选它试试').click();
+  drainScene(c, ui);                                        // reply 台词点到放完才落账
+  assert.strictEqual(s.attrs.stress, 2, '前置：effects 已落账');
+  const flash = ui.descendants().find(n => /(^|\s)settle-flash(\s|$)/.test(n.className));
+  assert.ok(flash, '结算浮条在场');
+  const t = flash.descendants().map(n => n._text).join('|');
+  assert.ok(/心情/.test(t) && /沉了些/.test(t), '压力上升→心情变沉：' + t);
+  assert.ok(!/\d/.test(t.replace(/\+\d+ 条/g, '')), '浮条不泄资源数字：' + t);
+  api.render();
+  assert.ok(!ui.descendants().some(n => /(^|\s)settle-flash(\s|$)/.test(n.className)),
+    '浮条只活一屏');
 });
 
 test('study 目标 chip：pendingAction=study 时课程 chip 在场', () => {

@@ -96,19 +96,13 @@ button.picked { outline: 2px solid var(--accent); }
    边缘组合不再把暗遮罩压在浅底上牺牲小字；自动态黄金段恒暗（slot>=2），主路不受影响。 */
 body.theme-dark .lit-golden { box-shadow: inset 0 0 30px rgba(72, 60, 140, .45); }
 
-/* 地图:区域分组行 + 可横滑的地点块 */
-.map-grid { background: var(--panel); border-radius: 10px; padding: 10px; max-height: 34vh; overflow-y: auto; }
-/* 黄金段「深蓝紫底+暖黄灯点」：叠在 map-grid 底色上的纯 CSS 渐变（特异性须压过
-   上面 background 简写的 image 重置，故后置声明；随 theme-dark 门控，理由同上条）。 */
+/* 黄金段「深蓝紫底+暖黄灯点」：叠在 .map-grid 底色上的纯 CSS 渐变（P3d W3 后底图
+   改校园示意渐变，本规则保留灯点 overlay；特异性压过后置简写重置，理由同上）。 */
 body.theme-dark .map-grid.lit-golden { background-image:
   radial-gradient(circle at 12% 16%, rgba(255, 205, 105, .9) 0 2px, rgba(255, 205, 105, 0) 5px),
   radial-gradient(circle at 55% 8%, rgba(255, 196, 88, .75) 0 2px, rgba(255, 196, 88, 0) 5px),
   radial-gradient(circle at 84% 26%, rgba(255, 214, 125, .6) 0 2px, rgba(255, 214, 125, 0) 5px),
   linear-gradient(160deg, rgba(40, 34, 92, .72), rgba(28, 24, 60, .55)); }
-.region-label { color: var(--muted); font-size: .8rem; margin: 6px 0 4px; }
-.region-row { display: flex; flex-wrap: wrap; gap: 6px; }
-button.loc { padding: 8px 10px; min-height: 44px; font-size: .9rem; }
-button.here { border-color: var(--accent); background: var(--panel-2); }
 /* D3 修复环：far 文字从 --off(≈1.2:1) 换 --muted——可读性达标，远近区分仍由 .here 描边承担 */
 button.far { color: var(--muted); }
 
@@ -234,3 +228,45 @@ body.theme-dark .scene-lines { background: rgba(22, 30, 44, .88); color: #eef2f7
 .scene .choices button { background: rgba(250, 245, 235, .92); border: 1px solid var(--gold);
   border-radius: 12px; min-height: 44px; text-align: left; padding: 8px 14px; }
 body.theme-dark .scene .choices button { background: rgba(22, 30, 44, .88); color: #eef2f7; }
+
+/* ---- P3d W3 大地图：CSS 定位校园示意 + 头像 + 信念徽章 + 预约环 + 结算浮条 ---- */
+.map-grid { position: relative; height: 62vh; min-height: 380px; overflow: hidden;
+  border-radius: 14px; background: linear-gradient(160deg, #f3ecdc 0%, #e9dfc9 60%, #e2d6bd 100%);
+  box-shadow: inset 0 0 0 1px rgba(43, 60, 74, .12), 0 10px 28px rgba(20, 30, 44, .18); }
+.map-river { position: absolute; z-index: 1; left: 46%; top: -6%; width: 9%; height: 118%;
+  background: linear-gradient(90deg, rgba(122, 168, 178, .55), rgba(154, 196, 204, .75));
+  transform: rotate(14deg); border-radius: 46% 54% 50% 50% / 12%; opacity: .8; }
+.map-road-h { position: absolute; z-index: 1; left: 0; right: 0; top: 50%; height: 5px;
+  background: rgba(255, 252, 244, .8); box-shadow: 0 0 0 1px rgba(43, 60, 74, .08); }
+.map-road-v { position: absolute; z-index: 1; top: 0; bottom: 0; left: 27%; width: 5px;
+  background: rgba(255, 252, 244, .8); box-shadow: 0 0 0 1px rgba(43, 60, 74, .08); }
+.map-district { position: absolute; z-index: 2; border-radius: 12px;
+  background: rgba(250, 245, 235, .5); border: 1px dashed rgba(43, 60, 74, .25); }
+.district-label { position: absolute; top: 3px; left: 7px; font-size: .68rem;
+  color: rgba(43, 60, 74, .62); letter-spacing: .14em; }
+button.loc { position: absolute; z-index: 3; transform: translate(-50%, -50%);
+  min-width: 0; min-height: 0; padding: 3px 7px; font-size: .7rem; line-height: 1.25;
+  border-radius: 10px; border: 1px solid rgba(43, 60, 74, .35);
+  background: rgba(250, 245, 235, .92); color: var(--fg);
+  box-shadow: 0 2px 6px rgba(20, 30, 44, .16); }
+button.loc:disabled { opacity: .38; }
+button.loc.here { border-color: var(--gold); background: var(--gold); color: #2b2417;
+  font-weight: 700; box-shadow: 0 0 0 3px rgba(197, 164, 76, .35), 0 2px 8px rgba(20, 30, 44, .3); }
+.npc-badge { position: absolute; right: -7px; top: -7px; min-width: 16px; height: 16px;
+  border-radius: 50%; background: var(--teal, #2b3c4a); color: #f6f1e6; font-size: .58rem;
+  line-height: 16px; text-align: center; border: 1px dashed rgba(246, 241, 230, .9); }
+.npc-badge.conf { border-style: solid; background: var(--stress, #a4494f); }
+.appt-mark { position: absolute; left: -7px; top: -7px; width: 12px; height: 12px;
+  border-radius: 50%; border: 2px solid var(--gold); background: transparent;
+  box-shadow: 0 0 6px rgba(197, 164, 76, .8); }
+.map-avatar { position: absolute; z-index: 4; transform: translate(-50%, -50%);
+  width: 22px; height: 22px; border-radius: 50%; background: var(--fg); color: var(--bg);
+  font-size: .62rem; line-height: 22px; text-align: center;
+  border: 2px solid var(--gold); box-shadow: 0 3px 8px rgba(20, 30, 44, .4);
+  transition: left .45s ease, top .45s ease; }
+.settle-flash { width: 100%; margin-top: 6px; padding: 8px 12px; border-radius: 12px;
+  background: rgba(43, 60, 74, .9); color: #f3ecdc; box-shadow: 0 6px 16px rgba(20, 30, 44, .3);
+  animation: flash-in .5s ease; }
+.flash-line { margin: 2px 0; font-size: .86rem; letter-spacing: .04em; }
+@keyframes flash-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .map-avatar { transition: none; } .settle-flash { animation: none; } }
