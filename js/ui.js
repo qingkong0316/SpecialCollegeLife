@@ -17,12 +17,10 @@
     return 'free';
   }
   var DAY_CN = '一二三四五六七';
-  // P3c D3 §12.5 呈现层常量（纯显示译名，零判据作用；引擎键契约不变）：
-  // 4 个时钟图标 = 一天四段的进度感；档位图标 = 状态可读而数值藏（禁数字）。
-  var SLOT_ICON = { morning: '🕖', midday: '🕛', evening_class: '🕕', golden: '🕗' };
-  var TIER_ICON = { energy: '🔋', money: '👛', fatigue: '🌡', stress: '😐' };
-  // 表情脸按压力档位差分（§12.5：压力用表情脸，不写数字）。
-  var STRESS_FACE = ['😄', '😐', '😟', '😖'];
+  // P3c D3 §12.5 呈现层常量（纯显示译名，零判据作用；引擎键契约不变）。
+  // E1 字形改造（2026-10-13 晨用户拍板）：时钟/档位图标/表情脸一律 **CSS 画形**
+  // （.clock/.tier-glyph/.cell 规则在 styles/ui.css）——JS 侧零 emoji、零格符字面，
+  // 根治旧环境豆腐块与读屏不可读；档位语义与 tierOf 口径不变。
   var HARDNESS_CN = { soft: '水课', normal: '普通', lab: '实践', hard: '硬课' };
   var CAT_CN = { major: '专业课', lab: '实验实践', free: '公共任选' };
   var DIM_CN = { academic: '学业', network: '关系', experience: '体验',
@@ -204,7 +202,7 @@
       var cur = state.slot;
       G.clock.SLOTS.forEach(function (s, i) {
         row.appendChild(el('span', 'clock clock-' + s +
-          (i < cur ? ' past' : i === cur ? ' now' : ' next'), SLOT_ICON[s] || '🕐'));
+          (i < cur ? ' past' : i === cur ? ' now' : ' next'), ''));
       });
       statusbar.appendChild(row);
       statusbar.appendChild(el('span', 'clock-count',
@@ -218,10 +216,13 @@
       var r = max > 0 ? Math.max(0, Math.min(1, v / max)) : 0;
       return Math.max(1, Math.ceil(r * 4));
     }
-    function cells(n) {
-      var s = '';
-      for (var i = 1; i <= 4; i++) s += i <= n ? '▮' : '▯';
-      return s;
+    // E1 字形改造：档位=1 枚 CSS 画形 glyph + 4 个 .cell（填充位加 .on）。
+    // 全程零文本字符（数值要藏 + 零字体依赖双达标），压力脸走 face-0..3 差分位。
+    function tierNode(key, glyphCls, n, stateCls) {
+      var t = el('span', 'tier tier-' + key + stateCls);
+      t.appendChild(el('span', 'tier-glyph ' + glyphCls));
+      for (var i = 1; i <= 4; i++) t.appendChild(el('span', 'cell' + (i <= n ? ' on' : '')));
+      return t;
     }
     function renderTiers() {
       clear(tierBox);
@@ -231,15 +232,12 @@
       var m = tierOf(state.resources.money, cfg.ALLOWANCE * 2);
       var f = tierOf(state.resources.fatigue, cfg.FATIGUE_CAP);
       var s = tierOf(state.attrs.stress, 100);
-      // 档位用格符（▮/▯）表达，不写数字——§12.5「数值要藏」与「状态要可读」同时满足。
-      [['energy', TIER_ICON.energy + cells(e), e <= 1 ? ' low' : ''],
-       ['money', TIER_ICON.money + cells(m), ''],
-       ['fatigue', TIER_ICON.fatigue + cells(f), f >= 3 ? ' warn' : ''],
-       // s=0（无压力）时下标钳到 0 格符空态——0 值改造后 s-1 可为 -1（审查 #6 连带）。
-       ['stress', STRESS_FACE[Math.max(0, Math.min(3, s - 1))] + cells(s), s >= 3 ? ' warn' : '']]
-        .forEach(function (t) {
-        tierBox.appendChild(el('span', 'tier tier-' + t[0] + t[2], t[1]));
-      });
+      // 压力脸下标：1..4 档→face-0..3，0 档钳 face-0（审查 #6 连带，E1 后仍是差分位）。
+      var faceIdx = Math.max(0, Math.min(3, s - 1));
+      tierBox.appendChild(tierNode('energy', 'g-energy', e, e <= 1 ? ' low' : ''));
+      tierBox.appendChild(tierNode('money', 'g-money', m, ''));
+      tierBox.appendChild(tierNode('fatigue', 'g-fatigue', f, f >= 3 ? ' warn' : ''));
+      tierBox.appendChild(tierNode('stress', 'g-face face-' + faceIdx, s, s >= 3 ? ' warn' : ''));
     }
     // D3 配色基调：奶油白底 + 墨青主色 + 金色强调（日间段），夜间段（晚课/黄金）自动切深；
     // themeBtn 三态循环 自动→浅→深。深浅走 body 上的 CSS 变量组，不写 state（复放铁律）。

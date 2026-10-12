@@ -509,22 +509,47 @@ test('D3 时间头：第X周·周Y·段名 + 一排 4 个时钟图标（已过�
   assert.ok(/(^|\s)now(\s|$)/.test(clocks[1].className), '当前段应标 now');
   assert.ok(/(^|\s)next(\s|$)/.test(clocks[2].className) &&
     /(^|\s)next(\s|$)/.test(clocks[3].className), '未至段应标 next');
+  // E1 字形改造（2026-10-13 晨裁）：时钟=CSS 表盘 span，零文本字符（原 🕖🕛🕕🕗 emoji 撤除）。
+  clocks.forEach(n => assert.strictEqual(n.textContent, '',
+    '时钟应零字体依赖（CSS 画形）：' + n.textContent));
+  clocks.forEach(n => assert.ok(/clock-(morning|midday|evening_class|golden)/.test(n.className),
+    '段类 clock-<slot> 是 CSS 指针角度的挂载位：' + n.className));
 });
 
-test('D3 档位图标：四常驻资源各一枚图标+四格档位，且面板不出现资源数字（数值要藏）', () => {
+// E1 格符结构计数：.cell ×4，填充数=.cell.on 数（替旧文本格 ▮▯ 断言，替换面见报告 E1 行）
+function cellCounts(tierNode) {
+  const cells = tierNode.descendants().filter(n => /(^|\s)cell(\s|$)/.test(n.className));
+  return { total: cells.length,
+           filled: cells.filter(n => /(^|\s)on(\s|$)/.test(n.className)).length };
+}
+function glyphOf(tierNode) {
+  const g = tierNode.descendants().filter(n => /(^|\s)tier-glyph(\s|$)/.test(n.className));
+  return g.length === 1 ? g[0].className : 'x'.repeat(g.length);
+}
+
+test('E1 档位格符：四资源各 1 枚 CSS 字形+4 格纯结构（零文本），warn/low 与压力脸差分照旧', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
   const s = api.state;
   s.resources.energy = 40; s.resources.fatigue = 60; s.attrs.stress = 90;
   api.render();
   const tiers = tierNodes(ui);
-  assert.strictEqual(tiers.length, 4, '精力/金钱/疲劳/压力四枚档位图标');
+  assert.strictEqual(tiers.length, 4, '精力/金钱/疲劳/压力四枚档位');
   ['energy', 'money', 'fatigue', 'stress'].forEach(k =>
     assert.ok(tiers.some(n => n.className.indexOf('tier-' + k) >= 0), '缺档位 ' + k));
-  tiers.forEach(n => assert.ok(!/\d/.test(n.textContent),
-    '档位图标不得写数字（§12.5 数值要藏）：' + n.textContent));
-  assert.ok(/▮/.test(tiers[0].textContent) && /▯/.test(tiers[0].textContent),
-    '精力 40/100 ⇒ 档位格符混合');
-  assert.ok(tiers.some(n => /(^|\s)warn(\s|$)/.test(n.className)), '高压/高疲劳应标 warn');
+  tiers.forEach(n => assert.strictEqual(n.textContent, '',
+    '档位应零文本（数值要藏+零字体依赖双达标）：' + n.textContent));
+  tiers.forEach(n => assert.strictEqual(cellCounts(n).total, 4, '每档位四格：' + n.className));
+  assert.ok(glyphOf(tiers[0]).indexOf('g-energy') >= 0, '精力字形=电池（CSS 画形）：' + glyphOf(tiers[0]));
+  assert.ok(glyphOf(tiers[1]).indexOf('g-money') >= 0, '金钱字形=圆币');
+  assert.ok(glyphOf(tiers[2]).indexOf('g-fatigue') >= 0, '疲劳字形=温度计');
+  assert.ok(glyphOf(tiers[3]).indexOf('g-face') >= 0, '压力字形=表情脸');
+  assert.strictEqual(cellCounts(tiers[0]).filled, 2, '精力 40/100 ⇒ ceil(1.6)=2 格');
+  assert.strictEqual(cellCounts(tiers[2]).filled, 3, '疲劳 60 ⇒ 3 格');
+  assert.strictEqual(cellCounts(tiers[3]).filled, 4, '压力 90 ⇒ 4 格');
+  assert.ok(/(^|\s)face-3(\s|$)/.test(glyphOf(tiers[3])),
+    '压力脸按档位差分：4 档⇒face-3（原 😖 位）：' + glyphOf(tiers[3]));
+  assert.ok(tiers.filter(n => /(^|\s)warn(\s|$)/.test(n.className)).length >= 2,
+    '高疲劳+高压力应双 warn 标');
 });
 
 test('D3 配色与段光照：日间浅色·夜间段自动切深·主题钮三态循环；地图容器挂 lit-<段>', () => {
@@ -549,7 +574,7 @@ test('D3 配色与段光照：日间浅色·夜间段自动切深·主题钮三�
     '第三击回自动——slot=3 仍深色（跟段走）');
 });
 
-// D3 修复环钉（审查 #3/#6）
+// D3 修复环钉（审查 #3/#6；E1 改造后以格符**结构**复验同一语义——替换具名，语义不弱化）
 test('D3 修复环：零值给 0 格空态——耗尽与很低可分，压力 0 不吐 undefined', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
   const s = api.state;
@@ -557,26 +582,37 @@ test('D3 修复环：零值给 0 格空态——耗尽与很低可分，压力 0
   api.render();
   const tiers = tierNodes(ui);
   assert.strictEqual(tiers.length, 4);
-  assert.ok(!/▮/.test(tiers[0].textContent), '精力 0 应 0 格（空态）：' + tiers[0].textContent);
+  assert.strictEqual(cellCounts(tiers[0]).filled, 0, '精力 0 应 0 格（空态）');
   assert.ok(tiers[0].className.indexOf('low') >= 0, '精力空态仍带 low 警示色');
-  assert.ok(!/▮/.test(tiers[1].textContent), '金钱 0 应 0 格：' + tiers[1].textContent);
-  assert.ok(tiers[3].textContent.indexOf('undefined') === -1,
-    '压力 0 表情脸下标须钳位：' + tiers[3].textContent);
-  assert.ok(!/▮/.test(tiers[3].textContent), '压力 0 应 0 格：' + tiers[3].textContent);
+  assert.strictEqual(cellCounts(tiers[1]).filled, 0, '金钱 0 应 0 格');
+  assert.strictEqual(cellCounts(tiers[3]).filled, 0, '压力 0 应 0 格');
+  assert.ok(/(^|\s)face-0(\s|$)/.test(glyphOf(tiers[3])),
+    '压力 0 脸下标须钳位在 face-0：' + glyphOf(tiers[3]));
 });
 
 test('D3 修复环：金钱档位分母改 ALLOWANCE×2——初始余额不满格，破防掉格、余裕满格', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
   const s = api.state;
   s.resources.money = 2000; api.render();       // 初始生活费面 ⇒ 半档，不再是旧口径的满格
-  let tiers = tierNodes(ui);
-  assert.strictEqual(tiers[1].textContent, '👛▮▮▯▯', '2000/4000 ⇒ 2 格：' + tiers[1].textContent);
+  assert.strictEqual(cellCounts(tierNodes(ui)[1]).filled, 2, '2000/4000 ⇒ 2 格');
   s.resources.money = 1000; api.render();
-  tiers = tierNodes(ui);
-  assert.ok(tiers[1].textContent.indexOf('▮▮▮') === -1, '1000 不得 ≥3 格：' + tiers[1].textContent);
+  assert.ok(cellCounts(tierNodes(ui)[1]).filled <= 2, '1000 不得 ≥3 格');
   s.resources.money = 3900; api.render();
-  tiers = tierNodes(ui);
-  assert.ok(/▮▮▮▮/.test(tiers[1].textContent), '3900 余裕应满格：' + tiers[1].textContent);
+  assert.strictEqual(cellCounts(tierNodes(ui)[1]).filled, 4, '3900 余裕应满格');
+});
+
+test('E1 字形零字体依赖：ui.js/ui.css 源码扫描无 emoji 与 ▮▯ 字面，画形规则在场', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const uiSrc = fs.readFileSync(path.join(H.ROOT, 'js/ui.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(H.ROOT, 'styles/ui.css'), 'utf8');
+  assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(uiSrc),
+    'ui.js 源码应零 emoji 字面（豆腐块根治）');
+  assert.ok(uiSrc.indexOf('▮') < 0 && uiSrc.indexOf('▯') < 0, 'ui.js 应零格符字面');
+  ['.clock::after', '.cell.on', '.g-energy', '.g-money', '.g-fatigue',
+   '.g-face::after', '.face-2'].forEach(sel =>
+    assert.ok(cssSrc.indexOf(sel) >= 0, 'CSS 画形规则缺失：' + sel));
+  assert.ok(!/url\(|@import/.test(cssSrc), '画形零外链（file:// 契约）');
 });
 
 test('D3 铁律：主题/光照/档位渲染零写 state、零烧 rng——同 seed 复放面不动', () => {

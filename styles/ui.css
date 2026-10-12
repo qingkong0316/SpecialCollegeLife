@@ -5,12 +5,20 @@
 .statusbar { font-size: 1rem; color: var(--muted); display: flex; flex-wrap: wrap;
   gap: 8px; align-items: center; }
 .time-date { color: var(--fg); font-weight: 600; }
-.clocks { display: inline-flex; gap: 2px; }
-.clock { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;
-  font-size: 1rem; border-radius: 50%; border: 1px solid var(--off); color: var(--muted); }
+/* E1 字形：时钟=CSS 画形（表盘圆圈 + ::after 指针按时段转角度），零 emoji 零字体依赖 */
+.clocks { display: inline-flex; gap: 6px; align-items: center; }
+.clock { width: 14px; height: 14px; position: relative; border-radius: 50%;
+  border: 1.5px solid var(--muted); color: var(--muted); }
+.clock::after { content: ''; position: absolute; left: 50%; top: 50%; width: 1.5px;
+  height: 4px; background: currentColor; transform-origin: bottom center;
+  transform: translate(-50%, -100%) rotate(0deg); }
+.clock-morning::after { transform: translate(-50%, -100%) rotate(-45deg); }
+.clock-midday::after { transform: translate(-50%, -100%) rotate(90deg); }
+.clock-evening_class::after { transform: translate(-50%, -100%) rotate(180deg); }
+.clock-golden::after { transform: translate(-50%, -100%) rotate(225deg); }
 .clock.past { opacity: .35; }
-.clock.next { opacity: .55; border-style: dashed; }   /* 未至虚线框，与已过灰实心区分（审查 #16） */
-.clock.now { color: var(--gold); border-color: var(--gold); background: var(--panel); }
+.clock.next { opacity: .55; }   /* 未至淡显（E1 去虚线框：圆圈画形下描边虚线易破形） */
+.clock.now { color: var(--gold); border-color: var(--gold); }
 .clock-count { font-size: .78rem; color: var(--muted); }
 
 /* 属性条:数值静默,只有宽度动画 */
@@ -21,12 +29,40 @@
 .bar-stress .fill { background: var(--stress); }
 .bar-money .fill { background: var(--money); }
 
-/* P3c D3 状态档位图标（§12.5「状态可读、数值藏」）：图标+四格档位，禁数字；变化微动画一次 */
+/* P3c D3+E1 状态档位（§12.5「状态可读、数值藏」）：CSS 画形 glyph + 四格 .cell，禁数字零文本；变化微动画一次 */
 .tiers { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.tier { font-size: .92rem; color: var(--fg); letter-spacing: 1px;
+.tier { display: inline-flex; align-items: center; gap: 5px; color: var(--fg);
   animation: tier-pulse .45s ease; }
 .tier-fatigue.warn, .tier-stress.warn { color: var(--stress); }
 .tier-energy.low { color: var(--stress); }
+.tier-glyph { display: inline-block; position: relative; flex: none; }
+/* 四格档位条：填充位 .on 走 currentColor，空格淡描边（不用 fill 词根，避与属性条 fill token 撞名） */
+.cell { width: 4px; height: 14px; border-radius: 1px; background: transparent;
+  border: 1px solid var(--muted); }
+.cell.on { background: currentColor; border-color: currentColor; }
+/* 电池（精力）：横框 + 右端小帽 */
+.g-energy { width: 18px; height: 10px; border: 1.5px solid currentColor; border-radius: 2px; }
+.g-energy::after { content: ''; position: absolute; right: -4px; top: 2px; width: 3px;
+  height: 4px; background: currentColor; border-radius: 0 1px 1px 0; }
+/* 圆币（金钱）：圆圈 + 中心竖线（¥ 抽象） */
+.g-money { width: 13px; height: 13px; border: 1.5px solid currentColor; border-radius: 50%; }
+.g-money::after { content: ''; position: absolute; left: 50%; top: 2px; width: 1.5px;
+  height: 9px; background: currentColor; transform: translateX(-50%); }
+/* 温度计（疲劳）：细管 + 底球 */
+.g-fatigue { width: 5px; height: 15px; border: 1.5px solid currentColor;
+  border-radius: 3px 3px 0 0; }
+.g-fatigue::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 8px;
+  height: 8px; border-radius: 50%; background: currentColor; transform: translateX(-50%); }
+/* 表情脸（压力）：圆脸 + 两眼 + 嘴按 face-0..3 差分（笑→平→皱眉→深沟） */
+.g-face { width: 14px; height: 14px; border: 1.5px solid currentColor; border-radius: 50%; }
+.g-face::before { content: ''; position: absolute; left: 3px; top: 4px; width: 2px; height: 2px;
+  border-radius: 50%; background: currentColor; box-shadow: 6px 0 0 currentColor; }
+.g-face::after { content: ''; position: absolute; left: 3px; top: 8px; width: 8px; height: 3px;
+  border-top: 1.5px solid transparent; border-bottom: 1.5px solid transparent; }
+.g-face.face-0::after { border-bottom-color: currentColor; border-radius: 0 0 8px 8px; }
+.g-face.face-1::after { border-bottom: 1.5px solid currentColor; height: 0; }
+.g-face.face-2::after { border-top-color: currentColor; border-radius: 8px 8px 0 0; }
+.g-face.face-3::after { border-top: 2px solid currentColor; height: 0; }
 @keyframes tier-pulse { from { opacity: .35; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .tier { animation: none; }
