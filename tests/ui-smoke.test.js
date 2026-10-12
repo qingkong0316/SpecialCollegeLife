@@ -606,9 +606,11 @@ test('E1 字形零字体依赖：ui.js/ui.css 源码扫描无 emoji 与 ▮▯ �
   const path = require('path');
   const uiSrc = fs.readFileSync(path.join(H.ROOT, 'js/ui.js'), 'utf8');
   const cssSrc = fs.readFileSync(path.join(H.ROOT, 'styles/ui.css'), 'utf8');
-  assert.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(uiSrc),
-    'ui.js 源码应零 emoji 字面（豆腐块根治）');
+  const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+  assert.ok(!EMOJI.test(uiSrc), 'ui.js 源码应零 emoji 字面（豆腐块根治）');
   assert.ok(uiSrc.indexOf('▮') < 0 && uiSrc.indexOf('▯') < 0, 'ui.js 应零格符字面');
+  assert.ok(!EMOJI.test(cssSrc), 'ui.css 源码应零 emoji 字面');
+  assert.ok(cssSrc.indexOf('▮') < 0 && cssSrc.indexOf('▯') < 0, 'ui.css 应零格符字面');
   ['.clock::after', '.cell.on', '.g-energy', '.g-money', '.g-fatigue',
    '.g-face::after', '.face-2'].forEach(sel =>
     assert.ok(cssSrc.indexOf(sel) >= 0, 'CSS 画形规则缺失：' + sel));
