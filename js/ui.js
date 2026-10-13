@@ -82,6 +82,15 @@
     var locModalId = null;
     // W-E 笔记本（用户 2026-10-13 审计批指令：收集到的有用信息归纳到一个新窗口）。纯呈现态开关。
     var noteOpen = false;
+    // P3e-D1 三浮层互斥缝（表现层大重构任务 D）：同时只开一个浮层——开课表即关笔记本/弹窗，
+    // 反之亦然。kind:'table'|'note'|'loc'|null(关全部)；只翻这三个 mount 闭包呈现变量，
+    // 绝不写 state/碰 rngCounter（复放逐位一致不破）。可见性仍由 renderTimetable/renderLocModal/
+    // renderNotebook 依三变量决定，class 契约一字不改。
+    function openOverlay(kind, id) {
+      tableOpen = (kind === 'table');
+      noteOpen = (kind === 'note');
+      locModalId = (kind === 'loc') ? id : null;
+    }
     // P3b Task2 抽屉态（mount 闭包域，每局重挂自然重置）：组头默认全展开（undefined=开）。
     var drawers = {};
     var timer = null, afterPlay = null, devEntries = [], devOpen = false, backlogOpen = false, devMsg = '';
@@ -157,11 +166,11 @@
     settingsBar.appendChild(devBtn); settingsBar.appendChild(backlogBtn);
     // V2：独立「我的课表」浮层开关（选课后有内容；enroll 相 renderTimetable 自动隐藏）
     settingsBar.appendChild(btn('toggle-timetable', '我的课表', function () {
-      tableOpen = !tableOpen; renderTimetable();
+      openOverlay(tableOpen ? null : 'table'); render();
     }));
     // W-E：笔记本浮层开关（归纳已收集情报；空态引导去探索）
     settingsBar.appendChild(btn('toggle-notebook', '笔记本', function () {
-      noteOpen = !noteOpen; renderNotebook();
+      openOverlay(noteOpen ? null : 'note'); render();
     }));
     // P3d W5b（用户指令 #2·D2 收尾）：引导管理升为正式设置面入口（dev 抽屉按钮保留并
     // 改名让位）。「不再看引导」写 off=永久静默；「重看引导」reset 回首启按当前相补位。
@@ -483,7 +492,7 @@
         // 节点始终可点（far 也可查看情报），可达性改由弹窗「前往」钮把关。选中态挂 selected。
         var b = btn('loc' + (l.id === state.location ? ' here' : '') + (reach ? '' : ' far') +
                     (l.id === locModalId ? ' selected' : ''), l.name, function () {
-          locModalId = l.id; render();
+          openOverlay('loc', l.id); render();
         });
         b.style.left = p.x + '%'; b.style.top = p.y + '%';
         apptsAt(l.id).forEach(function (a) {
@@ -542,7 +551,7 @@
         if (!reach) go.disabled = true;
         foot.appendChild(go);
       }
-      foot.appendChild(btn('loc-card-close', '关闭', function () { locModalId = null; render(); }));
+      foot.appendChild(btn('loc-card-close', '关闭', function () { openOverlay(null); render(); }));
       body.appendChild(foot);
       card.appendChild(body);
       locModal.appendChild(card);
@@ -624,7 +633,7 @@
       tableOverlay.className = 'timetable';
       var head = el('div', 'tt-head');
       head.appendChild(el('h2', 'tt-title', '我的课表'));
-      head.appendChild(btn('tt-close', '关闭', function () { tableOpen = false; renderTimetable(); }));
+      head.appendChild(btn('tt-close', '关闭', function () { openOverlay(null); render(); }));
       tableOverlay.appendChild(head);
       var grid = el('div', 'tt-grid');
       grid.appendChild(el('div', 'tt-corner', '节次'));
@@ -654,7 +663,7 @@
       noteOverlay.className = 'notebook';
       var head = el('div', 'nb-head');
       head.appendChild(el('h2', 'nb-title', '笔记本'));
-      head.appendChild(btn('nb-close', '关闭', function () { noteOpen = false; renderNotebook(); }));
+      head.appendChild(btn('nb-close', '关闭', function () { openOverlay(null); render(); }));
       noteOverlay.appendChild(head);
       var live = (state.intel || []).filter(function (e) { return !e.expired; });
       if (!live.length) {

@@ -1179,6 +1179,25 @@ test('W-E 笔记本：设置条钮开浮层·空态引导；注入 intel 后按�
   assert.ok(!dom.findNode(ui, '亲见'), '关闭后笔记本清空');
 });
 
+// P3e-D1：三浮层开合抽 openOverlay(kind) 互斥缝——同时只开一个是抽取后应保证的不变式。
+// 前测两钮独立可同时开，本钉先红；行为保持型：class 契约（.timetable/.notebook 的 .off）
+// 仍只由 renderTimetable/renderNotebook 依 tableOpen/noteOpen 决定，互斥切换零写 state/零烧 rng。
+test('ui: 浮层互斥——开 .notebook 时 .timetable 自动关(openOverlay 统一缝不变式,零写 state)', () => {
+  const { doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'], tut: 'done' });
+  const rc = api.state.rngCounter;
+  // 前置：单独开课表时 .timetable 容器可见（不含 off）——证明互斥钉的关态确由第二钮触发。
+  dom.findButton(ui, '我的课表').click();
+  const ttFirst = ui.descendants().find(n => /(^|\s)timetable(\s|$)/.test(n.className || ''));
+  assert.ok(ttFirst && ttFirst.className.indexOf('off') < 0, '前置：课表单开时应可见（不含 off）');
+  // 再开笔记本：互斥缝须把课表关掉、只留笔记本。
+  dom.findButton(ui, '笔记本').click();
+  const nb = ui.descendants().find(n => /(^|\s)notebook(\s|$)/.test(n.className || ''));
+  const tt = ui.descendants().find(n => /(^|\s)timetable(\s|$)/.test(n.className || ''));
+  assert.ok(nb && nb.className.indexOf('off') < 0, '笔记本应开（不含 off）');
+  assert.ok(tt && /(^|\s)off(\s|$)/.test(tt.className), '课表应被互斥关闭（含 off）');
+  assert.strictEqual(api.state.rngCounter, rc, '浮层互斥切换零烧 rng');
+});
+
 // ---- P3e 表现层重构 B2：相位切换一次性淡入 .x-fade（Issue 03 去 display:none 硬切）----
 // 行为钉（非源面钉）：假 DOM 无计时器，动画本身验不了，但「相位差分挂类/同相位洗类」
 // 是纯 class 差分，可在假 DOM 里逐字节可测；再钉住呈现类铁律（零写 state、零烧 rng）。
