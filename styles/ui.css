@@ -282,6 +282,11 @@ button.loc { position: absolute; transform: translate(-50%, -50%);
 button.loc.far { color: var(--muted); opacity: .55; }
 button.loc.here { border-color: var(--gold); background: var(--gold); color: var(--bg);
   font-weight: 700; box-shadow: 0 0 0 3px rgba(197, 164, 76, .35), 0 2px 8px rgba(20, 30, 44, .3); }
+/* W-B 交互手感：节点 hover 抬起 + 选中描边（transform 合成器友好，非逐帧循环） */
+button.loc { transition: transform .16s ease, border-color .16s ease; cursor: pointer; }
+button.loc:hover { transform: translate(-50%, -50%) scale(1.16); z-index: 6; }
+button.loc.selected { border-color: var(--accent); transform: translate(-50%, -50%) scale(1.12);
+  z-index: 6; box-shadow: 0 0 0 3px rgba(47, 93, 107, .45), 0 3px 10px rgba(20, 30, 44, .3); }
 .npc-badge { position: absolute; right: -7px; top: -7px; min-width: 16px; height: 16px;
   border-radius: 50%; background: var(--fg); color: var(--bg); font-size: .58rem;
   line-height: 16px; text-align: center; border: 1px dashed var(--bg); }
@@ -302,6 +307,30 @@ button.loc.here { border-color: var(--gold); background: var(--gold); color: var
   animation: flash-in .5s ease; }
 .flash-line { margin: 2px 0; font-size: .86rem; letter-spacing: .04em; }
 @keyframes flash-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+/* ---- W-A 地点详情弹窗（点地图地点→场景图+可干什么+谁出没；仿参考「点选→详情」手感，暖米调适配）---- */
+.loc-modal { position: fixed; inset: 0; z-index: 46; display: flex; align-items: center;
+  justify-content: center; padding: 18px; background: rgba(20, 30, 44, .5); backdrop-filter: blur(3px); }
+.loc-modal.off { display: none; }
+.loc-card { width: min(420px, 94vw); max-height: 88vh; overflow-y: auto; border-radius: 16px;
+  background: var(--panel); border: 1px solid var(--off); box-shadow: 0 20px 48px rgba(20, 30, 44, .4);
+  animation: modal-in .22s ease-out; }
+.loc-card-scene { position: relative; height: 150px; border-radius: 16px 16px 0 0;
+  background-size: cover; background-position: center; background-color: var(--panel-2); }
+.loc-card-scene::after { content: ''; position: absolute; inset: 0; border-radius: 16px 16px 0 0;
+  background: linear-gradient(180deg, transparent 42%, rgba(20, 30, 44, .6) 100%); }
+.loc-card-name { position: absolute; left: 14px; bottom: 10px; z-index: 1; font-size: 1.2rem;
+  font-weight: 700; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, .6); }
+.loc-card-body { padding: 14px 16px 16px; }
+.loc-card-region { margin: 0 0 4px; color: var(--muted); font-size: .82rem; }
+.loc-card-sec { margin: 12px 0 2px; font-size: .76rem; font-weight: 700; color: var(--accent); letter-spacing: .06em; }
+.loc-card-list { margin: 0; font-size: .9rem; color: var(--fg); line-height: 1.5; }
+.loc-card-foot { display: flex; gap: 8px; margin-top: 18px; }
+.loc-card-foot button { flex: 1; }
+button.loc-card-go { background: var(--accent); color: var(--on-accent); font-weight: 600; text-align: center; }
+button.loc-card-go:disabled { opacity: .5; }
+.loc-card-here { flex: 1; text-align: center; color: var(--muted); font-size: .88rem; align-self: center; }
+@keyframes modal-in { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .map-avatar { transition: none; } .settle-flash { animation: none; } }
 
 /* ---- P3d W5b D2 收尾 ---- */

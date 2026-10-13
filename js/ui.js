@@ -77,6 +77,9 @@
     // V2 独立课表视图（用户 2026-10-13 指令 #6 + 真实课表app 参考）：全屏浮层开关，
     // 纯呈现态落 mount 闭包（同 catFilter/enrollSearch），零写 state/存档，不破 byte-stable 复放。
     var tableOpen = false;
+    // W-A 地点详情弹窗（用户 2026-10-13 审计批指令：点地图地点→弹场景图+可干什么+谁出没）。
+    // locModalId=当前查看的地点 id（纯呈现态，零写 state；null=关）。
+    var locModalId = null;
     // P3b Task2 抽屉态（mount 闭包域，每局重挂自然重置）：组头默认全展开（undefined=开）。
     var drawers = {};
     var timer = null, afterPlay = null, devEntries = [], devOpen = false, backlogOpen = false, devMsg = '';
@@ -131,6 +134,7 @@
     var backlogBtn = btn('toggle-backlog', '回看', function () { backlogOpen = !backlogOpen; renderBacklog(); });
     var tutBox = el('div', 'tutorial off');   // D2 引导 overlay 容器（fixed，零布局位移）
     var tableOverlay = el('div', 'timetable off');   // V2 独立课表浮层（fixed，同 tutBox 形制）
+    var locModal = el('div', 'loc-modal off');       // W-A 地点详情弹窗（fixed 遮罩+卡片）
     panelScene.appendChild(sceneBg); panelScene.appendChild(sceneVeil);
     panelScene.appendChild(boxLines); panelScene.appendChild(btnNextLine);
     panelScene.appendChild(scenePortrait); panelScene.appendChild(boxChoices);
@@ -152,7 +156,7 @@
     // 是宽屏魔数，窄屏时间头换行即压脸）——外层一次 sticky，内层随流，永不互叠。
     var hud = el('div', 'hud');
     hud.appendChild(statusbar); hud.appendChild(barStats); hud.appendChild(tierBox);
-    [hud, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox, tableOverlay]
+    [hud, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox, tableOverlay, locModal]
       .forEach(function (n) { app.appendChild(n); });
     var bars = {};
     ['energy', 'stress', 'money'].forEach(function (k) {
@@ -443,11 +447,12 @@
       G.data.locations.forEach(function (l) {
         var p = pos[l.id] || { x: 5, y: 90 };
         var reach = G.map.isReachable(state, l.id, slotName());
-        var b = btn('loc' + (l.id === state.location ? ' here' : '') + (reach ? '' : ' far'),
-                    l.name, function () {
-          state.location = l.id; state.pendingAction = null; render();
+        // W-A/W-B：点地点=开详情弹窗（场景图+可干什么+谁出没），不再直接移动；移动在弹窗内「前往」。
+        // 节点始终可点（far 也可查看情报），可达性改由弹窗「前往」钮把关。选中态挂 selected。
+        var b = btn('loc' + (l.id === state.location ? ' here' : '') + (reach ? '' : ' far') +
+                    (l.id === locModalId ? ' selected' : ''), l.name, function () {
+          locModalId = l.id; render();
         });
-        if (!reach) b.disabled = true;
         b.style.left = p.x + '%'; b.style.top = p.y + '%';
         apptsAt(l.id).forEach(function (a) {
           var nm = null;
@@ -461,6 +466,54 @@
       });
       var me = pos[state.location] || { x: 5, y: 90 };
       mapAvatar.style.left = me.x + '%'; mapAvatar.style.top = (me.y - 6) + '%';
+    }
+    // W-A 地点详情弹窗：场景图(LOC_BG)+分区+可干什么(actionsAt)+有谁出没(npc 出没表含此地的名字)。
+    // 只读现成数据，零写 state、零抽样；「前往」钮才改 state.location（等价玩家自己移动）。
+    function renderLocModal() {
+      clear(locModal);
+      if (!locModalId || phase !== 'plan') { locModal.className = 'loc-modal off'; return; }
+      var loc = G.map.byId(locModalId);
+      if (!loc) { locModalId = null; locModal.className = 'loc-modal off'; return; }
+      locModal.className = 'loc-modal';
+      var card = el('div', 'loc-card');
+      var scene = el('div', 'loc-card-scene');
+      scene.style.backgroundImage = "url('assets/img/bg/" + (LOC_BG[locModalId] || 'bg-campus-gate') + ".png')";
+      scene.appendChild(el('span', 'loc-card-name', loc.name));
+      card.appendChild(scene);
+      var body = el('div', 'loc-card-body');
+      body.appendChild(el('p', 'loc-card-region',
+        (loc.region || '校内') + ' · ' + (loc.campus === 'out' ? '校外' : '校内') +
+        (loc.travelSegmentsFromDorm ? ' · 距宿舍往返约 ' + loc.travelSegmentsFromDorm + ' 段' : '')));
+      var acts = G.map.actionsAt(loc).map(function (id) {
+        var a = G.activities.byId(id); return a ? a.name : null;
+      }).filter(Boolean);
+      body.appendChild(el('p', 'loc-card-sec', '可以干什么'));
+      body.appendChild(el('p', 'loc-card-list', acts.length ? acts.join('、') : '暂无专属活动（可路过歇脚）'));
+      var who = [];
+      (G.data.npcs || []).forEach(function (n) {
+        var sched = n.schedule || {}, hit = false;
+        Object.keys(sched).forEach(function (k) {
+          if (!hit && sched[k].some(function (x) { return x.loc === locModalId; })) hit = true;
+        });
+        if (hit) who.push(n.name);
+      });
+      body.appendChild(el('p', 'loc-card-sec', '有谁出没'));
+      body.appendChild(el('p', 'loc-card-list', who.length ? who.join('、') : '暂无已知熟客'));
+      var foot = el('div', 'loc-card-foot');
+      var here = state.location === locModalId;
+      if (here) foot.appendChild(el('span', 'loc-card-here', '你已在此'));
+      else {
+        var reach = G.map.isReachable(state, locModalId, slotName());
+        var go = btn('loc-card-go', reach ? '前往这里' : '此时段去不了', function () {
+          state.location = locModalId; state.pendingAction = null; locModalId = null; render();
+        });
+        if (!reach) go.disabled = true;
+        foot.appendChild(go);
+      }
+      foot.appendChild(btn('loc-card-close', '关闭', function () { locModalId = null; render(); }));
+      body.appendChild(foot);
+      card.appendChild(body);
+      locModal.appendChild(card);
     }
     // V2c 下一步建议（用户 2026-10-13 指令：有固定事→推荐去干，没安排→推荐探索，别当无头苍蝇）。
     // 纯呈现层：只读 schedule/appointments/state 现成数据，零写 state、零抽样；建议是「提示 +
@@ -998,6 +1051,7 @@
       devWarns.length = 0;
       renderStatus(); renderStats(); renderTiers(); renderSettings(); renderTheme();
       renderTimetable();   // V2 独立课表浮层（tableOpen 关或 enroll 相即自隐，零布局位移）
+      renderLocModal();    // W-A 地点详情弹窗（locModalId 空或非 plan 相即自隐）
       // 地图随段换光（§12.5）：lit-<段> 类挂地图容器，CSS filter/遮罩实现，不重画底图
       var lit = ' lit-' + slotName();
       if (phase === 'enroll') {

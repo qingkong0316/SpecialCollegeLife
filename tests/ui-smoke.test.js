@@ -88,7 +88,9 @@ test('ui: 空闲段——选地点→选行动→推进→history 更新', () =>
                                                 // sc-k-*（w4-13 还有 sc-003）插播 scene 态、
                                                 // step 被挂起；出窗保「step 即记段」原语义
   const before = api.state.history.length;
-  dom.findButton(ui, '图书馆主馆').click();
+  dom.findButton(ui, '图书馆主馆').click();          // W-A：点地点=开详情弹窗（不直接移动）
+  assert.ok(dom.findNode(ui, '可以干什么'), '点地点应弹详情窗（可干什么分区在场）');
+  dom.findButton(ui, '前往这里').click();            // 弹窗内「前往」才移动
   dom.findButtonExact(ui, '自习').click();
   dom.findButton(ui, '推进本段').click();
   const h = api.state.history;
@@ -245,6 +247,7 @@ test('ui: 存→读档引用保持——api.state 同一对象、money 回滚、
   assert.strictEqual(st.resources.money, 999, 'money 应回滚到存档值');
   const before = st.history.length;
   dom.findButton(ui, '图书馆主馆').click();
+  dom.findButton(ui, '前往这里').click();            // W-A：点地点开弹窗→前往才移动
   dom.findButtonExact(ui, '自习').click();
   dom.findButton(ui, '推进本段').click();
   assert.strictEqual(st.history.length, before + 1, '读档后 step 应作用于同一对象');
@@ -1128,6 +1131,35 @@ test('W-F 测试跳转：dev 抽屉期中/结课钮直接改游标（零烧 rng�
   assert.strictEqual(api.state.week, 18); assert.strictEqual(api.state.day, 7); assert.strictEqual(api.state.slot, 3);
   assert.strictEqual(api.state.ended, false, '跳转只改游标，不自动定局（推进才触发结局）');
   assert.strictEqual(api.state.rngCounter, rc, '跳转零抽样（dev 工具不碰 rngCounter）');
+});
+
+test('W-A 地点详情弹窗：点地点开弹窗（场景图+可干什么+有谁出没），前往才移动、关闭不移动、零抽样', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state; const rc = s.rngCounter;
+  s.location = 'dorm'; s.day = 2; s.slot = 0; api.render();          // 周二上午（无课）·当前在宿舍
+  dom.findButton(ui, '图书馆主馆').click();
+  assert.ok(dom.findNode(ui, '有谁出没'), '弹窗含「有谁出没」');
+  assert.ok(dom.findNode(ui, '可以干什么'), '弹窗含「可以干什么」');
+  const scene = ui.descendants().find(n => /(^|\s)loc-card-scene(\s|$)/.test(n.className));
+  assert.ok(scene && /assets\/img\/bg\//.test(scene.style.backgroundImage || ''), '弹窗含场景图（落 assets/img/bg）');
+  assert.strictEqual(s.location, 'dorm', '仅开弹窗不移动（护玩家自主）');
+  dom.findButton(ui, '关闭').click();
+  assert.ok(!dom.findNode(ui, '有谁出没'), '关闭后弹窗清空');
+  dom.findButton(ui, '图书馆主馆').click();
+  dom.findButton(ui, '前往这里').click();
+  assert.notStrictEqual(s.location, 'dorm', '弹窗内「前往」才移动');
+  assert.strictEqual(s.rngCounter, rc, '弹窗/移动零抽样');
+});
+
+test('W-B 地图交互手感：点选地点后该节点挂 selected，关闭后摘除', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state; s.location = 'dorm'; s.day = 2; s.slot = 0; api.render();
+  dom.findButton(ui, '图书馆主馆').click();
+  const sel = ui.descendants().filter(n => /(^|\s)loc(\s|$)/.test(n.className) && /(^|\s)selected(\s|$)/.test(n.className));
+  assert.strictEqual(sel.length, 1, '被点地点挂 selected 类');
+  dom.findButton(ui, '关闭').click();
+  assert.strictEqual(ui.descendants().filter(n => /(^|\s)selected(\s|$)/.test(n.className)).length, 0,
+    '关闭后 selected 摘除');
 });
 
 module.exports = { cases };
