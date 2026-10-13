@@ -86,14 +86,10 @@ test('audio: ui 钩子在 audio 在场时真调且键名拼写正确(非恒 no-o
   const KEYS = Object.keys(c.Game.audio.SFX);
   const real = { sfx: c.Game.audio.sfx, bgm: c.Game.audio.bgm };
   const sfxCalls = [], bgmCalls = [];
-  // 记录器三重身份：① 收调用名；② 就地校验 sfx 键名在 audio.SFX 表内（拼写错即本钉要抓的）；
-  // ③ 仍转调原实现，让真 audio.js 代码路径同轮走一遍（顺带验「调 sfx/bgm 不抛」）。
-  c.Game.audio.sfx = function (name) {
-    sfxCalls.push(name);
-    assert.ok(KEYS.indexOf(name) >= 0,
-      'ui 侧 sfx 键名不在 audio.SFX 表内（拼写错→audio 侧 hasOwnProperty 闸静默丢弃）：' + name);
-    real.sfx(name);
-  };
+  // 记录器：① 收调用名；② 仍转调原实现——真 audio.js 代码路径同轮走一遍，它若抛会以
+  // walkErr 现形（即「调 sfx/bgm 不抛」这条断言）。键名拼写校验放在走查**之后**，
+  // 免得断言异常被走查的 try 吞掉、把「click 拼成 clik」这种真因报成「调用面抛了」。
+  c.Game.audio.sfx = function (name) { sfxCalls.push(name); real.sfx(name); };
   c.Game.audio.bgm = function (id) { bgmCalls.push(id); real.bgm(id); };
   // 「点钮 → 进 scene 选项 → 推进」生产走查（与 ui-smoke 事件插播钉同一状态形制）
   s.courses = []; s.location = 'dorm'; s.week = 2; s.day = 7; s.slot = 3;   // golden: sc-001
@@ -102,16 +98,25 @@ test('audio: ui 钩子在 audio 在场时真调且键名拼写正确(非恒 no-o
     let guard = 0;
     while (!c.Game.dialogue.done() && guard++ < 400) {
       const b = dom.findButton(ui, '下一句') || dom.findButton(ui, '补全整句');
-      assert.ok(b, '台词推进钮应在场');
+      if (!b) break;                                 // 缺席由后面的结果断言点名，不在此抛
       b.click();
     }
   };
-  assert.doesNotThrow(() => {
-    dom.findButton(ui, '推进本段').click();     // btn() 包装器 → sfx('click')；paintStage → bgm(bg)
-    drain();
-    dom.findButton(ui, '点杯奶茶压一压').click();  // choose() → sfx('click') + sfx('select')
-    drain();                                    // reply 放完 → buildFlash → sfx('settle')
-  }, 'audio 在场时 ui 的 sfx/bgm 调用面不得抛');
+  const walkErr = (function () {
+    try {
+      dom.findButton(ui, '推进本段').click();        // btn() 包装器 → sfx('click')；paintStage → bgm
+      drain();
+      dom.findButton(ui, '点杯奶茶压一压').click();  // choose() → sfx('click') + sfx('select')
+      drain();                                       // reply 放完 → buildFlash → sfx('settle')
+      return null;
+    } catch (e) { return e; }
+  })();
+  assert.strictEqual(walkErr, null,
+    'audio 在场时「点钮→选项→推进」调用面不得抛：' + (walkErr && walkErr.message));
+  const typo = sfxCalls.filter(n => KEYS.indexOf(n) < 0);
+  assert.deepStrictEqual(typo, [],
+    'ui 侧 sfx 键名不在 audio.SFX 表内（拼写错即被 audio.js hasOwnProperty 闸静默丢弃，' +
+    '生产永远听不到而其余钉一条不红）：' + typo.join(','));
   assert.ok(sfxCalls.indexOf('click') >= 0,
     '至少记录到 click（守卫在 audio 在场时确实真调，非恒 no-op），实得 ' + JSON.stringify(sfxCalls));
   assert.ok(sfxCalls.indexOf('select') >= 0,
