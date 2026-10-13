@@ -31,7 +31,10 @@ test('课程池契约：23 条目、字段齐、star 恰 3(ds_w/comp/dist)、保
     assert.ok(Array.isArray(c.subjectGag) && c.subjectGag.length > 0);
     const n = NEED[c.hardness];
     assert.deepStrictEqual([c.reviewNeed.mid, c.reviewNeed.final], n, c.id + ' reviewNeed 应照硬度表');
-    assert.ok(c.teacher && c.teacher.indexOf('占位') >= 0, c.id + ' 教师必须占位名');
+    // P3d V1 具名反转强化：旧「教师必须占位名」钉作废——选课表格教师列现面向玩家，
+    // 占位符/内部键（t_xxx）一律禁止，须为 ≥2 字真实中文姓名。断言只增不减。
+    assert.ok(c.teacher && c.teacher.indexOf('占位') < 0 && !/^t_/.test(c.teacher) &&
+      /[\u4e00-\u9fa5]{2,}/.test(c.teacher), c.id + ' 教师须为真实中文姓名（V1 表格列显真名）');
     c.meets.forEach(m => assert.ok(m.day <= 5, c.id + ' 违规周末排课（P3d：周末不排课）'));
   });
   const star = J(cs.filter(c => c.popularity === 'star').map(c => c.id).sort());
