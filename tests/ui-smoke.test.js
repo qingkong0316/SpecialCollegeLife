@@ -1267,10 +1267,10 @@ test('ui: 结算浮条按正负差分上色——含 + 的行挂 flash-pos、含
   const path = require('path');
   const cssSrc = fs.readFileSync(path.join(H.ROOT, 'styles/ui.css'), 'utf8');
   const jsSrc = fs.readFileSync(path.join(H.ROOT, 'js/ui.js'), 'utf8');
-  assert.ok(/\.flash-line\.flash-pos\s*\{\s*color:\s*var\(--energy\)\s*;?\s*\}/.test(cssSrc),
-    'ui.css 缺 .flash-line.flash-pos{ color: var(--energy); }');
-  assert.ok(/\.flash-line\.flash-neg\s*\{\s*color:\s*var\(--stress\)\s*;?\s*\}/.test(cssSrc),
-    'ui.css 缺 .flash-line.flash-neg{ color: var(--stress); }');
+  assert.ok(/\.flash-line\.flash-pos\s*\{\s*color:\s*var\(--energy-inv\)\s*;?\s*\}/.test(cssSrc),
+    'ui.css 缺 .flash-line.flash-pos{ color: var(--energy-inv); }——反相浮条须走对侧明度档');
+  assert.ok(/\.flash-line\.flash-neg\s*\{\s*color:\s*var\(--stress-inv\)\s*;?\s*\}/.test(cssSrc),
+    'ui.css 缺 .flash-line.flash-neg{ color: var(--stress-inv); }——反相浮条须走对侧明度档');
   assert.ok(/'flash-line' \+ sign/.test(jsSrc) &&
     jsSrc.indexOf('flash-pos') >= 0 && jsSrc.indexOf('flash-neg') >= 0,
     'ui.js 绘浮条处须按符号拼接 flash-pos/flash-neg');

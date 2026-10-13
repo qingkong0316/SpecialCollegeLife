@@ -23,6 +23,10 @@ body {
   --accent: #2f5d6b;
   --energy: #2e7451;
   --stress: #9e3b35;
+  /* P3e-D4 修复环：反相专用档——压在 --fg 底板（结算浮条）上的正/负差分色。
+     浅主题底板深，故取亮档（值 = 夜间段 --energy/--stress），否则 2.16:1/1.81:1 几不可读。 */
+  --energy-inv: #6fc08a;
+  --stress-inv: #e08b86;
   --money: #a9822f;
   --off: #b9c3c0;
   --gold: #8a660f;
@@ -50,6 +54,9 @@ body.theme-dark {
   --accent: #7fb3c0;
   --energy: #6fc08a;
   --stress: #e08b86;
+  /* 反相专用档（同上语义，取对侧明度）：深主题底板浅，故用暗档保对比。 */
+  --energy-inv: #2e7451;
+  --stress-inv: #9e3b35;
   --money: #d9b45f;
   --off: #3a444a;
   --gold: #e2b93d;
