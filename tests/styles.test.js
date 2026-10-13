@@ -64,4 +64,16 @@ test('styles: @keyframes 只动合成器属性（禁 filter/box-shadow/几何重
   assert.ok(checked >= 3, '至少扫到 tut-breathe/flash-in/tier-pulse 等关键帧，实得 ' + checked);
 });
 
+test('styles: 顶层 z-index 魔数(30/35/40/42/43/45/46)已迁 --z-* token（Issue 07，组件内层 0-3/4/6 保留裸值不受影响）', () => {
+  const css = read('styles/ui.css');
+  // 被 A2 迁移的 7 个顶层魔数：迁移后不得再以裸数字出现在任何 z-index: 声明里
+  const migrated = [30, 35, 40, 42, 43, 45, 46];
+  (css.match(/z-index:\s*([^;}]+)/g) || []).forEach(m => {
+    const v = m.replace(/z-index:\s*/, '').trim();
+    const num = parseInt(v, 10);
+    assert.ok(migrated.indexOf(num) < 0,
+      '顶层 z-index 魔数须迁 --z-* token，仍裸写：' + v);
+  });
+});
+
 module.exports = { cases };
