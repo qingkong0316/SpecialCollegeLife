@@ -75,7 +75,7 @@
     // 总额/校验行+确认闸。草稿态 bets/drawers 留在 mount 闭包域（不落 state）。
     var catFilter = null, enrollSearch = '';   // V1 教务表格：类别筛选 + 课程名搜索框
     // V2 独立课表视图（用户 2026-10-13 指令 #6 + 真实课表app 参考）：全屏浮层开关，
-    // 纯呈现态落 mount 闭包（同 themeOverride），零写 state/存档，不破 byte-stable 复放。
+    // 纯呈现态落 mount 闭包（同 catFilter/enrollSearch），零写 state/存档，不破 byte-stable 复放。
     var tableOpen = false;
     // P3b Task2 抽屉态（mount 闭包域，每局重挂自然重置）：组头默认全展开（undefined=开）。
     var drawers = {};
@@ -125,13 +125,8 @@
     var backlogBox = el('section', 'backlog');
     var settingsBar = el('footer', 'settings');
     var speedBtn = btn('speed', '', function () { cycleSpeed(); });
-    // D3 配色开关：null=跟段自动（夜间段深、日间浅）/ 'light' / 'dark'。落 mount 闭包，
-    // 与引导态同理不入 state/存档（否则破 byte-stable 复放面）。
-    var themeOverride = null;
-    var themeBtn = btn('theme', '', function () {
-      themeOverride = themeOverride === null ? 'light' : themeOverride === 'light' ? 'dark' : null;
-      render();
-    });
+    // W-C（用户 2026-10-13 指令）：删除手动「改配色」钮——配色改由时段自动驱动（见 renderTheme），
+    // 玩家不再需要手动切浅/深；themeOverride 随之移除（复放面本就不入 state）。
     var devBtn = btn('toggle-dev', '结算明细', function () { devOpen = !devOpen; renderDev(); });
     var backlogBtn = btn('toggle-backlog', '回看', function () { backlogOpen = !backlogOpen; renderBacklog(); });
     var tutBox = el('div', 'tutorial off');   // D2 引导 overlay 容器（fixed，零布局位移）
@@ -139,7 +134,7 @@
     panelScene.appendChild(sceneBg); panelScene.appendChild(sceneVeil);
     panelScene.appendChild(boxLines); panelScene.appendChild(btnNextLine);
     panelScene.appendChild(scenePortrait); panelScene.appendChild(boxChoices);
-    settingsBar.appendChild(speedBtn); settingsBar.appendChild(themeBtn);
+    settingsBar.appendChild(speedBtn);
     settingsBar.appendChild(devBtn); settingsBar.appendChild(backlogBtn);
     // V2：独立「我的课表」浮层开关（选课后有内容；enroll 相 renderTimetable 自动隐藏）
     settingsBar.appendChild(btn('toggle-timetable', '我的课表', function () {
@@ -354,16 +349,13 @@
       tierBox.appendChild(tierNode('stress', 'g-face face-' + faceIdx, s, s >= 3 ? ' warn' : '',
         Math.round(S) + '/100'));
     }
-    // D3 配色基调：奶油白底 + 墨青主色 + 金色强调（日间段），夜间段（晚课/黄金）自动切深；
-    // themeBtn 三态循环 自动→浅→深。深浅走 body 上的 CSS 变量组，不写 state（复放铁律）。
+    // D3 配色基调：奶油白底 + 墨青主色 + 金色强调（日间段），夜间段（晚上/夜间）自动切深。
+    // W-C：删手动配色钮后，深浅纯由时段驱动（slot>=2 → 深色），不写 state（复放铁律）。
     // D3 修复环（审查 #5）body.className 归本函数专有的整体覆写面：假 DOM 无 documentElement/
     // classList，后续波次要挂 body 的类（D2/P4）必须经本行拼接注册或改挂 #app，不得直写。
     function renderTheme() {
-      var auto = state.slot >= 2;                       // evening_class / golden
-      var mode = themeOverride || (auto ? 'dark' : 'light');
+      var mode = state.slot >= 2 ? 'dark' : 'light';     // evening_class / golden → 深色
       if (doc.body) doc.body.className = 'theme-' + mode + ' seg-' + slotName();
-      themeBtn.textContent = '配色：' + (themeOverride === null ? '自动' :
-        themeOverride === 'light' ? '浅色' : '深色');
     }
     function pct(v, max) { return Math.max(0, Math.min(100, (v / max) * 100)); }
     function renderStats() {
@@ -540,7 +532,7 @@
     }
     // V2 独立课表视图（仿手机课表 app：星期列 × 时段行 × 彩色块 课名@教室）。只读
     // G.schedule.courseAt + state.day/slotName，零写 state、零抽样；周末恒空列如实呈现
-    // 「周末不排课」，当前段高亮。浮层开关 tableOpen 落 mount 域（同 themeOverride）。
+    // 「周末不排课」，当前段高亮。浮层开关 tableOpen 落 mount 域（同 catFilter/enrollSearch）。
     function renderTimetable() {
       clear(tableOverlay);
       if (!tableOpen || phase === 'enroll') { tableOverlay.className = 'timetable off'; return; }

@@ -587,26 +587,20 @@ test('E1 档位格符 + U4 数值可见：四资源各 1 枚 CSS 字形+4 格+�
     '高疲劳+高压力应双 warn 标');
 });
 
-test('D3 配色与段光照：日间浅色·夜间段自动切深·主题钮三态循环；地图容器挂 lit-<段>', () => {
+test('D3 配色与段光照（W-C 后纯时段自动驱动）：日间浅色·晚上/夜间自动切深；地图容器挂 lit-<段>；手动配色钮已删', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
   const body = c.document.body;
   const s = api.state;
   s.slot = 0; api.render();
-  assert.ok(/(^|\s)theme-light(\s|$)/.test(body.className), '早段默认浅色：' + body.className);
+  assert.ok(/(^|\s)theme-light(\s|$)/.test(body.className), '上午段浅色：' + body.className);
   assert.ok(/(^|\s)seg-morning(\s|$)/.test(body.className), 'body 应带段类');
+  s.slot = 2; api.render();
+  assert.ok(/(^|\s)theme-dark(\s|$)/.test(body.className), '晚上段自动切深色：' + body.className);
   s.slot = 3; api.render();
-  assert.ok(/(^|\s)theme-dark(\s|$)/.test(body.className), '黄金段自动切深色：' + body.className);
+  assert.ok(/(^|\s)theme-dark(\s|$)/.test(body.className), '夜间段自动切深色：' + body.className);
   const map = ui.descendants().filter(n => n.className.indexOf('map-grid') >= 0)[0];
   assert.ok(/(^|\s)lit-golden(\s|$)/.test(map.className), '地图随段换光：' + map.className);
-  const t = dom.findButton(ui, '配色');
-  assert.ok(dom.findNode(ui, '配色：自动'), '初始应为自动档');
-  t.click();
-  assert.ok(/theme-light/.test(body.className) && dom.findNode(ui, '配色：浅色'), '第一击锁浅色');
-  dom.findButton(ui, '配色').click();
-  assert.ok(/theme-dark/.test(body.className) && dom.findNode(ui, '配色：深色'), '第二击锁深色');
-  dom.findButton(ui, '配色').click();
-  assert.ok(/theme-dark/.test(body.className) && dom.findNode(ui, '配色：自动'),
-    '第三击回自动——slot=3 仍深色（跟段走）');
+  assert.ok(!dom.findButton(ui, '配色'), 'W-C：手动改配色钮已删除');
 });
 
 // D3 修复环钉（审查 #3/#6；E1 改造后以格符**结构**复验同一语义——替换具名，语义不弱化）
@@ -659,12 +653,11 @@ test('E1 字形零字体依赖：ui.js/ui.css 源码扫描无 emoji 与 ▮▯ �
     'url() 引用必须落在 assets/img/ 素材目录：' + u));
 });
 
-test('D3 铁律：主题/光照/档位渲染零写 state、零烧 rng——同 seed 复放面不动', () => {
+test('D3 铁律：光照/档位渲染零写 state、零烧 rng——同 seed 复放面不动', () => {
   const { c, doc: ui, api } = mountUI({ seed: 9, enrolledCourses: ['math', 'eng'] });
   const before = JSON.stringify(api.state);
   const rc = api.state.rngCounter;
   [0, 1, 2, 3].forEach(slot => { api.state.slot = slot; api.render(); });
-  dom.findButton(ui, '配色').click(); dom.findButton(ui, '配色').click();
   api.render();
   assert.strictEqual(api.state.rngCounter, rc, '呈现层不得新增抽样（四入口铁律）');
   api.state.slot = 0;                        // 上面为遍历段类改过 slot——还原后再比对面
