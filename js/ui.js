@@ -156,12 +156,28 @@
     var tableOverlay = el('div', 'timetable off');   // V2 独立课表浮层（fixed，同 tutBox 形制）
     var locModal = el('div', 'loc-modal off');       // W-A 地点详情弹窗（fixed 遮罩+卡片）
     var noteOverlay = el('div', 'notebook off');     // W-E 笔记本浮层（fixed，同课表形制）
-    panelScene.appendChild(sceneBg); panelScene.appendChild(sceneVeil);
-    // P3e-D2（Issue 02）：暗角层紧随 bg/veil 之后、台词/立绘/选项之前——同 z 层内 DOM 序
-    // 即层叠序，故 vignette 压在 veil 之上、boxLines(z3)/scenePortrait(z2)/boxChoices(z3) 之下。
-    panelScene.appendChild(sceneVignette);
-    panelScene.appendChild(boxLines); panelScene.appendChild(btnNextLine);
-    panelScene.appendChild(scenePortrait); panelScene.appendChild(boxChoices);
+    // P3e-final I-7：舞台装配抽成 mount 域幂等函数 ensureStage()。
+    // 缺陷面：renderEnded() 的 clear(panelScene) 把 7 个舞台子节点整批摘走（假 DOM 里
+    // 置 child.parent=null，真 DOM 里同 removeChild），而 devJump 只把 state.ended 置回
+    // false、从不回挂 ⇒ ended 之后再进 scene 相演的是一台空舞台。首挂与 render() 的非
+    // ended 分支共用本函数，按**同一 append 顺序**幂等回挂（D2 层叠契约：bg→veil→
+    // vignette→lines→next-line→portrait→choices，同 z 层内 DOM 序即层叠序）。
+    // 在位判据同时读 parentNode 与 parent：真浏览器元素上只有 parentNode（无 parent），
+    // tests/fake-dom.js 的节点只有 parent（无 parentNode）——任一已指向 panelScene 即
+    // 视为在位、不再 appendChild（真 DOM 里重复 append 同节点=移动，会重放一次性动画）。
+    // 零写 state、零碰 rngCounter、零新抽样：纯 DOM 装配面，复放逐字节不变。
+    function stageAttached(n) { return n.parentNode === panelScene || n.parent === panelScene; }
+    function ensureStage() {
+      if (!stageAttached(sceneBg)) panelScene.appendChild(sceneBg);
+      if (!stageAttached(sceneVeil)) panelScene.appendChild(sceneVeil);
+      // P3e-D2（Issue 02）：暗角层紧随 bg/veil 之后、台词/立绘/选项之前。
+      if (!stageAttached(sceneVignette)) panelScene.appendChild(sceneVignette);
+      if (!stageAttached(boxLines)) panelScene.appendChild(boxLines);
+      if (!stageAttached(btnNextLine)) panelScene.appendChild(btnNextLine);
+      if (!stageAttached(scenePortrait)) panelScene.appendChild(scenePortrait);
+      if (!stageAttached(boxChoices)) panelScene.appendChild(boxChoices);
+    }
+    ensureStage();   // 首挂装配（旧形制是一串 panelScene.appendChild(...)，语义逐位等价）
     settingsBar.appendChild(speedBtn);
     settingsBar.appendChild(devBtn); settingsBar.appendChild(backlogBtn);
     // V2：独立「我的课表」浮层开关（选课后有内容；enroll 相 renderTimetable 自动隐藏）
@@ -1153,6 +1169,10 @@
       if (phase !== 'scene') clear(boxChoices);   // render 头已重建 panelScene.className（丢 has-choices）
       if (state.ended) { renderEnded(); }
       else {
+        // P3e-final I-7：ended 相的 renderEnded() 用 clear(panelScene) 摘走了 7 个舞台
+        // 子节点；devJump/读档把 ended 置回 false 后，进 scene 渲染之前必须按首挂同一
+        // 装配函数幂等回补，否则演空舞台（背景/台词层/「下一句」/立绘/选项槽全缺席）。
+        ensureStage();
         renderMap();
         if (isClass()) renderClass(); else renderActs();
         renderTargets();
