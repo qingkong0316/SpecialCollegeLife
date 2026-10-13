@@ -308,6 +308,10 @@ button.act .act-cost, .actions button .act-cost { display: inline; }
 .enroll-search { flex: 1 1 160px; min-height: 44px; padding: 6px 12px; font-size: .95rem;
   border: 1px solid var(--off); border-radius: 8px; background: var(--panel); color: var(--fg); }
 .enroll-toolbar .filter { flex: 0 0 auto; min-height: 44px; }
+/* V2c 撞时段显式提示（用户 2026-10-13 指令：别静默退豆，点名哪两门撞了）*/
+.enroll-conflict { width: 100%; margin: 0; padding: 8px 12px; border-radius: 8px;
+  background: rgba(138, 102, 15, .12); border-left: 4px solid var(--gold);
+  color: var(--fg); font-size: .85rem; line-height: 1.4; }
 .enroll-thead, .enroll-row {
   display: grid; grid-template-columns: 2.4fr .7fr .8fr 1.2fr 1.5fr 1.2fr 1.5fr auto;
   gap: 6px; align-items: center; width: 100%; }

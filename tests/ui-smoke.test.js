@@ -1082,18 +1082,45 @@ test('V2 周末不排课 & 当前段唯一高亮：周六/日列零块、now 单
   assert.strictEqual(now.length, 1, '当前段单元格唯一高亮（state.day × slotName 命中）');
 });
 
-test('V2c 下一步建议：有课→去上课、夜间无课→回寝(带一键回宿舍)、白天无课→自由安排', () => {
+test('V2c 下一步建议四态：有课→去上课、晚上→活动、夜间→回寝(带钮)、白天→自由安排', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
   const s = api.state;
   s.week = 2; s.day = 1; s.slot = 0; api.render();          // 周一上午：math 有课
-  assert.ok(dom.findNode(ui, '去上课'), '有课时段建议「去上课」');
-  assert.ok(dom.findNode(ui, '《高等数学》'), '建议点名当前课程');
+  assert.ok(dom.findNode(ui, '去上课'), '有课→去上课');
+  assert.ok(dom.findNode(ui, '《高等数学》'), '点名当前课程');
+  s.day = 4; s.slot = 2; api.render();                       // 周四晚上：无课（活动高峰）
+  assert.ok(dom.findNode(ui, '晚上活动'), '晚上无课→晚上活动建议');
+  assert.ok(!dom.findButton(ui, '回宿舍'), '晚上不挂回寝钮');
   s.day = 1; s.slot = 3; api.render();                       // 周一夜间：无课
-  assert.ok(dom.findNode(ui, '回寝休息'), '夜间无课建议「回寝休息」');
-  assert.ok(dom.findButton(ui, '回宿舍'), '夜间建议附一键「回宿舍」动作');
+  assert.ok(dom.findNode(ui, '回寝休息'), '夜间→回寝休息');
+  assert.ok(dom.findButton(ui, '回宿舍'), '夜间附一键回宿舍');
   s.day = 1; s.slot = 1; api.render();                       // 周一下午：无课
-  assert.ok(dom.findNode(ui, '自由安排'), '白天无课建议「自由安排」引导探索决策');
-  assert.ok(!dom.findButton(ui, '回宿舍'), '白天建议不挂回寝钮（按段而变）');
+  assert.ok(dom.findNode(ui, '自由安排'), '白天无课→自由安排');
+});
+
+test('V2c 撞时段显式提示：投两门同一时段的课，点名两门+共同时段并说明已退豆', () => {
+  for (let seed = 0; seed < 40; seed++) {
+    const { c, doc: ui, api } = mountUI({ seed });
+    const pool = c.Game.enrollment.pool(api.state);
+    let pair = null;
+    for (let i = 0; i < pool.length && !pair; i++)
+      for (let j = i + 1; j < pool.length; j++) {
+        const ga = c.Game.enrollment.courseById(pool[i]).group, gb = c.Game.enrollment.courseById(pool[j]).group;
+        if (c.Game.enrollment.timeConflicts(pool[i], pool[j]) && ga !== gb) { pair = [pool[i], pool[j]]; break; }
+      }
+    if (!pair) continue;
+    setBet(ui, c, pair[0], 30);
+    setBet(ui, c, pair[1], 20);
+    const notice = ui.descendants().find(n => /(^|\s)enroll-conflict(\s|$)/.test(n.className));
+    assert.ok(notice, `seed${seed} 撞时段提示在场`);
+    const na = c.Game.enrollment.courseById(pair[0]).name, nb = c.Game.enrollment.courseById(pair[1]).name;
+    assert.ok(notice.textContent.indexOf(na) >= 0 && notice.textContent.indexOf(nb) >= 0,
+      '点名两门课：' + notice.textContent);
+    assert.ok(notice.textContent.indexOf('一时段只能选一门') >= 0, '说明一时段一课：' + notice.textContent);
+    assert.ok(/都在周[一二三四五]/.test(notice.textContent), '点出共同时段：' + notice.textContent);
+    return;
+  }
+  assert.fail('40 seed 内未找到同段冲突且非互斥组的池内课程对（排课数据异常）');
 });
 
 module.exports = { cases };

@@ -81,6 +81,7 @@
     var drawers = {};
     var timer = null, afterPlay = null, devEntries = [], devOpen = false, backlogOpen = false, devMsg = '';
     var enrollErr = '';   // 终审修复波 #4：选课拒绝文案的 mount 域副本（enroll-err 带渲染只认它）
+    var conflictMsg = ''; // V2c 撞时段显式提示（applyBet 每次重算：点名哪两门、同一时段）
     var settleFlash = null;   // P3d W3：事件选择后的段结算浮条（一次性，plan 相渲染即清）
     // Fix-Ring R1：数据缺 category 的 dev 面板告警缓冲——render() 头部清空、renderEnroll
     // 分组时经 categoryOf 重新灌入（每轮全量渲染自净，不跨 phase 残留）。
@@ -489,9 +490,12 @@
         tag = '去赴约';
         text = (nm ? nm.name : '有人') + ' 约你在' + (lc ? lc.name : appt.loc) + ' · 这段别空过';
         go = { label: '去' + (lc ? lc.name : '赴约地点'), loc: appt.loc };
-      } else if (slot === 'golden' || slot === 'evening_class') {
+      } else if (slot === 'evening_class') {
+        tag = '晚上活动';
+        text = '晚上正是活动高峰 · 去社团、找朋友聊聊，或找个地方自习';
+      } else if (slot === 'golden') {
         tag = '回寝休息';
-        text = (slot === 'golden' ? '夜深了' : '晚上没课') + ' · 回宿舍休息能恢复精力';
+        text = '夜深了 · 回宿舍休息能恢复精力';
         go = { label: '回宿舍', loc: 'dorm' };
       } else {
         tag = '自由安排';
@@ -593,19 +597,37 @@
       // W1 修复环（审后核对点 1）：同组清零移到钳制**之前**——换投互斥班次（cs↔csadv、
       // ds_w↔ds_l）时他门豆先回池，本门按新余量钳，不再「60 换 60 只得 40」。
       v = Math.round(Number(v) || 0);
+      conflictMsg = '';   // V2c：每次投注重算撞时段提示
       var g = G.enrollment.courseById(id).group;
       if (v > 0 && g) poolNow().forEach(function (other) {
         if (other !== id && G.enrollment.courseById(other).group === g && bets[other])
           bets[other] = 0;
       });
-      // V2b 一时段一课（用户 2026-10-13 指令）：投注某课前，清除与之同 (day,slot) 的他课投注
-      // （与互斥班次同款静默让位）——保证注面永不双开同一时段，settle 冲突闸为引擎侧防御。
-      if (v > 0) poolNow().forEach(function (other) {
-        if (other !== id && bets[other] && G.enrollment.timeConflicts(id, other))
-          bets[other] = 0;
-      });
+      // V2b/V2c 一时段一课（用户 2026-10-13 指令）：清除与之同 (day,slot) 的他课投注，
+      // 并显式点名哪两门撞在同一时段（不再纯静默退豆）；settle 冲突闸为引擎侧防御。
+      if (v > 0) {
+        var displaced = null;
+        poolNow().forEach(function (other) {
+          if (other !== id && bets[other] && G.enrollment.timeConflicts(id, other)) {
+            if (!displaced) displaced = other;
+            bets[other] = 0;
+          }
+        });
+        if (displaced) conflictMsg = '《' + G.enrollment.courseById(id).name + '》和《' +
+          G.enrollment.courseById(displaced).name + '》' + sharedTimeCn(id, displaced) +
+          '，一时段只能选一门——已退回《' + G.enrollment.courseById(displaced).name + '》的豆';
+      }
       v = Math.max(0, Math.min(betCap(id), v));
       bets[id] = v;                             // enrollErr 清空时机沿用现行（仅确认成功撤带）
+    }
+    // 两门课共同 (day,slot) 的中文段名（撞时段提示用；slot 键无连字符，末个 '-' 即分隔）。
+    function sharedTimeCn(a, b) {
+      var kb = {}; G.enrollment.meetsKeys(b).forEach(function (k) { kb[k] = 1; });
+      var hit = null;
+      G.enrollment.meetsKeys(a).forEach(function (k) { if (!hit && kb[k]) hit = k; });
+      if (!hit) return '同一时段';
+      var i = hit.lastIndexOf('-');
+      return '都在' + dayCn(+hit.slice(0, i)) + (SLOT_CN[hit.slice(i + 1)] || hit.slice(i + 1));
     }
     // 周网格 5 列×4 段（P3d：周末不排课，周一~周五；slot-major 行序）；extraIds=暂定
     // 投注课叠格标「·暂」；无固定排段课程（water/mil 等）不画格，脚注如实说明。
@@ -683,6 +705,7 @@
             function () { catFilter = t[0] || null; render(); }));
         });
       panelActs.appendChild(bar);
+      if (conflictMsg) panelActs.appendChild(el('p', 'enroll-conflict', conflictMsg));
       var pickedIds = poolNow().filter(function (id) { return betOf(id) > 0; });
       panelActs.appendChild(buildWeekGrid(pickedIds));
       panelActs.appendChild(el('p', 'enroll-note', '无固定排段的课以考试为中心；' +
