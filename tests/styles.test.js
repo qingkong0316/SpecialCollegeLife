@@ -84,4 +84,34 @@ test('styles: viewport-fit=cover 须配套 env(safe-area-inset-*) 避让(Issue 0
     '声明 viewport-fit=cover 却全库零 safe-area 避让');
 });
 
+test('styles: backdrop-filter 只允许出现在 @media (hover:hover) 内(Issue 10/U2 纪律)', () => {
+  // 注释里的属性名不是声明，先剥掉；再按大括号配平求出每个 @media 的区间与条件前言。
+  const css = read('styles/ui.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const medias = [];
+  let at = 0;
+  while ((at = css.indexOf('@media', at)) >= 0) {
+    const b = css.indexOf('{', at);
+    if (b < 0) break;
+    let depth = 0, end = b;
+    for (; end < css.length; end++) {
+      if (css[end] === '{') depth++;
+      else if (css[end] === '}') { depth--; if (!depth) break; }
+    }
+    medias.push({ cond: css.slice(at, b), from: b, to: end });
+    at = end;
+  }
+  const hits = [];
+  const re = /backdrop-filter\s*:/g;                    // 只数真声明
+  for (let m; (m = re.exec(css));) hits.push(m.index);
+  hits.forEach(pos => {
+    const inHover = medias.some(x => pos > x.from && pos < x.to &&
+      /hover\s*:\s*hover/.test(x.cond));
+    assert.ok(inHover,
+      '基础规则区不得出现 backdrop-filter（手机 GPU 逐帧重高斯），须收进 hover:hover 媒体查询：'
+        + css.slice(pos, pos + 34));
+  });
+  assert.ok(hits.length >= 2,
+    '桌面 blur 不得靠「全删声明」绕过本钉，title-card/loc-modal 两处须仍在场，实得 ' + hits.length);
+});
+
 module.exports = { cases };

@@ -5,6 +5,9 @@
   padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right))
     calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
 .off { display: none !important; }
+/* P3e-A Issue 05：统一卡片底板——圆角/阴影/面板底收进 token，各卡只覆写自身差异
+   （.loc-card 深阴影、.nb-sec 浅阴影保留；后续波次的卡面优先挂本类而非再抄一遍魔数）。 */
+.card { border-radius: var(--r-lg); box-shadow: var(--sh-2); background: var(--panel); }
 /* P3c D3 时间头（§12.5）：日期串 + 一排 4 个时钟图标（已过灰/当前亮/未至淡） */
 .statusbar { font-size: 1rem; color: var(--muted); display: flex; flex-wrap: wrap;
   gap: 8px; align-items: center; }
@@ -316,9 +319,13 @@ button.loc.selected { border-color: var(--accent); transform: translate(-50%, -5
 
 /* ---- W-A 地点详情弹窗（点地图地点→场景图+可干什么+谁出没；仿参考「点选→详情」手感，暖米调适配）---- */
 .loc-modal { position: fixed; inset: 0; z-index: var(--z-modal); display: flex; align-items: center;
-  justify-content: center; padding: 18px; background: rgba(20, 30, 44, .5); backdrop-filter: blur(3px); }
+  justify-content: center; padding: 18px; background: rgba(20, 30, 44, .5); }
+/* P3e-A Issue 10：对齐 .title-card 的 U2 纪律——backdrop-filter 在手机 GPU 上逐帧重高斯，
+   只在精确指针（桌面）开；触屏端靠 rgba(20,30,44,.5) 半透底保证可读，观感不变。 */
+@media (hover: hover) and (pointer: fine) { .loc-modal { backdrop-filter: blur(3px); } }
 .loc-modal.off { display: none; }
-.loc-card { width: min(420px, 94vw); max-height: 88vh; overflow-y: auto; border-radius: 16px;
+/* P3e-A Issue 05：圆角走 --r-lg（=16px，计算值不变），深阴影是本卡差异故保留裸值 */
+.loc-card { width: min(420px, 94vw); max-height: 88vh; overflow-y: auto; border-radius: var(--r-lg);
   background: var(--panel); border: 1px solid var(--off); box-shadow: 0 20px 48px rgba(20, 30, 44, .4);
   animation: modal-in .22s ease-out; }
 .loc-card-scene { position: relative; height: 150px; border-radius: 16px 16px 0 0;
@@ -412,7 +419,8 @@ button.nb-close { flex: 0 0 auto; min-width: 44px; background: var(--panel);
   border: 1.5px solid var(--muted); color: var(--fg); }
 .nb-empty { max-width: 560px; margin: 24px auto; text-align: center; color: var(--muted);
   font-size: .92rem; line-height: 1.6; }
-.nb-sec { max-width: 560px; margin: 0 auto 14px; padding: 12px 14px; border-radius: 12px;
+/* P3e-A Issue 05：圆角走 --r-md（=12px，计算值不变），浅阴影为本卡差异保留裸值 */
+.nb-sec { max-width: 560px; margin: 0 auto 14px; padding: 12px 14px; border-radius: var(--r-md);
   background: var(--panel); border: 1px solid var(--off); box-shadow: 0 4px 14px rgba(20, 30, 44, .1); }
 .nb-npc { margin: 0 0 6px; font-size: 1rem; color: var(--accent); }
 .nb-line { margin: 3px 0; font-size: .88rem; color: var(--fg); line-height: 1.5; }
