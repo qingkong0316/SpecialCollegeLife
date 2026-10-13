@@ -89,4 +89,17 @@ test('dialogue: markRead 写进 state.readNodes,纯 JSON', () => {
   JSON.parse(JSON.stringify(s));
 });
 
+test('dialogue: 吐完句读后停一拍再续(Issue 11,单次暂停不死锁)', () => {
+  const c = loadGame();
+  c.Game.dialogue.start(['你好，世界'], { speed: 1 }); // 索引 0你 1好 2， 3世 4界
+  c.Game.dialogue.tick();   // pos1 '你'
+  c.Game.dialogue.tick();   // pos2 '好'
+  c.Game.dialogue.tick();   // pos3 '，'(刚吐完标点→置 paused)
+  assert.strictEqual(c.Game.dialogue.current().revealed, 3);
+  c.Game.dialogue.tick();   // paused → 空转一拍,pos 仍 3
+  assert.strictEqual(c.Game.dialogue.current().revealed, 3, '标点后应停一拍不推进');
+  c.Game.dialogue.tick();   // 复位后续推 pos4 '世'
+  assert.strictEqual(c.Game.dialogue.current().revealed, 4, '停完一拍应恢复推进');
+});
+
 module.exports = { cases };

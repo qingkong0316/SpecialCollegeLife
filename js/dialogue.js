@@ -1,8 +1,9 @@
 // js/dialogue.js — 台词机内核:打字机队列/整句/推进/快进/backlog(DOM-free)
 (function (root) {
   'use strict';
-  var sess = null;   // { lines, li, pos, speed, instant, finished }
+  var sess = null;   // { lines, li, pos, speed, instant, finished, paused }
   var log = [];      // 会话级回看缓冲
+  var PAUSE = '，。！？、；：';  // 句读:吐完后空转一拍,节奏去机械感
 
   function backlogMax() { return root.Game.data.config.BACKLOG_MAX; }
 
@@ -11,14 +12,16 @@
     var speed = typeof opts.speed === 'number' ? opts.speed : 1;
     sess = { lines: lines.slice(), li: 0, pos: 0, speed: speed,
              instant: !!opts.read || speed === 0,
-             finished: lines.length === 0 };
+             finished: lines.length === 0, paused: false };
     if (sess.instant && lines.length) sess.pos = lines[0].length;
     return current();
   }
   function tick() {
     if (!sess || sess.instant || sess.finished) return current();
+    if (sess.paused) { sess.paused = false; return current(); }
     var t = sess.lines[sess.li];
     sess.pos = Math.min(t.length, sess.pos + sess.speed);
+    if (PAUSE.indexOf(t.charAt(sess.pos - 1)) >= 0) sess.paused = true;
     return current();
   }
   function skip() {
@@ -30,7 +33,7 @@
     var t = sess.lines[sess.li];
     if (!sess.instant && sess.pos < t.length) { sess.pos = t.length; return current(); }
     pushBacklog(t);
-    sess.li += 1; sess.pos = 0;
+    sess.li += 1; sess.pos = 0; sess.paused = false;
     if (sess.li >= sess.lines.length) sess.finished = true;
     else if (sess.instant) sess.pos = sess.lines[sess.li].length;
     return current();
