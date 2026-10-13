@@ -530,7 +530,7 @@ function glyphOf(tierNode) {
   return g.length === 1 ? g[0].className : 'x'.repeat(g.length);
 }
 
-test('E1 档位格符：四资源各 1 枚 CSS 字形+4 格纯结构（零文本），warn/low 与压力脸差分照旧', () => {
+test('E1 档位格符 + U4 数值可见：四资源各 1 枚 CSS 字形+4 格+数字读数（.tier-num 精确等于 state 值），warn/low 与压力脸差分照旧', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
   const s = api.state;
   s.resources.energy = 40; s.resources.fatigue = 60; s.attrs.stress = 90;
@@ -539,8 +539,16 @@ test('E1 档位格符：四资源各 1 枚 CSS 字形+4 格纯结构（零文本
   assert.strictEqual(tiers.length, 4, '精力/金钱/疲劳/压力四枚档位');
   ['energy', 'money', 'fatigue', 'stress'].forEach(k =>
     assert.ok(tiers.some(n => n.className.indexOf('tier-' + k) >= 0), '缺档位 ' + k));
-  tiers.forEach(n => assert.strictEqual(n.textContent, '',
-    '档位应零文本（数值要藏+零字体依赖双达标）：' + n.textContent));
+  // U4 口径反转（总纲 §12.5「数值要藏」作废）：档位必须显示精确数字读数。
+  function num(k) {
+    const t = tiers.find(n => n.className.indexOf('tier-' + k) >= 0);
+    const numEl = t.descendants().find(n => /(^|\s)tier-num(\s|$)/.test(n.className));
+    return numEl ? numEl.textContent : null;
+  }
+  assert.strictEqual(num('energy'), '40/100', '精力数字读数：' + num('energy'));
+  assert.strictEqual(num('fatigue'), '60/80', '疲劳数字读数（分母 FATIGUE_CAP=80）：' + num('fatigue'));
+  assert.strictEqual(num('stress'), '90/100', '压力数字读数：' + num('stress'));
+  assert.ok(/^¥\d+$/.test(num('money')), '金钱读数带¥且为整数：' + num('money'));
   tiers.forEach(n => assert.strictEqual(cellCounts(n).total, 4, '每档位四格：' + n.className));
   assert.ok(glyphOf(tiers[0]).indexOf('g-energy') >= 0, '精力字形=电池（CSS 画形）：' + glyphOf(tiers[0]));
   assert.ok(glyphOf(tiers[1]).indexOf('g-money') >= 0, '金钱字形=圆币');
@@ -732,7 +740,7 @@ test('P3d W3 大地图：41 节点+装饰层+头像定位当前地点；信念�
   assert.strictEqual(JSON.stringify(s), stateJson, '地图渲染零写 state');
 });
 
-test('P3d W3 结算浮条：选择落账后 plan 相显示一次、再渲染即消失（定性词不泄资源数字）', () => {
+test('P3d W3 结算浮条 + U4 数值：选择落账后 plan 相显示一次、再渲染即消失（差分带 +/- 数字）', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
   const s = api.state;
   s.location = 'tea_street'; s.week = 5; s.day = 1; s.slot = 1;   // 1中=cs 未选⇒空闲段
@@ -747,8 +755,9 @@ test('P3d W3 结算浮条：选择落账后 plan 相显示一次、再渲染即�
   const flash = ui.descendants().find(n => /(^|\s)settle-flash(\s|$)/.test(n.className));
   assert.ok(flash, '结算浮条在场');
   const t = flash.descendants().map(n => n._text).join('|');
-  assert.ok(/心情/.test(t) && /沉了些/.test(t), '压力上升→心情变沉：' + t);
-  assert.ok(!/\d/.test(t.replace(/\+\d+ 条/g, '')), '浮条不泄资源数字：' + t);
+  // U4 口径反转：浮条必须带确切正负数字（旧「定性词不泄数字」作废）。
+  assert.ok(/压力 ?\+2/.test(t), '压力上升→浮条含「压力 +2」：' + t);
+  assert.ok(/\d/.test(t), '浮条含数字（数值可见）：' + t);
   api.render();
   assert.ok(!ui.descendants().some(n => /(^|\s)settle-flash(\s|$)/.test(n.className)),
     '浮条只活一屏');

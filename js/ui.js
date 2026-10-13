@@ -264,17 +264,17 @@
     }
     function buildFlash(snap) {
       var r = state.resources, a = state.attrs, lines = [];
-      // 审后次要：不用 ↑↓ 箭头字形（E1 零字体依赖精神），纯文字差分。
-      if (r.energy !== snap.energy) lines.push('精力' + (r.energy > snap.energy ? '涨了' : '掉了'));
-      if (r.fatigue !== snap.fatigue) lines.push('疲劳' + (r.fatigue > snap.fatigue ? '上来了' : '缓了些'));
-      if (a.stress !== snap.stress) lines.push('心情' + (a.stress < snap.stress ? '松快了些' : '沉了些'));
-      if (r.money !== snap.money) lines.push('钱包' + (r.money > snap.money ? '鼓了' : '瘪了'));
+      // U4 数值可见：差分带确切数字（+/-），用户要能在界面看清体力/金钱具体变化。
+      function sgn(n) { return (n > 0 ? '+' : '−') + Math.abs(Math.round(n)); }
+      if (r.energy !== snap.energy) lines.push('精力 ' + sgn(r.energy - snap.energy));
+      if (r.fatigue !== snap.fatigue) lines.push('疲劳 ' + sgn(r.fatigue - snap.fatigue));
+      if (a.stress !== snap.stress) lines.push('压力 ' + sgn(a.stress - snap.stress));
+      if (r.money !== snap.money) lines.push('金钱 ' + sgn(r.money - snap.money));
       var dn = (state.intel || []).length - snap.intel;
       if (dn > 0) lines.push('新情报 +' + dn + ' 条');
       (G.data.npcs || []).forEach(function (n) {
         var now = ((state.npcRelations[n.id] || {}).affection) || 0;
-        if (now !== snap.aff[n.id])
-          lines.push(n.name + (now > snap.aff[n.id] ? ' 待见你多了' : ' 待见你淡了'));
+        if (now !== snap.aff[n.id]) lines.push(n.name + ' 好感 ' + sgn(now - snap.aff[n.id]));
       });
       settleFlash = lines.length ? lines : null;
     }
@@ -313,27 +313,34 @@
       return Math.max(1, Math.ceil(r * 4));
     }
     // E1 字形改造：档位=1 枚 CSS 画形 glyph + 4 个 .cell（填充位加 .on）。
-    // 全程零文本字符（数值要藏 + 零字体依赖双达标），压力脸走 face-0..3 差分位。
-    function tierNode(key, glyphCls, n, stateCls) {
+    // U4 数值可见（用户 2026-10-13 口径反转，总纲 §12.5「数值要藏」作废）：
+    // 追加 .tier-num 读数（等宽数字），glyph+cell 视觉位保留，数字精确等于 state 值。
+    function tierNode(key, glyphCls, n, stateCls, valText) {
       var t = el('span', 'tier tier-' + key + stateCls);
       t.appendChild(el('span', 'tier-glyph ' + glyphCls));
       for (var i = 1; i <= 4; i++) t.appendChild(el('span', 'cell' + (i <= n ? ' on' : '')));
+      t.appendChild(el('span', 'tier-num', valText));
       return t;
     }
     function renderTiers() {
       clear(tierBox);
-      var e = tierOf(state.resources.energy, cfg.ENERGY_BASE);
+      var E = state.resources.energy, M = state.resources.money,
+          F = state.resources.fatigue, S = state.attrs.stress;
+      var e = tierOf(E, cfg.ENERGY_BASE);
       // D3 修复环（审查 #3）：金钱分母从 ALLOWANCE 改 ×2——原口径下计划收支余额
       // 1690–3700 恒 ≥3/4 格，「钱包鼓瘪」失去表意；×2 后全学期落 2–4 格、破防掉格。
-      var m = tierOf(state.resources.money, cfg.ALLOWANCE * 2);
-      var f = tierOf(state.resources.fatigue, cfg.FATIGUE_CAP);
-      var s = tierOf(state.attrs.stress, 100);
+      var m = tierOf(M, cfg.ALLOWANCE * 2);
+      var f = tierOf(F, cfg.FATIGUE_CAP);
+      var s = tierOf(S, 100);
       // 压力脸下标：1..4 档→face-0..3，0 档钳 face-0（审查 #6 连带，E1 后仍是差分位）。
       var faceIdx = Math.max(0, Math.min(3, s - 1));
-      tierBox.appendChild(tierNode('energy', 'g-energy', e, e <= 1 ? ' low' : ''));
-      tierBox.appendChild(tierNode('money', 'g-money', m, ''));
-      tierBox.appendChild(tierNode('fatigue', 'g-fatigue', f, f >= 3 ? ' warn' : ''));
-      tierBox.appendChild(tierNode('stress', 'g-face face-' + faceIdx, s, s >= 3 ? ' warn' : ''));
+      tierBox.appendChild(tierNode('energy', 'g-energy', e, e <= 1 ? ' low' : '',
+        Math.round(E) + '/' + cfg.ENERGY_BASE));
+      tierBox.appendChild(tierNode('money', 'g-money', m, '', '¥' + Math.round(M)));
+      tierBox.appendChild(tierNode('fatigue', 'g-fatigue', f, f >= 3 ? ' warn' : '',
+        Math.round(F) + '/' + cfg.FATIGUE_CAP));
+      tierBox.appendChild(tierNode('stress', 'g-face face-' + faceIdx, s, s >= 3 ? ' warn' : '',
+        Math.round(S) + '/100'));
     }
     // D3 配色基调：奶油白底 + 墨青主色 + 金色强调（日间段），夜间段（晚课/黄金）自动切深；
     // themeBtn 三态循环 自动→浅→深。深浅走 body 上的 CSS 变量组，不写 state（复放铁律）。
@@ -464,12 +471,19 @@
         var a = G.activities.byId(id);
         if (!a || !G.activities.canDo(state, id, state.day, slotName())) return;
         any = true;
-        panelActs.appendChild(btn('act' + (state.pendingAction === id ? ' picked' : ''),
+        var b = btn('act' + (state.pendingAction === id ? ' picked' : ''),
           a.name, function () {
             state.pendingAction = (state.pendingAction === id ? null : id);
             if (id !== 'study' && id !== 'review') state.pendingTarget = null;
             render();
-          }));
+          });
+        // U4 数值可见：行动钮副标消耗/收益（读 activities.js 现成 cost/income 字段，零新数据）
+        var parts = [];
+        if (a.cost && a.cost.energy) parts.push((a.cost.energy < 0 ? '+' : '−') + Math.abs(a.cost.energy) + '精力');
+        var netMoney = (a.income || 0) - ((a.cost && a.cost.money) || 0);
+        if (netMoney) parts.push((netMoney > 0 ? '+' : '−') + Math.abs(netMoney) + '元');
+        if (parts.length) b.appendChild(el('span', 'act-cost', '（' + parts.join(' ') + '）'));
+        panelActs.appendChild(b);
       });
       if (!any) panelActs.appendChild(el('p', 'hint', '该地点此段暂无可用行动——可直接推进，空着也是活。'));
     }

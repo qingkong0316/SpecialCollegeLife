@@ -294,3 +294,11 @@ button.loc.here { border-color: var(--gold); background: var(--gold); color: var
 .tut-hint { animation: tut-hint-fade .8s ease 3s forwards; }
 @keyframes tut-hint-fade { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .tut-hint { animation: none; } }
+
+/* ---- U4 数值可见（总纲 §12.5「数值要藏」作废，用户 2026-10-13 口径反转）---- */
+.tier-num { font-variant-numeric: tabular-nums; font-size: .82rem; color: var(--fg);
+  letter-spacing: .02em; margin-left: 2px; min-width: 3.2em; }
+.tier-money .tier-num { color: var(--money); }
+.tier-energy.low .tier-num, .tier-fatigue.warn .tier-num, .tier-stress.warn .tier-num { color: var(--stress); }
+.act-cost { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+button.act .act-cost, .actions button .act-cost { display: inline; }
