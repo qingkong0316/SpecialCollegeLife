@@ -328,6 +328,10 @@ button.loc.selected { border-color: var(--accent); transform: translate(-50%, -5
   background: var(--fg); color: var(--bg); box-shadow: 0 8px 24px rgba(20, 30, 44, .4);
   animation: flash-in .5s ease; }
 .flash-line { margin: 2px 0; font-size: .86rem; letter-spacing: .04em; }
+/* P3e-D4 Issue 12：结算差分按符号上色——正差分绿、负差分红，复用既有语义 token
+   （--energy/--stress 两主题均在 base.css 定义），零裸色值、零动画（不受合成器钉约束）。 */
+.flash-line.flash-pos { color: var(--energy); }
+.flash-line.flash-neg { color: var(--stress); }
 @keyframes flash-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 /* ---- W-A 地点详情弹窗（点地图地点→场景图+可干什么+谁出没；仿参考「点选→详情」手感，暖米调适配）---- */

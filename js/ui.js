@@ -1138,7 +1138,15 @@
         renderTargets();
         if (settleFlash) {   // P3d 结算浮条：只活一屏（用户指令 #6「最后显示结算信息」）
           var fl = el('div', 'settle-flash');
-          settleFlash.forEach(function (t) { fl.appendChild(el('p', 'flash-line', t)); });
+          // P3e-D4（Issue 12）：差分按符号上色——正差分（'+'）绿、负差分（'−'，
+          // sgn 用的是 U+2212 数学减号）红；无符号行（如理论上的 0 差）不着色。
+          // 判定就地读 t 字符串，settleFlash 数组的内容/长度/时序一律不动，
+          // 零写 state、零碰 rng（复放面逐字节不变）。
+          settleFlash.forEach(function (t) {
+            var sign = t.indexOf('+') >= 0 ? ' flash-pos'
+                     : (t.indexOf('−') >= 0 ? ' flash-neg' : '');
+            fl.appendChild(el('p', 'flash-line' + sign, t));
+          });
           panelActs.appendChild(fl);
           settleFlash = null;
         }

@@ -1224,4 +1224,56 @@ test('ui: 档位数值变化时 .tier-num 挂 punch 弹跳类(Issue 04)——首
   assert.strictEqual(JSON.stringify(s), before, 'punch 不落 state（复放面逐字节不变）');
 });
 
+// ---- P3e 表现层重构 D4：结算浮条按正负差分上色（Issue 12）----
+// 行为钉优先：复用既有 W3 浮条的同款驱动（renderSceneFor→点选→drainScene 落账），
+// 一条选项同时产「压力 +2」（正）与「金钱 −30」（负）两行差分，逐行验符号↔类互斥；
+// 再补源面钉锁 styles/ui.css 两条 token 规则与 ui.js 拼接点——两头都有断言，不留空钉。
+test('ui: 结算浮条按正负差分上色——含 + 的行挂 flash-pos、含 − 的行挂 flash-neg(Issue 12)', () => {
+  const MINUS = '−';                      // ui.js sgn 的负号是 U+2212 数学减号，非半角 '-'
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  const s = api.state;
+  s.location = 'tea_street'; s.week = 5; s.day = 1; s.slot = 1;   // 与 W3 浮条钉同一空闲段
+  s.flags.ui.speed = 'off';
+  c.Game.ui.__test.renderSceneFor({ id: 'so-test-flash-color',
+    scene: { lines: ['测试台本。'] }, choices: [
+      { text: '选它试试', reply: { lines: ['回一句。', '再回一句。'] },
+        effects: [{ addStress: 2 }, { addResource: ['money', -30] }] } ] });
+  dom.findButton(ui, '选它试试').click();
+  drainScene(c, ui);                      // reply 演完才落账→buildFlash→doStep 渲染浮条
+  assert.strictEqual(s.attrs.stress, 2, '前置：压力差分应落账 +2');
+  const lines = ui.descendants().filter(n => /(^|\s)flash-line(\s|$)/.test(n.className));
+  const texts = lines.map(n => n._text);
+  assert.ok(texts.indexOf('压力 +2') >= 0 && texts.indexOf('金钱 ' + MINUS + '30') >= 0,
+    '浮条须同时有一正一负两行差分，实得：' + texts.join('|'));
+  // 符号 → 上色类：逐行严格一一对应且互斥（正行不挂 neg、负行不挂 pos）
+  lines.forEach(n => {
+    const pos = n._text.indexOf('+') >= 0, neg = n._text.indexOf(MINUS) >= 0;
+    assert.ok(pos !== neg, '差分行文本应只带一个符号，实得：' + n._text);
+    assert.strictEqual(/(^|\s)flash-pos(\s|$)/.test(n.className), pos,
+      '正号与 flash-pos 类须一一对应：' + n._text + ' → class=' + n.className);
+    assert.strictEqual(/(^|\s)flash-neg(\s|$)/.test(n.className), neg,
+      '负号与 flash-neg 类须一一对应：' + n._text + ' → class=' + n.className);
+  });
+  assert.ok(lines.some(n => /(^|\s)flash-pos(\s|$)/.test(n.className)), '正差分应挂 flash-pos');
+  assert.ok(lines.some(n => /(^|\s)flash-neg(\s|$)/.test(n.className)), '负差分应挂 flash-neg');
+  // 上色纯读字符串：settleFlash 数组内容/长度/时序不动，零写 state、零烧 rng（复放不破）
+  const rc = s.rngCounter, before = JSON.stringify(s);
+  api.render();
+  assert.strictEqual(s.rngCounter, rc, '上色是呈现类：零烧 rngCounter');
+  assert.strictEqual(JSON.stringify(s), before, '上色不落 state（复放面逐字节不变）');
+  assert.ok(!ui.descendants().some(n => /(^|\s)settle-flash(\s|$)/.test(n.className)),
+    '既有生命周期不破：浮条仍只活一屏');
+  const fs = require('fs');
+  const path = require('path');
+  const cssSrc = fs.readFileSync(path.join(H.ROOT, 'styles/ui.css'), 'utf8');
+  const jsSrc = fs.readFileSync(path.join(H.ROOT, 'js/ui.js'), 'utf8');
+  assert.ok(/\.flash-line\.flash-pos\s*\{\s*color:\s*var\(--energy\)\s*;?\s*\}/.test(cssSrc),
+    'ui.css 缺 .flash-line.flash-pos{ color: var(--energy); }');
+  assert.ok(/\.flash-line\.flash-neg\s*\{\s*color:\s*var\(--stress\)\s*;?\s*\}/.test(cssSrc),
+    'ui.css 缺 .flash-line.flash-neg{ color: var(--stress); }');
+  assert.ok(/'flash-line' \+ sign/.test(jsSrc) &&
+    jsSrc.indexOf('flash-pos') >= 0 && jsSrc.indexOf('flash-neg') >= 0,
+    'ui.js 绘浮条处须按符号拼接 flash-pos/flash-neg');
+});
+
 module.exports = { cases };
