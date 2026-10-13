@@ -88,7 +88,9 @@ button {
 button:disabled { opacity: .45; cursor: not-allowed; }
 /* P3e-B Issue 06：全站按钮四态基线（派生类只覆写差异，未覆写的属性自动继承本组）。
    :active 走 transform（合成器属性，不逐帧重绘阴影），:hover 只做描边/底色切换；
-   :focus-visible 键鼠可达性描边；:disabled:hover 把 hover 视觉收回，避免灰钮「像能点」。 */
+   :focus-visible 键鼠可达性描边；:disabled:hover 把 hover 视觉收回，避免灰钮「像能点」
+   （代价：禁用态的强调底钮 .loc-card-go/.advance 被 hover 时底色退回 --panel-2，
+     非 hover 时其原有强调底与描边完全不变——(0,2,1) 特异性使然，已知取舍）。 */
 button:hover { border-color: var(--accent); background: var(--panel); }
 button:active { transform: translateY(1px) scale(.98); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -328,7 +330,8 @@ button.loc.selected { border-color: var(--accent); transform: translate(-50%, -5
 .loc-modal { position: fixed; inset: 0; z-index: var(--z-modal); display: flex; align-items: center;
   justify-content: center; padding: 18px; background: rgba(20, 30, 44, .5); }
 /* P3e-A Issue 10：对齐 .title-card 的 U2 纪律——backdrop-filter 在手机 GPU 上逐帧重高斯，
-   只在精确指针（桌面）开；触屏端靠 rgba(20,30,44,.5) 半透底保证可读，观感不变。 */
+   只在精确指针（桌面）开。桌面观感与迁移前完全一致；触屏端失去 blur，
+   靠 rgba(20,30,44,.5) 半透底保证可读——这是本条 Issue 10 用观感换帧率的既定取舍。 */
 @media (hover: hover) and (pointer: fine) { .loc-modal { backdrop-filter: blur(3px); } }
 .loc-modal.off { display: none; }
 /* P3e-A Issue 05：圆角走 --r-lg（=16px，计算值不变），深阴影是本卡差异故保留裸值 */
