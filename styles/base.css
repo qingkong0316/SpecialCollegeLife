@@ -38,7 +38,7 @@ body {
   --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-pill: 999px;
   --sh-1: 0 2px 6px rgba(20, 30, 44, .16); --sh-2: 0 10px 28px rgba(20, 30, 44, .22);
   --z-bg: 0; --z-fx: 5; --z-sprite: 10; --z-light: 15; --z-hud: 30;
-  --z-advice: 35; --z-guide: 40; --z-panel: 45; --z-modal: 46; --z-toast: 60;
+  --z-advice: 35; --z-guide: 40; --z-guide-hi: 42; --z-guide-bubble: 43; --z-panel: 45; --z-modal: 46; --z-toast: 60;
 }
 body.theme-dark {
   /* 夜间段（晚课段/黄金段）：墨青底加深 + 暖金强调，同变量名整体换光 */

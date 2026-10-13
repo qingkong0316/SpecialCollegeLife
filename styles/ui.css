@@ -163,7 +163,7 @@ button.enroll-group { width: 100%; font-weight: 600; background: var(--panel); }
    （纯类名驱动，零 JS 定位、零布局位移，不拦滚动）；气泡走对白式排版，禁模态控件。 */
 .tutorial { position: fixed; inset: 0; z-index: var(--z-guide); }
 .tut-mask { position: absolute; inset: 0; background: rgba(10, 14, 22, .6); cursor: pointer; }
-.tut-hi { position: relative; z-index: var(--z-guide); border-radius: 8px; }
+.tut-hi { position: relative; z-index: var(--z-guide-hi); border-radius: 8px; }
 /* U2 流畅度：呼吸环改用伪元素动 opacity/transform（合成器属性），
    旧版逐帧改 box-shadow 触发每帧重绘，教程期掉帧主源。 */
 .tut-hi::after { content: ''; position: absolute; inset: -2px; border-radius: 10px;
@@ -174,7 +174,7 @@ button.enroll-group { width: 100%; font-weight: 600; background: var(--panel); }
   to { opacity: 1; transform: scale(1.02); }
 }
 .tut-bubble { position: absolute; left: 50%; transform: translateX(-50%); bottom: 9vh;
-  z-index: var(--z-guide); display: flex; flex-direction: column; gap: 6px;
+  z-index: var(--z-guide-bubble); display: flex; flex-direction: column; gap: 6px;
   max-width: min(92vw, 560px); background: var(--panel);
   border: 1px solid var(--gold); border-radius: 10px; padding: 12px 14px; }
 .tut-speaker { color: var(--accent); font-weight: 700; font-size: .9rem; }
