@@ -2,8 +2,9 @@
 (function (root) {
   'use strict';
   // 呈现层汉化：引擎键(段名/速度键)保持英文契约，玩家可见文案全中文(galgame 铁律)。
-  // 段名口径见总纲 §2：早段/中段/晚课段/黄金段。
-  var SLOT_CN = { morning: '早段', midday: '中段', evening_class: '晚课段', golden: '黄金段' };
+  // 段名口径（V2c 用户 2026-10-13 指令）：一天四段用日常语序 上午/下午/晚上/夜间，
+  // 引擎键 morning/midday/evening_class/golden 不变（总纲 §2 段序），只换显示译名。
+  var SLOT_CN = { morning: '上午', midday: '下午', evening_class: '晚上', golden: '夜间' };
   var SPEED_CN = { slow: '慢', mid: '中', fast: '快', off: '立即' };
   var POP_CN = { cold: '冷门', normal: '普通', hot: '热门', star: '爆款' };
   // P3d：HARDNESS_CN/ROLL_CN 两表随「详见」收纳层一并撤除（硬度/点名不再上面——用户指令信息瘦身）。
@@ -468,8 +469,44 @@
       var me = pos[state.location] || { x: 5, y: 90 };
       mapAvatar.style.left = me.x + '%'; mapAvatar.style.top = (me.y - 6) + '%';
     }
+    // V2c 下一步建议（用户 2026-10-13 指令：有固定事→推荐去干，没安排→推荐探索，别当无头苍蝇）。
+    // 纯呈现层：只读 schedule/appointments/state 现成数据，零写 state、零抽样；建议是「提示 +
+    // 可选一键动作」，玩家仍可自由行动（护玩家自主）。动作钮等价于玩家自己点地图/选行动。
+    function adviceNode() {
+      var slot = slotName();
+      var co = G.schedule.courseAt(state, state.day, slot);
+      var appt = null;
+      (state.appointments || []).forEach(function (a) {
+        if (a.status === 'pending' && a.week === state.week && a.day === state.day && a.slot === slot) appt = a;
+      });
+      var wrap = el('div', 'advice'), tag, text, go = null;
+      if (co) {
+        tag = '去上课';
+        text = '现在《' + co.name + '》@' + (co.room || '待定') + ' · 点「推进本段」即去出勤';
+      } else if (appt) {
+        var nm = null; (G.data.npcs || []).forEach(function (n) { if (n.id === appt.npc) nm = n; });
+        var lc = G.map.byId(appt.loc);
+        tag = '去赴约';
+        text = (nm ? nm.name : '有人') + ' 约你在' + (lc ? lc.name : appt.loc) + ' · 这段别空过';
+        go = { label: '去' + (lc ? lc.name : '赴约地点'), loc: appt.loc };
+      } else if (slot === 'golden' || slot === 'evening_class') {
+        tag = '回寝休息';
+        text = (slot === 'golden' ? '夜深了' : '晚上没课') + ' · 回宿舍休息能恢复精力';
+        go = { label: '回宿舍', loc: 'dorm' };
+      } else {
+        tag = '自由安排';
+        text = '这节没课 · 去地图找地点看看情报、自习/打工/找人聊聊，或直接推进';
+      }
+      wrap.appendChild(el('span', 'advice-tag', tag));
+      wrap.appendChild(el('span', 'advice-text', text));
+      if (go) wrap.appendChild(btn('advice-go', go.label, function () {
+        state.location = go.loc; state.pendingAction = null; render();
+      }));
+      return wrap;
+    }
     function renderActs() {
       clear(panelActs);
+      panelActs.appendChild(adviceNode());
       var loc = G.map.byId(state.location);
       var hint = '当前地点：' + (loc ? loc.name : state.location);
       if (loc && loc.travelSegmentsFromDorm) {
@@ -744,9 +781,10 @@
     }
     function renderClass() {
       clear(panelActs);
+      panelActs.appendChild(adviceNode());
       var co = G.schedule.courseAt(state, state.day, slotName());
       panelActs.appendChild(el('p', 'class-note',
-        co ? ('这节是《' + co.name + '》，坐老位置。') : '上课段。'));
+        co ? ('坐到老位置，认真听。') : '上课段。'));
       var skipBtn = btn('skip-class', '翘课（P2 开放）', function () {});
       skipBtn.disabled = true;
       panelActs.appendChild(skipBtn);

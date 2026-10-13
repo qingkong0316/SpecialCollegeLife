@@ -348,3 +348,12 @@ button.tt-close { flex: 0 0 auto; min-width: 44px; background: var(--panel);
 .tt-block { height: 100%; border-radius: 4px; padding: 4px 3px; font-size: .66rem;
   line-height: 1.28; color: var(--fg); word-break: break-all; overflow: hidden; }
 .tt-note { max-width: 720px; margin: 12px auto 0; text-align: center; color: var(--muted); font-size: .82rem; }
+
+/* ---- V2c 下一步建议横幅（有固定事推荐去干 / 没安排推荐探索·护玩家自主：提示非强制）---- */
+.advice { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 10px 12px; margin-bottom: 4px; border-radius: 10px;
+  background: var(--panel-2); border-left: 4px solid var(--accent); }
+.advice-tag { font-weight: 700; color: var(--accent); font-size: .95rem; white-space: nowrap; }
+.advice-text { flex: 1 1 140px; color: var(--fg); font-size: .88rem; line-height: 1.4; }
+button.advice-go { flex: 0 0 auto; min-height: 40px; background: var(--accent);
+  color: var(--on-accent); font-weight: 600; }

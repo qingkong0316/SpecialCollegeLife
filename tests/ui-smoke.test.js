@@ -526,9 +526,9 @@ function tierNodes(ui) {
 test('D3 时间头：第X周·周Y·段名 + 一排 4 个时钟图标（已过灰/当前亮/未至淡）', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
   const s = api.state;
-  s.week = 3; s.day = 2; s.slot = 1;                      // 中段
+  s.week = 3; s.day = 2; s.slot = 1;                      // 下午（midday）
   api.render();
-  const head = dom.findNode(ui, '第3周 · 周二 · 中段');
+  const head = dom.findNode(ui, '第3周 · 周二 · 下午');
   assert.ok(head, '时间头应给周/星期/段名三段：' + ui.descendants().map(n => n._text).join('|'));
   const clocks = clockNodes(ui);
   assert.strictEqual(clocks.length, 4, '一天四段 ⇒ 4 枚时钟图标');
@@ -1057,7 +1057,7 @@ test('V2 我的课表：默认关→设置条钮开浮层（列头周一~周日�
   assert.deepStrictEqual(dayLabels, ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
     '课表列头=周一~周日（周末列在场且恒空=如实呈现不排课）');
   const slotLabels = ui.descendants().filter(n => n.className === 'tt-slot').map(n => n._text);
-  assert.deepStrictEqual(slotLabels, ['早段', '中段', '晚课段', '黄金段'], '课表行头=四时段');
+  assert.deepStrictEqual(slotLabels, ['上午', '下午', '晚上', '夜间'], '课表行头=四时段（V2c 日常语序）');
   const blocks = ui.descendants().filter(n => (' ' + n.className + ' ').indexOf(' tt-block ') >= 0);
   assert.strictEqual(blocks.length, 3, '课表块数=固定课次数（数学 2 节 + 英语 1 节）');
   assert.ok(dom.findNode(ui, '高等数学@文史楼215'), '块文案=课名@教室');
@@ -1080,6 +1080,20 @@ test('V2 周末不排课 & 当前段唯一高亮：周六/日列零块、now 单
   assert.strictEqual(weekendBlocks, 0, 'V2：周末列（六/日）恒零课块（P3d 周末不排课钉）');
   const now = cells.filter(n => (' ' + n.className + ' ').indexOf(' now ') >= 0);
   assert.strictEqual(now.length, 1, '当前段单元格唯一高亮（state.day × slotName 命中）');
+});
+
+test('V2c 下一步建议：有课→去上课、夜间无课→回寝(带一键回宿舍)、白天无课→自由安排', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  s.week = 2; s.day = 1; s.slot = 0; api.render();          // 周一上午：math 有课
+  assert.ok(dom.findNode(ui, '去上课'), '有课时段建议「去上课」');
+  assert.ok(dom.findNode(ui, '《高等数学》'), '建议点名当前课程');
+  s.day = 1; s.slot = 3; api.render();                       // 周一夜间：无课
+  assert.ok(dom.findNode(ui, '回寝休息'), '夜间无课建议「回寝休息」');
+  assert.ok(dom.findButton(ui, '回宿舍'), '夜间建议附一键「回宿舍」动作');
+  s.day = 1; s.slot = 1; api.render();                       // 周一下午：无课
+  assert.ok(dom.findNode(ui, '自由安排'), '白天无课建议「自由安排」引导探索决策');
+  assert.ok(!dom.findButton(ui, '回宿舍'), '白天建议不挂回寝钮（按段而变）');
 });
 
 module.exports = { cases };
