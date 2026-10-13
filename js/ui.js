@@ -105,7 +105,13 @@
     function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
     function btn(cls, text, fn) {
       var b = el('button', cls, text); b.type = 'button';
-      b.addEventListener('click', fn); return b;
+      // P3e-C2 音频钩子（Issue 01）：假 DOM/复放测试的装载清单不含 js/audio.js，
+      // 那里头 Game.audio 恒为 undefined——故一律走存在性守卫，audio 不在场即完全
+      // no-op（复放面零扰动）。仍只注册单个 click 监听、点击时调用一次 fn（单击语义不变）。
+      b.addEventListener('click', function (e) {
+        if (G.audio) G.audio.sfx('click');
+        fn(e);
+      }); return b;
     }
 
     // ---- 骨架 ----
@@ -185,6 +191,8 @@
     function paintStage(ev) {
       var bg = (ev && ev.scene && ev.scene.bg) || LOC_BG[state.location] || 'bg-campus-gate';
       sceneBg.style.backgroundImage = "url('assets/img/bg/" + bg + ".png')";
+      // P3e-C2：换景即换 BGM（同 bg 键口径）。存在性守卫——假 DOM/复放测试无 audio 模块，no-op。
+      if (G.audio) G.audio.bgm(bg);
       var npc = (ev && ev.scene && ev.scene.npc) || (ev && EVENT_SPEAKER[ev.id]) || null;
       var mood = (ev && ev.scene && ev.scene.portrait) || 'neutral';
       var set = npc && NPC_MOODS[npc];
@@ -253,6 +261,9 @@
         panelScene.className += ' has-choices';   // U1 立绘让位（假 DOM 无 classList，走 className）
     }
     function choose(ev, i) {
+      // P3e-C2 音频钩子（Issue 01）：选项按下即发声。存在性守卫——假 DOM/复放测试的
+      // 装载清单不含 audio 模块，此处 no-op；零写 state、零碰 rngCounter。
+      if (G.audio) G.audio.sfx('select');
       var ch = ev.choices[i];
       clear(boxChoices);
       panelScene.className = 'scene';   // U1：reply 播放期立绘回 full（去 has-choices）
@@ -295,6 +306,8 @@
         if (now !== snap.aff[n.id]) lines.push(n.name + ' 好感 ' + sgn(now - snap.aff[n.id]));
       });
       settleFlash = lines.length ? lines : null;
+      // P3e-C2 音频钩子（Issue 01）：结算差分算完的同一拍报「settle」；纯呈现，零写 state。
+      if (G.audio) G.audio.sfx('settle');
     }
     function doStep() {
       var report = {};
