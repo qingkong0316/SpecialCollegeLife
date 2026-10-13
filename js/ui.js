@@ -70,7 +70,7 @@
     var bets = {};
     // P3d 单页选课（用户 2026-10-13 指令 #5，三步向导废止）：一屏=网格+过滤+课程行+
     // 总额/校验行+确认闸。草稿态 bets/drawers 留在 mount 闭包域（不落 state）。
-    var catFilter = null;
+    var catFilter = null, enrollSearch = '';   // V1 教务表格：类别筛选 + 课程名搜索框
     // P3b Task2 抽屉态（mount 闭包域，每局重挂自然重置）：组头默认全展开（undefined=开）。
     var drawers = {};
     var timer = null, afterPlay = null, devEntries = [], devOpen = false, backlogOpen = false, devMsg = '';
@@ -585,29 +585,38 @@
       panelActs.appendChild(el('p', 'hint', '开局抢课：总额 ' + cfg.BEANS_TOTAL +
         ' 豆、单门上限 ' + cfg.BEAN_BET_MAX + '，学分窗 ' + cfg.CREDITS_WINDOW[0] + '–' +
         cfg.CREDITS_WINDOW[1] + '。周末不排课。'));
+      // V1 教务式工具栏：课程名搜索框 + 类别筛选（仿教务系统查询区）
+      var bar = el('div', 'enroll-toolbar');
+      var search = el('input', 'enroll-search');
+      search.type = 'text'; search.placeholder = '搜索课程名';
+      search.value = enrollSearch;
+      search.addEventListener('input', function () { enrollSearch = search.value || ''; });
+      search.addEventListener('change', function () { enrollSearch = search.value || ''; render(); });
+      bar.appendChild(search);
+      [['', '全部'], ['major', CAT_CN.major], ['lab', CAT_CN.lab], ['free', CAT_CN.free]]
+        .forEach(function (t) {
+          bar.appendChild(btn('filter' + (catFilter === (t[0] || null) ? ' picked' : ''), t[1],
+            function () { catFilter = t[0] || null; render(); }));
+        });
+      panelActs.appendChild(bar);
       var pickedIds = poolNow().filter(function (id) { return betOf(id) > 0; });
       panelActs.appendChild(buildWeekGrid(pickedIds));
       panelActs.appendChild(el('p', 'enroll-note', '无固定排段的课以考试为中心；' +
         '教务保底课只进网格不进列表。'));
-      var chips = el('div', 'enroll-filter');
-      chips.appendChild(el('span', 'hint', '只看一类：'));
-      [[null, '全部'], ['major', CAT_CN.major], ['lab', CAT_CN.lab], ['free', CAT_CN.free]]
-        .forEach(function (t) {
-          chips.appendChild(btn('filter' + (catFilter === t[0] ? ' picked' : ''), t[1],
-            function () { catFilter = t[0]; render(); }));
-        });
-      panelActs.appendChild(chips);
+      function cell(cls, text) { return el('span', 'enroll-cell ' + cls, text); }
       function courseRow(id) {
         var co = G.enrollment.courseById(id);
         var row = el('div', 'enroll-row cat-' + CAT_COLOR(co));
-        row.appendChild(el('span', 'enroll-info',
-          co.name + '（' + co.credits + '学分·' + POP_CN[co.popularity] + '·' +
-          meetsCnOf(co) + '）'));
+        row.appendChild(cell('c-name', co.name));
+        row.appendChild(cell('c-credit', co.credits));
+        row.appendChild(cell('c-pop', POP_CN[co.popularity]));
+        row.appendChild(cell('c-teacher', co.teacher || '—'));
+        row.appendChild(cell('c-time', meetsCnOf(co)));
+        row.appendChild(cell('c-room', co.room || '—'));
         var inp = el('input', 'enroll-bet-input');
         inp.type = 'number'; inp.min = '0'; inp.max = String(betCap(id));
         inp.value = String(betOf(id));
         var betSpan = el('span', 'enroll-bet', '投豆·' + co.name + '：' + betOf(id));
-        // M-3 分工沿袭：input 只改行内文本与总额（闭包捕获节点、零重建）；change 才提交。
         inp.addEventListener('input', function () {
           var v = Math.max(0, Math.min(betCap(id), Math.round(Number(inp.value) || 0)));
           betSpan.textContent = '投豆·' + co.name + '：' + v;
@@ -621,23 +630,34 @@
         row.appendChild(betSpan);
         return row;
       }
+      // 表头（教务列序）
+      var thead = el('div', 'enroll-thead');
+      [['c-name', '课程'], ['c-credit', '学分'], ['c-pop', '热度'], ['c-teacher', '教师'],
+       ['c-time', '上课时间'], ['c-room', '教室'], ['c-bet', '意愿值']]
+        .forEach(function (h) { thead.appendChild(cell(h[0], h[1])); });
+      panelActs.appendChild(thead);
       var totalNode = el('p', 'enroll-total');
       var verifyNode = el('p', 'enroll-verify');
+      var kw = enrollSearch.trim();
       var byCat = { major: [], lab: [], free: [] };
       poolNow().forEach(function (id) {
-        byCat[categoryOf(G.enrollment.courseById(id), function (msg) { devWarns.push(msg); })]
-          .push(id);
+        var co = G.enrollment.courseById(id);
+        byCat[categoryOf(co, function (msg) { devWarns.push(msg); })].push(id);
       });
       var groups = [{ cat: 'major', name: CAT_CN.major, items: byCat.major },
                     { cat: 'lab', name: CAT_CN.lab, items: byCat.lab },
                     { cat: 'free', name: CAT_CN.free, items: byCat.free }];
-      // 过滤判据走 category 键（不用显示文案匹配——CAT_CN 改词即静默失效，D1 修复环口径）
       if (catFilter) groups = groups.filter(function (grp) { return grp.cat === catFilter; });
+      if (kw) groups.forEach(function (grp) {
+        grp.items = grp.items.filter(function (id) {
+          return G.enrollment.courseById(id).name.indexOf(kw) >= 0; });
+      });
       groups.forEach(function (grp) {
+        if (!grp.items.length) return;
         var invested = grp.items.reduce(function (n, id) { return n + betOf(id); }, 0);
         panelActs.appendChild(btn('enroll-group',
           grp.name + '（' + grp.items.length + ' 条·已投 ' + invested + ' 豆）', function () {
-            drawers[grp.name] = drawers[grp.name] === false;  // undefined(默认开)→收；false→开
+            drawers[grp.name] = drawers[grp.name] === false;
             render();
           }));
         if (drawers[grp.name] === false) return;

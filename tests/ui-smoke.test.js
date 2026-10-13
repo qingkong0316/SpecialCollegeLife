@@ -398,38 +398,41 @@ test('P3d 保底课不进选课列表：无「教务代选」行无投豆控件�
   assert.ok(!dom.findNode(ui, '教务代选'),
     'P3d：保底课不再在列表占位（具名替换旧「教务已排组头 6 条·不可投」钉——占位面按用户指令撤除）');
   assert.ok(!dom.findButton(ui, '教务已排'), '「教务已排」组头撤除');
-  const inputs = ui.descendants().filter(n => n.tag === 'input');
+  const inputs = ui.descendants().filter(n => /(^|\s)enroll-bet-input(\s|$)/.test(n.className));
   assert.strictEqual(inputs.length, c.Game.enrollment.pool(api.state).length,
-    '每池条目恰一枚输入框，保底课零投豆控件');
+    '每池条目恰一枚意愿值输入框（V1 表格；搜索框另类不计），保底课零投豆控件');
 });
 
-test('P3d 卡面信息瘦身：课名/学分/热度/课次在面，复习/点名/给分上限/硬度/精力与「详见」全撤', () => {
+test('P3d 卡面信息瘦身（V1 表格列）：课程/学分/热度/教师/时间/教室列在场，复习/点名/给分上限/硬度/精力与「详见」全撤', () => {
   const { c, doc: ui } = mountUI({ seed: 3 });
   const texts = [];
   (function walk(n) { (n.children || []).forEach(k => { texts.push(k.textContent || ''); walk(k); }); })(ui);
   const joined = texts.join('\n');
   ['点名', '复习', '给分上限', '硬度', '精力'].forEach(w =>
     assert.ok(joined.indexOf(w) < 0, 'P3d 信息瘦身：面上一律不暴露收纳字段: ' + w));
-  assert.ok(!dom.findButton(ui, '详见'),
-    '「详见」收纳层废止（具名替换旧 D1 卡面四字段+详见展开钉：默认字段保留且收纳层删除=强化）');
-  const infos = ui.descendants().filter(n => n.className === 'enroll-info');
-  assert.ok(infos.length > 0, '课程行卡面节点在场');
+  assert.ok(!dom.findButton(ui, '详见'), '「详见」收纳层废止');
+  const rows = ui.descendants().filter(n => /(^|\s)enroll-row(\s|$)/.test(n.className));
+  assert.ok(rows.length > 0, '课程行在场');
   const pops = ['冷门', '普通', '热门', '爆款'];
-  assert.ok(infos.every(n => pops.some(p => n.textContent.indexOf('·' + p) >= 0)),
-    '每张卡面须含热度档：' + infos[0].textContent);
-  assert.ok(infos.every(n => n.textContent.indexOf('学分') >= 0), '学分保留');
-  assert.ok(infos.every(n => /周[一二三四五]|课次灵活/.test(n.textContent)),
-    '课次中文表并入卡面（有固定课次者恒周一~周五，网课「课次灵活」）：' + infos[0].textContent);
+  rows.forEach(r => {
+    const pop = r.descendants().find(n => /(^|\s)c-pop(\s|$)/.test(n.className));
+    const credit = r.descendants().find(n => /(^|\s)c-credit(\s|$)/.test(n.className));
+    const time = r.descendants().find(n => /(^|\s)c-time(\s|$)/.test(n.className));
+    assert.ok(pop && pops.indexOf(pop.textContent) >= 0, '热度列成档：' + (pop && pop.textContent));
+    assert.ok(credit && /^\d+$/.test(credit.textContent), '学分列数字：' + (credit && credit.textContent));
+    assert.ok(time && /周[一二三四五]|课次灵活/.test(time.textContent), '时间列：' + (time && time.textContent));
+  });
 });
 
 // ---- P3d 单页选课其余钉（具名替换旧 D1 三步钉，语义不弱化）----
-test('P3d 过滤：只看专业课 chip ⇒ 非 major 行消失、major 行在场（chip 与组头同屏定位用精确匹配）', () => {
+test('P3d 过滤：只看专业课 chip ⇒ 非 major 行消失、major 行在场（V1 表格 c-name 列定位）', () => {
   const { c, doc: ui, api } = mountUI({ seed: 3 });
   dom.findButtonExact(ui, '专业课').click();                    // chip（组头文案带「（N 条」后缀不撞）
+  const names = ui.descendants().filter(n => /(^|\s)c-name(\s|$)/.test(n.className)).map(n => n.textContent);
   const pool = c.Game.enrollment.pool(api.state);
   pool.forEach(id => {
     const co = c.Game.enrollment.courseById(id);
-    const inField = !!dom.findNode(ui, co.name + '（' + co.credits + '学分');
+    const inField = names.indexOf(co.name) >= 0;
     if (co.category === 'major') assert.ok(inField, id + ' major 行应在场');
     else assert.ok(!inField, id + ' 非 major(' + co.category + ') 应被过滤');
   });

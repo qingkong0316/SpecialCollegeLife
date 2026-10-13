@@ -302,3 +302,28 @@ button.loc.here { border-color: var(--gold); background: var(--gold); color: var
 .tier-energy.low .tier-num, .tier-fatigue.warn .tier-num, .tier-stress.warn .tier-num { color: var(--stress); }
 .act-cost { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 button.act .act-cost, .actions button .act-cost { display: inline; }
+
+/* ---- V1 选课页教务式表格（仿 选课页面.jpg：查询栏 + 列对齐表格 + 意愿值列）---- */
+.enroll-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
+.enroll-search { flex: 1 1 160px; min-height: 44px; padding: 6px 12px; font-size: .95rem;
+  border: 1px solid var(--off); border-radius: 8px; background: var(--panel); color: var(--fg); }
+.enroll-toolbar .filter { flex: 0 0 auto; min-height: 44px; }
+.enroll-thead, .enroll-row {
+  display: grid; grid-template-columns: 2.4fr .7fr .8fr 1.2fr 1.5fr 1.2fr 1.5fr auto;
+  gap: 6px; align-items: center; width: 100%; }
+.enroll-thead { padding: 8px 10px; font-weight: 700; font-size: .82rem; color: #fff;
+  background: var(--accent); border-radius: 8px 8px 0 0; }
+.enroll-thead .enroll-cell { color: #fff; }
+.enroll-row { padding: 8px 10px; font-size: .86rem; border-bottom: 1px solid var(--off);
+  background: var(--panel); }
+.enroll-row:nth-child(even) { background: var(--panel-2); }
+.enroll-cell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.enroll-row .c-name { font-weight: 600; }
+.enroll-row .enroll-bet-input { width: 60px; min-height: 36px; padding: 2px; text-align: center; }
+.enroll-row .enroll-bet { font-size: .72rem; color: var(--muted); max-width: 6.5em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) {
+  .enroll-thead { display: none; }
+  .enroll-row { grid-template-columns: 1fr auto; row-gap: 2px; }
+  .enroll-row .c-teacher, .enroll-row .c-pop { display: none; }
+}
