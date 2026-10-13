@@ -246,16 +246,30 @@ button.title-load:disabled { opacity: .45; }
   padding: calc(12px + env(safe-area-inset-top)) 12px 8px;
   box-shadow: 0 3px 10px rgba(40, 40, 40, .09); }
 
-/* ---- P3d W2c ADV 事件对白舞台：背景图+遮罩+立绘+玻璃对话框，夜段压暗 ---- */
+/* ---- P3d W2c ADV 事件对白舞台：背景图+遮罩+暗角+立绘+玻璃对话框，夜段压暗 ---- */
 .scene { position: relative; overflow: hidden; border-radius: 14px; min-height: 42vh;
   display: flex; flex-direction: column; justify-content: flex-end; gap: 6px;
   padding: 14px 12px; box-shadow: 0 10px 28px rgba(20, 30, 44, .22); }
+/* P3e-D2（Issue 02 景深分离）：背景层加高斯 blur 把舞台从「贴图」拉成「远景」，
+   与前景锐利的台词/立绘分层。filter 只在此静态规则里声明，绝不写进动画关键帧块
+   （U2 合成器纪律钉：styles.test「关键帧只动合成器属性」）。
+   注：styles.test.js 那条钉是用 indexOf 裸扫关键帧英文字面量、再取最近的左花括号当块首，
+   注释里若出现该字面量，会被当成规则块而误报——故本仓 CSS 注释统一用中文「关键帧」措辞。 */
 .scene-bg { position: absolute; inset: 0; z-index: 0;
-  background-size: cover; background-position: center; }
+  background-size: cover; background-position: center;
+  filter: blur(1.5px) saturate(.96); }
 .scene-veil { position: absolute; inset: 0; z-index: 1;
   background: linear-gradient(180deg, rgba(24, 38, 52, .10) 0%, rgba(24, 38, 52, .46) 68%, rgba(24, 38, 52, .72) 100%); }
-body.theme-dark .scene-bg { filter: brightness(.55) saturate(.85); }
+/* P3e-D2（Issue 02 暗角）：Overlay Lighting 层。inset box-shadow 收四角、radial-gradient
+   压中心之外的边缘光；pointer-events:none 绝不吃点击（台词/选项仍可点）。z-index:1 与
+   .scene-veil 同层，靠 ui.js 装配 DOM 序（bg→veil→vignette→lines/portrait/choices）压在
+   veil 之上、台词(z3)/立绘(z2) 之下，故文字永远在暗角之上可读。 */
+.stage-vignette { position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  box-shadow: inset 0 0 120px 30px rgba(10, 16, 26, .5);
+  background: radial-gradient(120% 90% at 50% 42%, transparent 55%, rgba(10, 16, 26, .34) 100%); }
+body.theme-dark .scene-bg { filter: blur(1.5px) brightness(.55) saturate(.85); }
 body.theme-dark .scene-veil { background: linear-gradient(180deg, rgba(10, 16, 26, .30) 0%, rgba(10, 16, 26, .62) 68%, rgba(10, 16, 26, .80) 100%); }
+body.theme-dark .stage-vignette { box-shadow: inset 0 0 140px 40px rgba(6, 10, 18, .66); }
 .scene-portrait { position: absolute; right: 10px; bottom: 0; z-index: 2;
   max-height: 82%; max-width: 38%; object-fit: contain;
   border-radius: 14px 14px 0 0; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .35));

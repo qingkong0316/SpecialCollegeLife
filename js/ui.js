@@ -124,8 +124,11 @@
     var panelActs = el('section', 'actions');
     var panelScene = el('section', 'scene');
     // P3d ADV 三层舞台：背景图/暗色遮罩/立绘槽（台词与选项在 z 上层，CSS 分层）
+    // P3e-D2（Issue 02）：夹入 .stage-vignette 暗角层（Overlay Lighting）——压在 bg/veil 之上、
+    // 台词/立绘之下；纯呈现节点，随 phase 显隐，不落 state、不入存档、不烧 rng（复放面零扰动）。
     var sceneBg = el('div', 'scene-bg');
     var sceneVeil = el('div', 'scene-veil');
+    var sceneVignette = el('div', 'stage-vignette off');
     var scenePortrait = el('img', 'scene-portrait off');
     var boxLines = el('p', 'scene-lines');
     var boxChoices = el('div', 'choices');
@@ -145,6 +148,9 @@
     var locModal = el('div', 'loc-modal off');       // W-A 地点详情弹窗（fixed 遮罩+卡片）
     var noteOverlay = el('div', 'notebook off');     // W-E 笔记本浮层（fixed，同课表形制）
     panelScene.appendChild(sceneBg); panelScene.appendChild(sceneVeil);
+    // P3e-D2（Issue 02）：暗角层紧随 bg/veil 之后、台词/立绘/选项之前——同 z 层内 DOM 序
+    // 即层叠序，故 vignette 压在 veil 之上、boxLines(z3)/scenePortrait(z2)/boxChoices(z3) 之下。
+    panelScene.appendChild(sceneVignette);
     panelScene.appendChild(boxLines); panelScene.appendChild(btnNextLine);
     panelScene.appendChild(scenePortrait); panelScene.appendChild(boxChoices);
     settingsBar.appendChild(speedBtn);
@@ -1118,6 +1124,11 @@
       renderNotebook();    // W-E 笔记本浮层（noteOpen 关即自隐）
       // 地图随段换光（§12.5）：lit-<段> 类挂地图容器，CSS filter/遮罩实现，不重画底图
       var lit = ' lit-' + slotName();
+      // P3e-D2（Issue 02）：暗角层只在 scene 相点亮，其余相（enroll/plan/ended）一律 off。
+      // 必须落在 enroll 早退分支「之前」——该分支自带 return，放它后面 enroll 相就会残留
+      // 上一屏的可见态。纯呈现类：不落 state、不入存档、不烧 rngCounter（复放面零扰动），
+      // 与 B2 x-fade 的相位差分同形制。
+      sceneVignette.className = 'stage-vignette' + (phase === 'scene' ? '' : ' off');
       if (phase === 'enroll') {
         panelMap.className = 'map-grid off' + lit; panelActs.className = 'actions';
         panelScene.className = 'scene off'; btnNextLine.className = 'next-line off';

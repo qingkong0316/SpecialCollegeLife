@@ -1276,4 +1276,49 @@ test('ui: 结算浮条按正负差分上色——含 + 的行挂 flash-pos、含
     'ui.js 绘浮条处须按符号拼接 flash-pos/flash-neg');
 });
 
+// ---- P3e 表现层重构 D2：ADV 舞台 .stage-vignette 暗角层 + .scene-bg 高斯景深（Issue 02）----
+// 行为钉：暗角层是纯呈现节点，随相位显隐（scene 相可见 / 其余相 off），与 B2 x-fade 同形制。
+// 反向断言（plan 相带 off）不可省——只验 scene 可见会放过「常驻显示」的假实现。
+// 另附源面锁：filter/box-shadow 只允许是静态规则（不得进 @keyframes，U2 合成器纪律）。
+test('ui: ADV 舞台暗角层随 scene 相显隐 + .scene-bg 景深分离(Issue 02)', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  const s = api.state, rc = s.rngCounter, before = JSON.stringify(s);
+  const vg = () => ui.descendants().find(n => /(^|\s)stage-vignette(\s|$)/.test(n.className || ''));
+  const isOff = () => /(^|\s)off(\s|$)/.test(vg().className);
+  // 反向：plan 相（mount 后直接 render，未进 scene）暗角层必须隐藏
+  api.render();
+  assert.ok(vg(), 'ADV 舞台缺 .stage-vignette 暗角层节点');
+  assert.ok(isOff(), 'plan 相时暗角层应隐藏（带 off），实得：' + vg().className);
+  // 正向：scene 相去 off
+  c.Game.ui.__test.renderSceneFor({ id: 'd2-vig', scene: { lines: ['你好世界'], npc: null }, choices: [] });
+  assert.ok(!isOff(), 'scene 相时暗角层应可见（不含 off），实得：' + vg().className);
+  // 铁律：纯呈现，零写 state、零碰 rng（复放面逐字节不变）
+  assert.strictEqual(s.rngCounter, rc, '暗角显隐是呈现类：零烧 rngCounter');
+  assert.strictEqual(JSON.stringify(s), before, '暗角不落 state（复放面逐字节不变）');
+  // 源面锁：层叠顺序 bg→veil→vignette→lines/portrait/choices；CSS 静态规则
+  const fs = require('fs');
+  const path = require('path');
+  const cssSrc = fs.readFileSync(path.join(H.ROOT, 'styles/ui.css'), 'utf8');
+  // 去注释后再扫：styles.test.js 用 indexOf 裸扫关键帧字面量，注释里留该英文 token
+  // 会被误判成规则块（本钉吃过一次红），故这里统一以「剥注释」的源码为准，避免同源脆弱。
+  const cssCode = cssSrc.replace(/\/\*[\s\S]*?\*\//g, '');
+  const jsSrc = fs.readFileSync(path.join(H.ROOT, 'js/ui.js'), 'utf8');
+  assert.ok(jsSrc.indexOf('appendChild(sceneVeil)') < jsSrc.indexOf('appendChild(sceneVignette)') &&
+    jsSrc.indexOf('appendChild(sceneVignette)') < jsSrc.indexOf('appendChild(boxLines)'),
+    '装配顺序须 bg→veil→vignette→lines（暗角压 bg/veil 之上、台词之下）');
+  ['.stage-vignette', 'body.theme-dark .stage-vignette'].forEach(sel =>
+    assert.ok(cssSrc.indexOf(sel) >= 0, '缺规则：' + sel));
+  assert.ok(/\.scene-bg\s*\{[^}]*filter:[^}]*blur\(/.test(cssCode),
+    '基础 .scene-bg 须有高斯景深 blur');
+  assert.ok(/body\.theme-dark \.scene-bg\s*\{[^}]*blur\([^)]*\)[^}]*brightness\(\.5[0-9]/.test(cssCode),
+    'theme-dark .scene-bg 须合并 blur+brightness 为单条（夜段压暗不丢景深）');
+  assert.strictEqual((cssCode.match(/body\.theme-dark \.scene-bg/g) || []).length, 1,
+    'theme-dark .scene-bg 只许一条（就地合并，勿新增第二条冲突声明）');
+  assert.ok(!/@keyframes[^{]*\{[^}]*(box-shadow|filter:)/.test(cssCode),
+    '暗角 box-shadow/景深 filter 全为静态规则，禁入关键帧（U2 合成器纪律）');
+  assert.ok(!/\.stage-vignette\s*\{[^}]*animation/.test(cssCode) &&
+    !/body\.theme-dark \.stage-vignette\s*\{[^}]*animation/.test(cssCode),
+    '.stage-vignette 两条规则须全静态（禁 animation，本任务不新增任何关键帧）');
+});
+
 module.exports = { cases };
