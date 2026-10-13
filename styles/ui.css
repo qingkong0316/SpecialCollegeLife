@@ -88,13 +88,13 @@ button {
 button:disabled { opacity: .45; cursor: not-allowed; }
 /* P3e-B Issue 06：全站按钮四态基线（派生类只覆写差异，未覆写的属性自动继承本组）。
    :active 走 transform（合成器属性，不逐帧重绘阴影），:hover 只做描边/底色切换；
-   :focus-visible 键鼠可达性描边；:disabled:hover 把 hover 视觉收回，避免灰钮「像能点」
-   （代价：禁用态的强调底钮 .loc-card-go/.advance 被 hover 时底色退回 --panel-2，
-     非 hover 时其原有强调底与描边完全不变——(0,2,1) 特异性使然，已知取舍）。 */
-button:hover { border-color: var(--accent); background: var(--panel); }
+   :focus-visible 键鼠可达性描边；hover 以 :not(:disabled) 排除禁用态（I2 根治）——
+   禁用钮本就不该响应 hover，直接不匹配比旧 `button:disabled:hover` 反向重置更干净：
+   既免了 (0,2,1) 特异性把强调底钮 .loc-card-go/.advance 的底色在 hover 时拽回去的代价，
+   也消掉了同一规则把 button.next-line 的 transparent 底改成实底的理论副作用。 */
+button:hover:not(:disabled) { border-color: var(--accent); background: var(--panel); }
 button:active { transform: translateY(1px) scale(.98); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-button:disabled:hover { border-color: var(--off); background: var(--panel-2); }
 button.choice { background: var(--panel); border-color: var(--accent); }
 button.next-line { background: transparent; border-style: dashed; text-align: center; }
 button.advance { background: var(--accent); color: var(--on-accent); font-weight: 600; text-align: center; }
@@ -237,9 +237,14 @@ button.title-new, button.title-skip, button.title-load { width: 100%; min-height
 button.title-new { background: var(--gold); color: #2b2417; font-weight: 700; }
 button.title-load:disabled { opacity: .45; }
 /* U1 重叠修复：单个 .hud sticky 容器（旧 .statusbar+.tiers 双 sticky 靠 56px 魔数，
-   窄屏时间头换行即压档位条）。内层随正常流堆叠，永不互叠。 */
-.hud { position: sticky; top: 0; z-index: var(--z-hud); background: var(--bg);
-  margin: -12px -12px 0; padding: 12px 12px 8px;
+   窄屏时间头换行即压档位条）。内层随正常流堆叠，永不互叠。
+   P3e-A Issue 08 补全（I1）：吸顶容器自身也要吃 env()——top 让开刘海/状态栏，
+   负边距随 #app 的 env padding 同幅放大（否则异形屏侧向露出滚动缝），顶 padding 同步加高。
+   无异形屏时 env() 解析为 0px，三条计算值与旧写法（top:0 / -12px / 12px）逐字节等价。 */
+.hud { position: sticky; top: env(safe-area-inset-top); z-index: var(--z-hud); background: var(--bg);
+  margin: calc(-12px - env(safe-area-inset-top)) calc(-12px - env(safe-area-inset-right))
+    0 calc(-12px - env(safe-area-inset-left));
+  padding: calc(12px + env(safe-area-inset-top)) 12px 8px;
   box-shadow: 0 3px 10px rgba(40, 40, 40, .09); }
 
 /* ---- P3d W2c ADV 事件对白舞台：背景图+遮罩+立绘+玻璃对话框，夜段压暗 ---- */

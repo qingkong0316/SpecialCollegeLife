@@ -76,12 +76,25 @@ test('styles: 顶层 z-index 魔数(30/35/40/42/43/45/46)已迁 --z-* token（Is
   });
 });
 
-test('styles: viewport-fit=cover 须配套 env(safe-area-inset-*) 避让(Issue 08)', () => {
+test('styles: viewport-fit=cover 须配套 env(safe-area-inset-*) 避让——#app/.settle-flash/.hud 字面钉死(Issue 08, A3 收紧)', () => {
   const html = read('index.html');
   if (html.indexOf('viewport-fit=cover') < 0) return;   // 未声明 cover 则本钉 N/A
-  const css = read('styles/ui.css');
-  assert.ok(css.indexOf('env(safe-area-inset-') >= 0,
+  // 保底 presence 语义保留（旧钉所断），再升级为逐处字面：presence 只能证明「全库有一处」，
+  // 证明不了 #app/结算条/HUD 这三个真正被刘海与 Home 条压住的部位各自是否避让。
+  const raw = read('styles/ui.css');
+  assert.ok(raw.indexOf('env(safe-area-inset-') >= 0,
     '声明 viewport-fit=cover 却全库零 safe-area 避让');
+  // CSS 折行属排版细节非语义：连续空白压成单空格后做精确字面 indexOf，
+  // 不引入大括号配平/规则顺序等全文件结构假设。
+  const css = raw.replace(/\s+/g, ' ');
+  assert.ok(css.indexOf('calc(12px + env(safe-area-inset-top))') >= 0,
+    '#app padding 缺 calc(12px + env(safe-area-inset-top))');
+  assert.ok(css.indexOf('calc(78px + env(safe-area-inset-bottom))') >= 0,
+    '.settle-flash bottom 缺 calc(78px + env(safe-area-inset-bottom))');
+  // .hud 吸顶容器避让：top 让开刘海，或负边距随 env 放大（二者至少其一须在）
+  assert.ok(css.indexOf('top: env(safe-area-inset-top)') >= 0 ||
+    css.indexOf('margin: calc(-12px - env(safe-area-inset-top))') >= 0,
+    '.hud 吸顶容器缺 safe-area 避让（top: env(safe-area-inset-top) 与 calc 负边距至少其一在场）');
 });
 
 test('styles: backdrop-filter 只允许出现在 @media (hover:hover) 内(Issue 10/U2 纪律)', () => {
