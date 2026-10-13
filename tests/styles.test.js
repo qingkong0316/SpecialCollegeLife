@@ -134,4 +134,74 @@ test('styles: 按钮四态在场——hover/active/focus-visible(Issue 06)', () 
   assert.ok(/button:focus-visible/.test(css), '缺 button:focus-visible');
 });
 
+// ---- P3e-final I-4：结算浮条「反相配对」token 的 WCAG AA 守卫（纯文本解析，无 CSS 引擎）----
+// 为什么必须钉死两件事：
+//  ① 在场 + 非冗余：--energy-inv/--stress-inv 是「压在 --fg 底板上的对侧明度档」——浅主题
+//     底板深 ⇒ inv 取亮档，深主题底板浅 ⇒ inv 取暗档。删掉 body.theme-dark 里那两行（夜间段
+//     退回 :root 的亮档）就落成 2.16:1/1.81:1 的几不可读（这正是 D4 审查点名的失效路径）；
+//     把 inv 与**同块**的 --energy/--stress 写成同值（交叉配对冗余）则反相语义名存实亡。两条都封。
+//  ② 数值下限：每块各以**本块 --fg** 为底板算 WCAG 相对亮度对比度，断言 ≥4.5（AA 正文）。
+//     实测基线（本钉落地时算得）：
+//       深主题 --energy-inv #2e7451 vs --fg #ece6d8 = **4.52（余量仅 0.02，本波最紧的一条）**
+//       深主题 --stress-inv #9e3b35 vs 同底板 = 5.39
+//       浅主题 --energy-inv #6fc08a vs --fg #1f3a3d = 5.54
+//       浅主题 --stress-inv #e08b86 vs 同底板 = 4.74
+//     ⚠ 动 --fg / --energy / --stress / --energy-inv / --stress-inv 任一发丝都会撞此钉
+//     （深主题那 0.02 余量首当其冲）——要改值必须连带重算配色，禁止静默削弱本钉断言。
+test('styles: 反相配对 token(--energy-inv/--stress-inv) 对同块 --fg 的对比度 ≥4.5 且非冗余(P3e-final I-4)', () => {
+  const css = read('styles/base.css');
+  // 取块：选择器字面 **紧跟 {** 起做的大括号配平区间（两块内均无嵌套规则）。
+  // 必须带 { 一起匹配：base.css 头部注释里就写了「body.theme-dark」，裸 indexOf 选择器
+  // 会命中注释、把后面第一条 `* { … }` 当成取块对象（本钉落地时踩过一次假红）。
+  function blockOf(sel) {
+    const m = new RegExp(sel.replace(/\./g, '\\.') + '\\s*\\{').exec(css);
+    assert.ok(m, 'base.css 缺块：' + sel);
+    const open = m.index + m[0].length - 1;
+    let depth = 0, end = open;
+    for (; end < css.length; end++) {
+      if (css[end] === '{') depth++;
+      else if (css[end] === '}') { depth--; if (!depth) break; }
+    }
+    assert.ok(end > open, '块体不完整：' + sel);
+    return css.slice(open + 1, end).replace(/\/\*[\s\S]*?\*\//g, '');   // 剥注释免被说明文字误判
+  }
+  function declOf(block, token) {
+    const m = block.match(new RegExp('(^|[;\\s])' + token + '\\s*:\\s*([^;]+);'));
+    return m ? m[2].trim() : null;
+  }
+  function rgb(hex) {
+    const h = hex.replace('#', '');
+    const f = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+    assert.ok(/^[0-9a-fA-F]{6}$/.test(f), '非 6 位十六进制色值：' + hex);
+    return [parseInt(f.slice(0, 2), 16), parseInt(f.slice(2, 4), 16), parseInt(f.slice(4, 6), 16)];
+  }
+  function lum(hex) {   // WCAG 2.x 相对亮度
+    return [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => {
+      const c = rgb(hex)[i] / 255;
+      return sum + k * (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+    }, 0);
+  }
+  function contrast(a, b) {   // 两色对比度（大/小，恒 ≥1）
+    const la = lum(a), lb = lum(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+  [[':root', '浅主题'], ['body.theme-dark', '深主题']].forEach(pair => {
+    const block = blockOf(pair[0]), label = pair[1];
+    ['--fg', '--energy', '--stress', '--energy-inv', '--stress-inv'].forEach(t =>
+      assert.ok(declOf(block, t), label + '(' + pair[0] + ') 缺定义 ' + t +
+        '——反相配对缺一档即退回同侧明度（2.16:1/1.81:1 量级）'));
+    const fg = declOf(block, '--fg');
+    [['--energy-inv', '--energy'], ['--stress-inv', '--stress']].forEach(t => {
+      const inv = declOf(block, t[0]), same = declOf(block, t[1]);
+      // ③ 非冗余：inv 档不得等于同块本侧档（相等即「反相」只是换了个名字）
+      assert.ok(inv.toLowerCase() !== same.toLowerCase(),
+        label + ' ' + t[0] + ' 与同块 ' + t[1] + ' 同值（' + inv + '）＝交叉配对冗余，反相语义失守');
+      // ② 下限：以本块 --fg 为底板算 WCAG 对比度（断言口径：AA 正文 4.5）
+      const ratio = contrast(fg, inv);
+      assert.ok(ratio >= 4.5, label + ' ' + t[0] + ' ' + inv + ' 压在 --fg ' + fg +
+        ' 上对比度仅 ' + ratio.toFixed(3) + '（<4.5 AA 正文线，深主题余量本就 0.02）');
+    });
+  });
+});
+
 module.exports = { cases };
