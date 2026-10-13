@@ -115,8 +115,23 @@ button.far { color: var(--muted); }
 .settings { display: flex; gap: 8px; }
 .dev, .backlog { background: var(--panel); border-radius: 8px; padding: 8px;
   max-height: 45vh; overflow-y: auto; }
-.dev-line, .backlog-line { font-size: .82rem; color: var(--muted); border-bottom: 1px solid var(--off); padding: 3px 0; }
+.dev-line, .backlog-line { font-size: .82rem; color: var(--muted); border-bottom: 1px solid var(--off); padding: 3px 0; font-variant-numeric: tabular-nums; }
 .backlog-line { color: var(--fg); }
+/* W-D/W-F dev 抽屉：分区标题 + 控件行 + 明细按类别上色 */
+.dev-h { font-size: .74rem; font-weight: 700; letter-spacing: .08em; color: var(--accent);
+  text-transform: none; margin: 8px 0 4px; padding-top: 6px; border-top: 1px solid var(--off); }
+.dev-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+.dev-jump input, .dev-jump-lab { font-size: .8rem; }
+.dev-jump input { width: 46px; min-height: 32px; padding: 2px 4px; text-align: center;
+  border: 1px solid var(--off); border-radius: 6px; background: var(--panel-2); color: var(--fg); }
+.dev-jump-lab { color: var(--muted); }
+.dev-row button { min-height: 36px; font-size: .8rem; }
+.dev-line.cat-class { color: var(--fg); }
+.dev-line.cat-scene { color: var(--accent); }
+.dev-line.cat-study { color: var(--cyan, #2f7d8c); }
+.dev-line.cat-work { color: var(--gold); }
+.dev-line.cat-rest { color: var(--muted); }
+.dev-line.cat-vacant { color: var(--off); }
 
 /* P3d 单页选课（用户 2026-10-13 指令 #5）：投豆=数字输入框（±5 钮/滑轨/详见收纳层
    全撤）；周网格 5 列（周末不排课）。 */

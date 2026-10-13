@@ -869,6 +869,15 @@
       }
       render();
     }
+    // W-F 测试跳转：直接改时钟游标（仅测流程用；跳过段不补算 history，是 dev 工具非玩法）。
+    function devJump(w, d, s) {
+      state.week = Math.max(1, Math.min(G.clock.WEEKS, Math.round(Number(w) || 1)));
+      state.day = Math.max(1, Math.min(G.clock.DAYS, Math.round(Number(d) || 1)));
+      state.slot = Math.max(0, Math.min(G.clock.SPP - 1, Math.round(Number(s) || 0)));
+      state.ended = false; state.pendingAction = null; state.pendingTarget = null;
+      if (phase === 'ended') phase = 'plan';
+      render();
+    }
     function renderDev() {
       clear(devBox);
       if (!devOpen) return;
@@ -876,20 +885,46 @@
       devWarns.forEach(function (w) { devBox.appendChild(el('div', 'dev-msg', w)); });
       // Task 9: dev 抽屉存/读档。G.save 缺席或无 localStorage 均软失败;
       // 读档原地清空再灌入——保持 Game.ui.state 引用同一对象(main/ui 闭包共享)。
-      devBox.appendChild(btn('toggle-save', '存档', function () { G.save && G.save.save(state); }));
-      devBox.appendChild(btn('toggle-load', '读档', function () { tryLoadSave(); }));
-      // D2 §4 重看引导（P3d：逻辑抽 tutReplay 与设置面正式入口共用）
-      if (TUT) devBox.appendChild(btn('tutorial-replay', 'dev 重看引导', function () { tutReplay(); }));
-      devEntries.slice(-30).forEach(function (log) {
+      var saveRow = el('div', 'dev-row');
+      saveRow.appendChild(btn('toggle-save', '存档', function () { G.save && G.save.save(state); }));
+      saveRow.appendChild(btn('toggle-load', '读档', function () { tryLoadSave(); }));
+      if (TUT) saveRow.appendChild(btn('tutorial-replay', 'dev 重看引导', function () { tutReplay(); }));
+      devBox.appendChild(saveRow);
+      // W-F 快速转跳进度通道（用户 2026-10-13 审计批指令：方便全流程测试）
+      devBox.appendChild(el('div', 'dev-h', '测试跳转（直接改游标·跳过段不补算）'));
+      var jumpRow = el('div', 'dev-row dev-jump');
+      function numInput(cls, min, max, val) {
+        var i = el('input', cls); i.type = 'number'; i.min = String(min); i.max = String(max);
+        i.value = String(val); return i;
+      }
+      var jw = numInput('dev-jump-w', 1, G.clock.WEEKS, state.week);
+      var jd = numInput('dev-jump-d', 1, G.clock.DAYS, state.day);
+      var jslot = numInput('dev-jump-s', 0, G.clock.SPP - 1, state.slot);
+      jumpRow.appendChild(el('span', 'dev-jump-lab', '周')); jumpRow.appendChild(jw);
+      jumpRow.appendChild(el('span', 'dev-jump-lab', '日')); jumpRow.appendChild(jd);
+      jumpRow.appendChild(el('span', 'dev-jump-lab', '段0-3')); jumpRow.appendChild(jslot);
+      jumpRow.appendChild(btn('dev-jump-go', '跳转', function () { devJump(jw.value, jd.value, jslot.value); }));
+      devBox.appendChild(jumpRow);
+      var quickRow = el('div', 'dev-row dev-quick');
+      quickRow.appendChild(btn('dev-jump-open', '开学', function () { devJump(1, 1, 0); }));
+      quickRow.appendChild(btn('dev-jump-mid', '期中(第9周)', function () { devJump(9, 1, 0); }));
+      quickRow.appendChild(btn('dev-jump-final', '期末(第18周)', function () { devJump(18, 1, 0); }));
+      quickRow.appendChild(btn('dev-jump-end', '结课定局', function () { devJump(G.clock.WEEKS, G.clock.DAYS, G.clock.SPP - 1); }));
+      devBox.appendChild(quickRow);
+      // W-D 结算明细：分类汉化 + 类别类名上色 + 对齐（保持单行 _text，不破既有明细钉）
+      devBox.appendChild(el('div', 'dev-h', '结算明细（最近 30 段）'));
+      var CAT_DEV = { class: '上课', study: '自习', work: '打工', rest: '休息',
+                      vacant: '空过', scene: '事件', ambient: '环境' };
+      devEntries.slice(-30).reverse().forEach(function (log) {
         function fmt(n) { return (n > 0 ? '+' : '') + n; }
-        // dev 面板英文键豁免,但能汉化就汉化:段名走 SLOT_CN,scene 条目读作"事件".
         var slotCn = SLOT_CN[log.slot] || log.slot;
-        var catCn = log.category === 'scene' ? '事件' : log.category;
-        devBox.appendChild(el('div', 'dev-line',
-          'W' + log.week + 'D' + log.day + ' ' + slotCn + ' · ' + catCn +
+        var catCn = CAT_DEV[log.category] || log.category;
+        var line = el('div', 'dev-line cat-' + log.category,
+          'W' + log.week + '·D' + log.day + '·' + slotCn + ' · ' + catCn +
           (log.activityId ? '(' + log.activityId + ')' : '') +
-          ' 钱' + fmt(log.deltas.money) + ' 精' + fmt(log.deltas.energy) +
-          ' 疲' + fmt(log.deltas.fatigue) + ' 压' + fmt(log.deltas.stress)));
+          ' · 钱' + fmt(log.deltas.money) + ' 精' + fmt(log.deltas.energy) +
+          ' 疲' + fmt(log.deltas.fatigue) + ' 压' + fmt(log.deltas.stress));
+        devBox.appendChild(line);
       });
     }
     function renderBacklog() {

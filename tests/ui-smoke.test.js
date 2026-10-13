@@ -1116,4 +1116,18 @@ test('V2c 撞时段显式提示：投两门同一时段的课，点名两门+共
   assert.fail('40 seed 内未找到同段冲突且非互斥组的池内课程对（排课数据异常）');
 });
 
+test('W-F 测试跳转：dev 抽屉期中/结课钮直接改游标（零烧 rng·不自动定局）；W-D 明细分区在场', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const rc = api.state.rngCounter;
+  dom.findButton(ui, '结算明细').click();
+  assert.ok(dom.findNode(ui, '测试跳转'), 'W-F 跳转分区在场');
+  assert.ok(dom.findNode(ui, '结算明细（最近'), 'W-D 明细分区标题在场');
+  dom.findButton(ui, '期中(第9周)').click();
+  assert.strictEqual(api.state.week, 9); assert.strictEqual(api.state.day, 1); assert.strictEqual(api.state.slot, 0);
+  dom.findButton(ui, '结课定局').click();
+  assert.strictEqual(api.state.week, 18); assert.strictEqual(api.state.day, 7); assert.strictEqual(api.state.slot, 3);
+  assert.strictEqual(api.state.ended, false, '跳转只改游标，不自动定局（推进才触发结局）');
+  assert.strictEqual(api.state.rngCounter, rc, '跳转零抽样（dev 工具不碰 rngCounter）');
+});
+
 module.exports = { cases };
