@@ -1086,6 +1086,11 @@
       tutBox.appendChild(bub);
     }
 
+    // P3e-B2 相位差分（Issue 03 去 display:none 硬切）：lastPhase 只活在 mount 闭包域——
+    // 呈现类不落 state、不入存档、不烧 rngCounter（复放面零扰动）。首挂 lastPhase===phase
+    // 故不挂类；render() 头部每轮重设 panelScene/panelActs.className，x-fade 天然不跨轮残留。
+    var lastPhase = phase;
+
     function render() {
       devWarns.length = 0;
       renderStatus(); renderStats(); renderTiers(); renderSettings(); renderTheme();
@@ -1118,6 +1123,14 @@
           panelActs.appendChild(fl);
           settleFlash = null;
         }
+      }
+      // P3e-B2（Issue 03）：相位「变化」的那一次给当相可见容器挂一次性淡入类。
+      // 必须在 render() 头部重设 className 之后、renderDev/renderTutorial 之前追加，
+      // 否则会被头部覆盖洗掉；同相位 lastPhase===phase 不加，故类只活一屏。
+      if (phase !== lastPhase) {
+        var host = (phase === 'scene') ? panelScene : panelActs;
+        host.className = host.className.replace(' x-fade', '') + ' x-fade';
+        lastPhase = phase;
       }
       renderDev(); renderBacklog(); renderTutorial();
     }

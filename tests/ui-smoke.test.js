@@ -1179,4 +1179,24 @@ test('W-E 笔记本：设置条钮开浮层·空态引导；注入 intel 后按�
   assert.ok(!dom.findNode(ui, '亲见'), '关闭后笔记本清空');
 });
 
+// ---- P3e 表现层重构 B2：相位切换一次性淡入 .x-fade（Issue 03 去 display:none 硬切）----
+// 行为钉（非源面钉）：假 DOM 无计时器，动画本身验不了，但「相位差分挂类/同相位洗类」
+// 是纯 class 差分，可在假 DOM 里逐字节可测；再钉住呈现类铁律（零写 state、零烧 rng）。
+test('ui: 相位切换挂一次性 x-fade 淡入类(Issue 03 去硬切)——首挂不带、同相位重渲即洗、零写 state', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  const s = api.state, rc = s.rngCounter, before = JSON.stringify(s);
+  const host = () => ui.descendants().find(n => /(^|\s)scene(\s|$)/.test(n.className));
+  assert.ok(host(), 'scene 容器在场');
+  assert.ok(!/(^|\s)x-fade(\s|$)/.test(host().className),
+    '首挂（相位未变）不应带淡入类，实得：' + host().className);
+  c.Game.ui.__test.renderSceneFor({ id: 'b2-fade', scene: { lines: ['你好世界'], npc: null }, choices: [] });
+  assert.ok(/(^|\s)x-fade(\s|$)/.test(host().className),
+    'plan→scene 相位切换后容器应带 x-fade 淡入类，实得：' + host().className);
+  api.render();                                   // 同相位（scene）重渲：一次性类必须被洗掉
+  assert.ok(!/(^|\s)x-fade(\s|$)/.test(host().className),
+    '同相位重渲不得残留 x-fade（一次性），实得：' + host().className);
+  assert.strictEqual(s.rngCounter, rc, 'x-fade 是呈现类：零烧 rngCounter');
+  assert.strictEqual(JSON.stringify(s), before, 'x-fade 不落 state（复放面逐字节不变）');
+});
+
 module.exports = { cases };

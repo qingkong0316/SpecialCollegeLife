@@ -447,3 +447,11 @@ button.nb-close { flex: 0 0 auto; min-width: 44px; background: var(--panel);
 .advice-text { flex: 1 1 140px; color: var(--fg); font-size: .88rem; line-height: 1.4; }
 button.advice-go { flex: 0 0 auto; min-height: 40px; background: var(--accent);
   color: var(--on-accent); font-weight: 600; }
+
+/* ---- P3e-B2 相位切换淡入转场（Issue 03：display:none 硬切改一次性淡入）----
+   js/ui.js render() 的相位差分只在「变化」那一次给当相可见容器（.scene/.actions）挂
+   .x-fade，同相位重渲即被头部 className 重设洗掉——类只活一屏，无常驻状态。
+   U2 合成器纪律：本关键帧只动 opacity，不碰几何/filter/box-shadow（styles.test 钉锁）。 */
+@keyframes panel-fade { from { opacity: 0; } to { opacity: 1; } }
+.x-fade { animation: panel-fade .28s ease; }
+@media (prefers-reduced-motion: reduce) { .x-fade { animation: none; } }
