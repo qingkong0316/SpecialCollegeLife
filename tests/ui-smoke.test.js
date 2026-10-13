@@ -1162,4 +1162,21 @@ test('W-B 地图交互手感：点选地点后该节点挂 selected，关闭后�
     '关闭后 selected 摘除');
 });
 
+test('W-E 笔记本：设置条钮开浮层·空态引导；注入 intel 后按人物归纳、亲见/传闻两档', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  dom.findButton(ui, '笔记本').click();
+  assert.ok(dom.findNode(ui, '还没有记录'), '空态引导文案在场');
+  assert.strictEqual(c.Game.intel.add(s, { kind: 'npc_loc', npc: 'npc_lin', loc: 'field',
+    day: 5, slot: 'golden', certainty: 'confirmed', source: 'seen' }).ok, true);
+  assert.strictEqual(c.Game.intel.add(s, { kind: 'npc_loc', npc: 'npc_zhao', loc: 'court',
+    day: 2, slot: 'golden', certainty: 'suspected', source: 'gossip' }).ok, true);
+  api.render();
+  assert.ok(dom.findNode(ui, '亲见'), 'confirmed 情报标「亲见」');
+  assert.ok(dom.findNode(ui, '传闻'), 'suspected 情报标「传闻」');
+  assert.ok(dom.findNode(ui, '夜间'), '段名走 SLOT_CN（golden→夜间）');
+  dom.findButton(ui, '关闭').click();
+  assert.ok(!dom.findNode(ui, '亲见'), '关闭后笔记本清空');
+});
+
 module.exports = { cases };

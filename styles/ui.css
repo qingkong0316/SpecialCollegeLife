@@ -397,6 +397,20 @@ button.tt-close { flex: 0 0 auto; min-width: 44px; background: var(--panel);
   line-height: 1.28; color: var(--fg); word-break: break-all; overflow: hidden; }
 .tt-note { max-width: 720px; margin: 12px auto 0; text-align: center; color: var(--muted); font-size: .82rem; }
 
+/* ---- W-E 笔记本浮层（归纳已收集情报，按人物分组·亲见/传闻两档可信度）---- */
+.notebook { position: fixed; inset: 0; z-index: 45; overflow-y: auto;
+  background: var(--bg); color: var(--fg); padding: 12px 12px 28px; }
+.nb-head { display: flex; align-items: center; gap: 8px; max-width: 560px; margin: 0 auto 12px; }
+.nb-title { font-size: 1.25rem; margin: 0; flex: 1; text-align: center; color: var(--fg); }
+button.nb-close { flex: 0 0 auto; min-width: 44px; background: var(--panel);
+  border: 1.5px solid var(--muted); color: var(--fg); }
+.nb-empty { max-width: 560px; margin: 24px auto; text-align: center; color: var(--muted);
+  font-size: .92rem; line-height: 1.6; }
+.nb-sec { max-width: 560px; margin: 0 auto 14px; padding: 12px 14px; border-radius: 12px;
+  background: var(--panel); border: 1px solid var(--off); box-shadow: 0 4px 14px rgba(20, 30, 44, .1); }
+.nb-npc { margin: 0 0 6px; font-size: 1rem; color: var(--accent); }
+.nb-line { margin: 3px 0; font-size: .88rem; color: var(--fg); line-height: 1.5; }
+
 /* ---- V2c 下一步建议横幅（有固定事推荐去干 / 没安排推荐探索·护玩家自主：提示非强制）---- */
 .advice { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
   padding: 10px 12px; margin-bottom: 4px; border-radius: 10px;

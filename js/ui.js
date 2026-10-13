@@ -80,6 +80,8 @@
     // W-A 地点详情弹窗（用户 2026-10-13 审计批指令：点地图地点→弹场景图+可干什么+谁出没）。
     // locModalId=当前查看的地点 id（纯呈现态，零写 state；null=关）。
     var locModalId = null;
+    // W-E 笔记本（用户 2026-10-13 审计批指令：收集到的有用信息归纳到一个新窗口）。纯呈现态开关。
+    var noteOpen = false;
     // P3b Task2 抽屉态（mount 闭包域，每局重挂自然重置）：组头默认全展开（undefined=开）。
     var drawers = {};
     var timer = null, afterPlay = null, devEntries = [], devOpen = false, backlogOpen = false, devMsg = '';
@@ -135,6 +137,7 @@
     var tutBox = el('div', 'tutorial off');   // D2 引导 overlay 容器（fixed，零布局位移）
     var tableOverlay = el('div', 'timetable off');   // V2 独立课表浮层（fixed，同 tutBox 形制）
     var locModal = el('div', 'loc-modal off');       // W-A 地点详情弹窗（fixed 遮罩+卡片）
+    var noteOverlay = el('div', 'notebook off');     // W-E 笔记本浮层（fixed，同课表形制）
     panelScene.appendChild(sceneBg); panelScene.appendChild(sceneVeil);
     panelScene.appendChild(boxLines); panelScene.appendChild(btnNextLine);
     panelScene.appendChild(scenePortrait); panelScene.appendChild(boxChoices);
@@ -143,6 +146,10 @@
     // V2：独立「我的课表」浮层开关（选课后有内容；enroll 相 renderTimetable 自动隐藏）
     settingsBar.appendChild(btn('toggle-timetable', '我的课表', function () {
       tableOpen = !tableOpen; renderTimetable();
+    }));
+    // W-E：笔记本浮层开关（归纳已收集情报；空态引导去探索）
+    settingsBar.appendChild(btn('toggle-notebook', '笔记本', function () {
+      noteOpen = !noteOpen; renderNotebook();
     }));
     // P3d W5b（用户指令 #2·D2 收尾）：引导管理升为正式设置面入口（dev 抽屉按钮保留并
     // 改名让位）。「不再看引导」写 off=永久静默；「重看引导」reset 回首启按当前相补位。
@@ -156,7 +163,7 @@
     // 是宽屏魔数，窄屏时间头换行即压脸）——外层一次 sticky，内层随流，永不互叠。
     var hud = el('div', 'hud');
     hud.appendChild(statusbar); hud.appendChild(barStats); hud.appendChild(tierBox);
-    [hud, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox, tableOverlay, locModal]
+    [hud, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox, tableOverlay, locModal, noteOverlay]
       .forEach(function (n) { app.appendChild(n); });
     var bars = {};
     ['energy', 'stress', 'money'].forEach(function (k) {
@@ -614,6 +621,38 @@
         '共 ' + n + ' 节固定课次 · 周末不排课。' :
         '本学期暂无固定课次（多为以考试为中心的线上课）。'));
     }
+    // W-E 笔记本：把收集到的情报（state.intel 信念条目）按人物归纳成可读笔记。只读，零写 state。
+    // 空态引导玩家去探索；「亲见/传闻」对应 confirmed/suspected（§7.7 可信度两档）。
+    function renderNotebook() {
+      clear(noteOverlay);
+      if (!noteOpen) { noteOverlay.className = 'notebook off'; return; }
+      noteOverlay.className = 'notebook';
+      var head = el('div', 'nb-head');
+      head.appendChild(el('h2', 'nb-title', '笔记本'));
+      head.appendChild(btn('nb-close', '关闭', function () { noteOpen = false; renderNotebook(); }));
+      noteOverlay.appendChild(head);
+      var live = (state.intel || []).filter(function (e) { return !e.expired; });
+      if (!live.length) {
+        noteOverlay.appendChild(el('p', 'nb-empty',
+          '还没有记录。去校园各处走动、和人碰面、听传闻，打听到的情报会自动记在这里。'));
+        return;
+      }
+      function npcName(id) { var out = id; (G.data.npcs || []).forEach(function (n) { if (n.id === id) out = n.name; }); return out; }
+      var byNpc = {};
+      live.forEach(function (e) { var k = e.npc || '_'; (byNpc[k] = byNpc[k] || []).push(e); });
+      Object.keys(byNpc).forEach(function (npcId) {
+        var sec = el('div', 'nb-sec');
+        sec.appendChild(el('h3', 'nb-npc', npcId === '_' ? '杂记' : npcName(npcId)));
+        byNpc[npcId].sort(function (a, b) {
+          return (a.day - b.day) || (G.clock.SLOTS.indexOf(a.slot) - G.clock.SLOTS.indexOf(b.slot));
+        }).forEach(function (e) {
+          var loc = G.map.byId(e.loc);
+          sec.appendChild(el('p', 'nb-line', dayCn(e.day) + ' · ' + (SLOT_CN[e.slot] || e.slot) +
+            ' · ' + (loc ? loc.name : e.loc) + ' · ' + (e.certainty === 'confirmed' ? '亲见' : '传闻')));
+        });
+        noteOverlay.appendChild(sec);
+      });
+    }
     // P3d 单页选课（用户 2026-10-13 指令 #5：D1 三步向导废止）——一屏=周网格（周一~周
     // 五）+类别过滤+课程行（课名/学分/热度/课次+投豆输入框）+总额与学分窗校验行+唯一
     // 确认闸。保底课不进列表只进网格；投豆**硬上限=事前钳制**（单门 BEAN_BET_MAX 与总额
@@ -1052,6 +1091,7 @@
       renderStatus(); renderStats(); renderTiers(); renderSettings(); renderTheme();
       renderTimetable();   // V2 独立课表浮层（tableOpen 关或 enroll 相即自隐，零布局位移）
       renderLocModal();    // W-A 地点详情弹窗（locModalId 空或非 plan 相即自隐）
+      renderNotebook();    // W-E 笔记本浮层（noteOpen 关即自隐）
       // 地图随段换光（§12.5）：lit-<段> 类挂地图容器，CSS filter/遮罩实现，不重画底图
       var lit = ' lit-' + slotName();
       if (phase === 'enroll') {
