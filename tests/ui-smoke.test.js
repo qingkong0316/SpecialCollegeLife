@@ -32,7 +32,16 @@ function mountUI(opts) {
   else if (opts.tut === 'fresh') { /* 留空键＝从未看过引导 */ }
   else if (opts.tut !== undefined) c.localStorage.setItem('ucls:tutorial', String(opts.tut));
   else c.localStorage.setItem('ucls:tutorial', 'done');
-  UI_FILES.forEach(f => H.load(c, f));
+  // P3e-final I-2：装载清单可外挂模块（opts.extraFiles，如 'js/audio.js'）。插入位=js/ui.js
+  // 之前，与 index.html 的生产装载序同口径（audio.js 先于 ui.js，由 tests/audio.test.js 的
+  // 接线钉守那边）。缺省不外挂 ⇒ 既有一切钉的装载面逐字不变（基线零扰动）。
+  const files = UI_FILES.slice();
+  (opts.extraFiles || []).forEach(f => {
+    if (files.indexOf(f) >= 0) return;                 // 去重：清单里已有即不重复装载
+    const at = files.indexOf('js/ui.js');
+    files.splice(at < 0 ? files.length : at, 0, f);
+  });
+  files.forEach(f => H.load(c, f));
   const state = c.Game.state.createInitialState(opts.seed == null ? 1 : opts.seed);
   state.flags.ui = { speed: c.Game.data.config.DEFAULT_TEXT_SPEED };
   if (opts.enrolledCourses) {
@@ -1449,4 +1458,6 @@ test('ui: 相位切到 plan 时 .map-grid 也挂一次性 x-fade + 差分块先�
     '相位差分块的 host 集合须覆盖 panelMap(.map-grid)');
 });
 
-module.exports = { cases, UI_FILES };
+// 导出 UI_FILES 与 mountUI 供其他测试文件复用（P3e-final I-2：audio.test.js 的「生产装载
+// 清单 + 外挂 audio.js」行为钉走的是同一份清单，抄第二份必然走样）。cases 注册面不变。
+module.exports = { cases, UI_FILES, mountUI };

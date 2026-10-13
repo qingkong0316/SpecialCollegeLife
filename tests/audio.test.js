@@ -53,4 +53,73 @@ test('audio: ui.js 每个 Game.audio 调用点都被存在性守卫包裹(缺席
   assert.ok(found >= 4, 'ui.js 应至少含四处 audio 钩子调用点，实得 ' + found + ' 处');
 });
 
+// ---- P3e-final I-2：audio 缝的「生产路径」零覆盖面 ----
+// C1/C2 三条既有钉只锁了两件事：① 模块接口齐全 + 无素材/无 AudioContext 全静默不抛；
+// ② ui.js 每个调用点带存在性守卫。但守卫把「audio 缺席」做成恒 no-op，而**所有**假 DOM
+// 与复放钉的装载清单里都没有 js/audio.js，于是留下两处裸奔面：
+//   ① 删掉 index.html 那一行 <script src="js/audio.js">（或把它挪到 ui.js 之后）→
+//      生产里 Game.audio 恒 undefined，全站音效静默归零，465 条钉一条不红；
+//   ② ui 侧把键名拼错（sfx('clik')）→ audio.js 的 hasOwnProperty 闸视作未配素材静默丢掉，
+//      同样零红（守卫面与素材面都"正确"，玩家永远听不到那一声）。
+// 本波补两条：接线源面钉锁 ①，「audio 在场即真调」行为钉锁 ②。
+test('audio: index.html 接线钉——audio.js 在装载清单里且先于 ui.js(P3e-final I-2)', () => {
+  const html = fs.readFileSync(path.join(H.ROOT, 'index.html'), 'utf8');
+  const a = html.indexOf('<script src="js/audio.js">');
+  const u = html.indexOf('<script src="js/ui.js">');
+  assert.ok(a >= 0,
+    'index.html 缺 <script src="js/audio.js">（删这行即生产音效静默归零而全测试仍绿）');
+  assert.ok(u >= 0, 'index.html 缺 <script src="js/ui.js">');
+  assert.ok(a < u,
+    'audio.js 须**先于** ui.js 装载（ui 侧走 Game.audio 存在性守卫，晚装载=首屏钩子空窗）');
+});
+
+test('audio: ui 钩子在 audio 在场时真调且键名拼写正确(非恒 no-op,P3e-final I-2)', () => {
+  // 装载清单复用 ui-smoke 的 UI_FILES 单一真源（防两处抄写走样），只外挂 js/audio.js；
+  // ui-smoke 的 mountUI 把 extraFiles 插在 js/ui.js **之前**，与 index.html 生产口径一致。
+  const smoke = require('./ui-smoke.test.js');
+  const dom = require('./fake-dom');
+  const m = smoke.mountUI({ extraFiles: ['js/audio.js'] });
+  const c = m.c, ui = m.doc, s = m.api.state;
+  assert.ok(c.Game.audio, '前置：Game.audio 须已装载（extraFiles 未生效则本钉退化成 no-op 面）');
+  assert.ok(smoke.UI_FILES.indexOf('js/audio.js') < 0,
+    'UI_FILES 基线清单不应含 audio.js（含了则复放/假 DOM 钉全被拖进音频面）');
+  const KEYS = Object.keys(c.Game.audio.SFX);
+  const real = { sfx: c.Game.audio.sfx, bgm: c.Game.audio.bgm };
+  const sfxCalls = [], bgmCalls = [];
+  // 记录器三重身份：① 收调用名；② 就地校验 sfx 键名在 audio.SFX 表内（拼写错即本钉要抓的）；
+  // ③ 仍转调原实现，让真 audio.js 代码路径同轮走一遍（顺带验「调 sfx/bgm 不抛」）。
+  c.Game.audio.sfx = function (name) {
+    sfxCalls.push(name);
+    assert.ok(KEYS.indexOf(name) >= 0,
+      'ui 侧 sfx 键名不在 audio.SFX 表内（拼写错→audio 侧 hasOwnProperty 闸静默丢弃）：' + name);
+    real.sfx(name);
+  };
+  c.Game.audio.bgm = function (id) { bgmCalls.push(id); real.bgm(id); };
+  // 「点钮 → 进 scene 选项 → 推进」生产走查（与 ui-smoke 事件插播钉同一状态形制）
+  s.courses = []; s.location = 'dorm'; s.week = 2; s.day = 7; s.slot = 3;   // golden: sc-001
+  s.flags.ui.speed = 'off';
+  const drain = () => {
+    let guard = 0;
+    while (!c.Game.dialogue.done() && guard++ < 400) {
+      const b = dom.findButton(ui, '下一句') || dom.findButton(ui, '补全整句');
+      assert.ok(b, '台词推进钮应在场');
+      b.click();
+    }
+  };
+  assert.doesNotThrow(() => {
+    dom.findButton(ui, '推进本段').click();     // btn() 包装器 → sfx('click')；paintStage → bgm(bg)
+    drain();
+    dom.findButton(ui, '点杯奶茶压一压').click();  // choose() → sfx('click') + sfx('select')
+    drain();                                    // reply 放完 → buildFlash → sfx('settle')
+  }, 'audio 在场时 ui 的 sfx/bgm 调用面不得抛');
+  assert.ok(sfxCalls.indexOf('click') >= 0,
+    '至少记录到 click（守卫在 audio 在场时确实真调，非恒 no-op），实得 ' + JSON.stringify(sfxCalls));
+  assert.ok(sfxCalls.indexOf('select') >= 0,
+    '选项按下须报 select，实得 ' + JSON.stringify(sfxCalls));
+  assert.ok(sfxCalls.indexOf('settle') >= 0,
+    '结算差分算完须报 settle，实得 ' + JSON.stringify(sfxCalls));
+  assert.ok(bgmCalls.length >= 1 && /^bg-/.test(bgmCalls[0]),
+    '进场景须按 LOC_BG/scene.bg 同键报 bgm，实得 ' + JSON.stringify(bgmCalls));
+});
+
 module.exports = { cases };
