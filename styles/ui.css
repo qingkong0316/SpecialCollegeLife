@@ -87,12 +87,11 @@ button {
 }
 button:disabled { opacity: .45; cursor: not-allowed; }
 /* P3e-B Issue 06：全站按钮四态基线（派生类只覆写差异，未覆写的属性自动继承本组）。
-   :active 走 transform（合成器属性，不逐帧重绘阴影），:hover 只做描边/底色切换；
-   :focus-visible 键鼠可达性描边；hover 以 :not(:disabled) 排除禁用态（I2 根治）——
-   禁用钮本就不该响应 hover，直接不匹配比旧 `button:disabled:hover` 反向重置更干净：
-   既免了 (0,2,1) 特异性把强调底钮 .loc-card-go/.advance 的底色在 hover 时拽回去的代价，
-   也消掉了同一规则把 button.next-line 的 transparent 底改成实底的理论副作用。 */
-button:hover:not(:disabled) { border-color: var(--accent); background: var(--panel); }
+   :active 走 transform（合成器属性，不逐帧重绘阴影），:focus-visible 键鼠可达性描边；
+   hover 用 :where(:not(:disabled)) 包裹——:where() 特异性归零，选择器保持 (0,1,1)：
+   禁用钮不响应 hover，而源序靠后的 .advance/.loc-card-go/.advice-go 等强调底钮
+   在 hover 时底色仍按源序生效，不会被本组拽回 --panel。 */
+button:hover:where(:not(:disabled)) { border-color: var(--accent); background: var(--panel); }
 button:active { transform: translateY(1px) scale(.98); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 button.choice { background: var(--panel); border-color: var(--accent); }
