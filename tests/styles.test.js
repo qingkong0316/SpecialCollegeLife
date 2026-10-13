@@ -37,4 +37,31 @@ test('styles: ui.js 从不写 innerHTML(源码级契约)', () => {
   assert.strictEqual(read('js/ui.js').indexOf('innerHTML'), -1);
 });
 
+// U2 流畅度纪律钉：所有 @keyframes 只允许动合成器友好属性（transform/opacity/颜色），
+// 禁 filter/box-shadow/width/height/top/left/margin/padding——这些逐帧改触发重排/重绘，
+// 是「效果卡顿」的根因（tut-breathe 旧动 box-shadow 即本钉要防的回归）。
+test('styles: @keyframes 只动合成器属性（禁 filter/box-shadow/几何重排属性）', () => {
+  const css = read('styles/ui.css');
+  const BAD = ['filter', 'box-shadow', 'width', 'height', 'top', 'left', 'right',
+    'bottom', 'margin', 'padding'];
+  let idx = 0, checked = 0;
+  while ((idx = css.indexOf('@keyframes', idx)) >= 0) {
+    let b = css.indexOf('{', idx), depth = 0, end = b;
+    for (; end < css.length; end++) {
+      if (css[end] === '{') depth++;
+      else if (css[end] === '}') { depth--; if (!depth) break; }
+    }
+    const block = css.slice(b, end);
+    const props = block.match(/([a-z-]+)\s*:/g) || [];
+    props.forEach(p => {
+      const name = p.replace(/\s*:/, '');
+      assert.ok(BAD.indexOf(name) < 0,
+        '@keyframes 内禁逐帧改 ' + name + '（合成器属性之外）：' + block.slice(0, 40));
+    });
+    checked++;
+    idx = end;
+  }
+  assert.ok(checked >= 3, '至少扫到 tut-breathe/flash-in/tier-pulse 等关键帧，实得 ' + checked);
+});
+
 module.exports = { cases };
