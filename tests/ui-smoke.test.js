@@ -1412,4 +1412,41 @@ test('ui: ended 清空舞台后经 devJump 回 plan 须幂等回补 7 个舞台�
   assert.strictEqual(s.rngCounter, rc, '舞台回补零烧 rngCounter（呈现层铁律）');
 });
 
+// ---- P3e 表现层重构整枝收尾 I-3（Issue 03 半交付）----
+// 缺陷面两条：① x-fade 的 host 集合只有 .actions/.scene，**.map-grid 从未被覆盖** ⇒
+// plan↔scene 来回切时大地图仍是 display 硬切（Issue 03 只交付了一半）；
+// ② 相位差分块位于 render() **末尾**，而 `if (phase === 'enroll')` 早退分支在它之前就
+// return ⇒ 切进 enroll 相永远拿不到淡入类（enroll 相在运行时不可达入口，故按简报退化为
+// 源面钉锁「差分块先于早退 return」这一结构不变式，防后续波次新增 enroll 入口时复发）。
+// ①用行为钉走真实相位切换（确认选课 enroll→plan），②用源面钉锁顺序与 host 覆盖。
+test('ui: 相位切到 plan 时 .map-grid 也挂一次性 x-fade + 差分块先于 enroll 早退(P3e-final I-3)', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const { doc: ui, api } = mountUI({ seed: 3, tut: 'done' });   // 未选课局 = enroll 相首挂
+  const faded = (cls) => {
+    const n = ui.descendants().find(k =>
+      (' ' + (k.className || '') + ' ').indexOf(' ' + cls + ' ') >= 0);
+    assert.ok(n, '容器缺失：' + cls);
+    return /(^|\s)x-fade(\s|$)/.test(n.className);
+  };
+  assert.ok(!faded('map-grid'), '首挂（相位未变）.map-grid 不应带淡入类');
+  assert.ok(!faded('actions'), '首挂（相位未变）.actions 不应带淡入类');
+  dom.findButton(ui, '确认选课').click();                       // enroll → plan 相位切换
+  assert.ok(faded('actions'), 'enroll→plan：.actions 挂一次性 x-fade（既有语义不破）');
+  assert.ok(faded('map-grid'),
+    'enroll→plan：.map-grid 亦须挂一次性 x-fade（旧半交付：只有 actions/scene 吃到淡入，地图硬切）');
+  api.render();                                                 // 同相位重渲 ⇒ 一次性类须被洗掉
+  assert.ok(!faded('actions'), '同相位重渲 .actions 的 x-fade 应被洗掉（一次性）');
+  assert.ok(!faded('map-grid'), '同相位重渲 .map-grid 的 x-fade 应被洗掉（一次性）');
+  const jsSrc = fs.readFileSync(path.join(H.ROOT, 'js/ui.js'), 'utf8');
+  const diffAt = jsSrc.indexOf('if (phase !== lastPhase)');
+  const enrollAt = jsSrc.indexOf("if (phase === 'enroll')");
+  assert.ok(diffAt >= 0, 'render() 里找不到 lastPhase 相位差分块');
+  assert.ok(enrollAt >= 0, "render() 里找不到 enroll 早退分支 if (phase === 'enroll')");
+  assert.ok(diffAt < enrollAt,
+    'x-fade 差分块须位于 enroll 早退 return **之前**（在其后则切进 enroll 永不淡入）');
+  assert.ok(jsSrc.slice(diffAt, enrollAt).indexOf('panelMap') >= 0,
+    '相位差分块的 host 集合须覆盖 panelMap(.map-grid)');
+});
+
 module.exports = { cases, UI_FILES };

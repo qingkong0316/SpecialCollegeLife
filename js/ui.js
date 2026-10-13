@@ -1154,19 +1154,43 @@
       // 上一屏的可见态。纯呈现类：不落 state、不入存档、不烧 rngCounter（复放面零扰动），
       // 与 B2 x-fade 的相位差分同形制。
       sceneVignette.className = 'stage-vignette' + (phase === 'scene' ? '' : ' off');
-      if (phase === 'enroll') {
-        panelMap.className = 'map-grid off' + lit; panelActs.className = 'actions';
-        panelScene.className = 'scene off'; btnNextLine.className = 'next-line off';
-        btnAdvance.className = 'advance off';
-        renderEnroll(); renderDev(); renderBacklog(); renderTutorial(); return;
-      }
+      // ---- 相位显隐区（整串 className 重设，五容器一次排干）----
+      // P3e-final I-3（Issue 03 补全）：本区连同下面的相位差分一并**上移到 enroll 早退分支
+      // 之前**——早退分支自此只灌内容、不再自设 className（旧形制把差分排在早退 return 之后，
+      // 于是「切进 enroll 相」永远拿不到淡入类）。下面五条赋值与旧「enroll 分支 5 行 +
+      // 非 enroll 5 行」逐字等价：enroll 相 planning=false ⇒ 地图 off、actions 不带 off、
+      // scene/next-line 带 off，btnAdvance 旧早退支亦 off（故其 off 条件并集出 enroll）。
+      // 纯呈现类：零写 state、零碰 rngCounter、零新抽样（复放面逐字节不变）。
       var planning = !state.ended && phase === 'plan';
       panelMap.className = 'map-grid' + (planning ? '' : ' off') + lit;
       panelActs.className = 'actions' + (phase === 'scene' ? ' off' : '');
       panelScene.className = 'scene' + (phase === 'scene' ? '' : ' off');
       btnNextLine.className = 'next-line' + (phase === 'scene' ? '' : ' off');
-      btnAdvance.className = 'advance' + (phase === 'scene' ? ' off' : '');
+      btnAdvance.className = 'advance' + (phase === 'scene' || phase === 'enroll' ? ' off' : '');
       if (phase !== 'scene') clear(boxChoices);   // render 头已重建 panelScene.className（丢 has-choices）
+      // P3e-B2（Issue 03）：相位「变化」的那一次给当相可见容器挂一次性淡入类。
+      // 必须在上面整串 className 重设之后、任何内容渲染（含 enroll 早退分支）之前追加，
+      // 否则会被重设洗掉；同相位（lastPhase 与 phase 相同）不加，故类只活一屏。
+      if (phase !== lastPhase) {
+        var host = (phase === 'scene') ? panelScene : panelActs;
+        host.className = host.className.replace(' x-fade', '') + ' x-fade';
+        // P3e-final I-3：host 集合补 .map-grid——地图只在 plan 相可见（故以 planning 为闸），
+        // plan↔scene 来回切时它同样该淡入，Issue 03 不再留最后一块 display 硬切面。
+        if (planning) panelMap.className = panelMap.className.replace(' x-fade', '') + ' x-fade';
+        lastPhase = phase;
+      }
+      // P3e-final I-1（本波 D1 引入的回归修复）：上面相位显隐区把 panelScene.className 整串
+      // 重设成 'scene'，renderChoices 挂的 has-choices 就此被洗掉——场景相里点 footer 常驻浮层钮
+      // （笔记本/我的课表）走全量 render() 即触发，立绘不再让位、压回选项（styles/ui.css 的
+      // 「.scene.has-choices .scene-portrait」契约失效）。此处按 renderChoices 同一判据复位：
+      // 场景相 + 选项非空 ⇒ 补回该类。纯呈现类差分：零写 state、零碰 rngCounter、零新抽样，
+      // 同种子复放逐字节不变；假 DOM 无 classList，仍走 className 字符串拼接。
+      if (phase === 'scene' && boxChoices.children.length &&
+          (' ' + panelScene.className + ' ').indexOf(' has-choices ') < 0)
+        panelScene.className += ' has-choices';
+      if (phase === 'enroll') {
+        renderEnroll(); renderDev(); renderBacklog(); renderTutorial(); return;
+      }
       if (state.ended) { renderEnded(); }
       else {
         // P3e-final I-7：ended 相的 renderEnded() 用 clear(panelScene) 摘走了 7 个舞台
@@ -1191,23 +1215,6 @@
           settleFlash = null;
         }
       }
-      // P3e-B2（Issue 03）：相位「变化」的那一次给当相可见容器挂一次性淡入类。
-      // 必须在 render() 头部重设 className 之后、renderDev/renderTutorial 之前追加，
-      // 否则会被头部覆盖洗掉；同相位 lastPhase===phase 不加，故类只活一屏。
-      if (phase !== lastPhase) {
-        var host = (phase === 'scene') ? panelScene : panelActs;
-        host.className = host.className.replace(' x-fade', '') + ' x-fade';
-        lastPhase = phase;
-      }
-      // P3e-final I-1（本波 D1 引入的回归修复）：上面相位显隐区把 panelScene.className 整串
-      // 重设成 'scene'，renderChoices 挂的 has-choices 就此被洗掉——场景相里点 footer 常驻浮层钮
-      // （笔记本/我的课表）走全量 render() 即触发，立绘不再让位、压回选项（styles/ui.css 的
-      // 「.scene.has-choices .scene-portrait」契约失效）。此处按 renderChoices 同一判据复位：
-      // 场景相 + 选项非空 ⇒ 补回该类。纯呈现类差分：零写 state、零碰 rngCounter、零新抽样，
-      // 同种子复放逐字节不变；假 DOM 无 classList，仍走 className 字符串拼接。
-      if (phase === 'scene' && boxChoices.children.length &&
-          (' ' + panelScene.className + ' ').indexOf(' has-choices ') < 0)
-        panelScene.className += ' has-choices';
       renderDev(); renderBacklog(); renderTutorial();
     }
 
