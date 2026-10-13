@@ -1179,6 +1179,15 @@
         host.className = host.className.replace(' x-fade', '') + ' x-fade';
         lastPhase = phase;
       }
+      // P3e-final I-1（本波 D1 引入的回归修复）：上面相位显隐区把 panelScene.className 整串
+      // 重设成 'scene'，renderChoices 挂的 has-choices 就此被洗掉——场景相里点 footer 常驻浮层钮
+      // （笔记本/我的课表）走全量 render() 即触发，立绘不再让位、压回选项（styles/ui.css 的
+      // 「.scene.has-choices .scene-portrait」契约失效）。此处按 renderChoices 同一判据复位：
+      // 场景相 + 选项非空 ⇒ 补回该类。纯呈现类差分：零写 state、零碰 rngCounter、零新抽样，
+      // 同种子复放逐字节不变；假 DOM 无 classList，仍走 className 字符串拼接。
+      if (phase === 'scene' && boxChoices.children.length &&
+          (' ' + panelScene.className + ' ').indexOf(' has-choices ') < 0)
+        panelScene.className += ' has-choices';
       renderDev(); renderBacklog(); renderTutorial();
     }
 

@@ -1340,4 +1340,34 @@ test('ui: ADV 舞台暗角层随 scene 相显隐 + .scene-bg 景深分离(Issue 
     '.stage-vignette 两条规则须全静态（禁 animation，本任务不新增任何关键帧）');
 });
 
-module.exports = { cases };
+// ---- P3e 表现层重构整枝收尾 I-1（本波 D1 新引入的真实回归）----
+// 缺陷面：场景相里点 footer 常驻浮层钮（「笔记本」/「我的课表」）走的是全量 render()，
+// 而 render() 的相位显隐区把 panelScene.className **整串重设**为 'scene'/'scene off'，
+// renderChoices 挂上的 has-choices 就此被洗掉 ⇒ styles/ui.css 的
+// `.scene.has-choices .scene-portrait{max-height:46%…}` 让位规则失效，立绘压回选项。
+// 同种子 renderSceneFor 的选项上屏路径（点「推进本段」）不受影响，故单任务审查看不到，
+// 只有跨任务的「先出选项、再点常驻钮」走查才暴露——本钉即该走查。
+test('ui: 场景相点常驻浮层钮后 has-choices 须被复位(Issue 02 立绘让位不变式,P3e-final I-1 回归钉)', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], tut: 'done' });
+  const s = api.state, rc = s.rngCounter, before = JSON.stringify(s);
+  const hasCls = (n, cls) => (' ' + n.className + ' ').indexOf(' ' + cls + ' ') >= 0;
+  const sceneBox = () => ui.descendants().find(n => /(^|\s)scene(\s|$)/.test(n.className || ''));
+  const choiceBtns = () => ui.descendants().filter(n => n.tag === 'button' && hasCls(n, 'choice'));
+  c.Game.ui.__test.renderSceneFor({ id: 'p3e-i1', scene: { lines: ['你好世界'], npc: null },
+    choices: [{ text: 'A', reply: { lines: ['ok'] } }] });
+  // 前置（现状本就绿的两条，钉住「缺陷只在下一步」）
+  assert.ok(sceneBox(), 'scene 容器在场');
+  assert.strictEqual(choiceBtns().length, 1, '前置：选项钮应上屏');
+  assert.ok(hasCls(sceneBox(), 'has-choices'),
+    '前置：有选项的场景相须带 has-choices（renderChoices 上类），实得 class=' + sceneBox().className);
+  // 复现：footer 常驻「笔记本」钮 → 全量 render() → 相位显隐区整串重设洗类
+  dom.findButton(ui, '笔记本').click();
+  assert.ok(hasCls(sceneBox(), 'has-choices'),
+    '回归：全量 render 后 has-choices 必须复位（被洗掉即立绘压回选项），实得 class=' + sceneBox().className);
+  assert.strictEqual(choiceBtns().length, 1, '全量 render 不得洗掉已上屏的选项钮');
+  // 铁律：复位只是呈现类差分
+  assert.strictEqual(s.rngCounter, rc, 'has-choices 复位零烧 rngCounter');
+  assert.strictEqual(JSON.stringify(s), before, 'has-choices 复位零写 state（复放面逐字节不变）');
+});
+
+module.exports = { cases, UI_FILES };
