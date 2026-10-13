@@ -14,13 +14,22 @@
   }
   function sfx(name) {
     if (muted) return;
-    var src = SFX[name];
-    if (!src) return;                                    // 素材未配 → 完全静默
+    // I1：只认自有属性——'constructor'/'toString' 等原型键会取到 Object.prototype 上的
+    // 函数（truthy），绕过空值守卫落到 new Audio(函数) 发废请求；故用 hasOwnProperty + typeof 双闸。
+    var src = Object.prototype.hasOwnProperty.call(SFX, name) ? SFX[name] : '';
+    if (typeof src !== 'string' || !src) return;         // 素材未配/非字符串 → 完全静默
     try {
-      if (root.Audio) { var el = new root.Audio(src); el.volume = 0.5; el.play(); }
+      if (root.Audio) {
+        var el = new root.Audio(src); el.volume = 0.5;
+        // I2：play() 返 Promise，自动播放策略下 NotAllowedError 是异步拒绝，try/catch 抓不到，
+        // 补 .catch 吞掉（无 Promise 实现的假 DOM 下 p 为 undefined，短路即跳过）。
+        var p = el.play(); if (p && p.catch) p.catch(function () {});
+      }
     } catch (e) {}
   }
-  function bgm(id, opts) { if (muted) { curBgm = null; return; } curBgm = id || null; }
+  // I3：bgm/bgs 只记录意图、不分支 muted——muted 只该闸实际输出（当前无任何输出）。
+  // 旧 bgm 在 muted 时置 null 会丢失意图，取消静音无从恢复；bgs 本就不看 muted，二者现语义对齐。
+  function bgm(id, opts) { curBgm = id || null; }
   function bgs(id, opts) { curBgs = id || null; }
   function mute(flag) { muted = !!flag; }
   G.audio = { sfx: sfx, bgm: bgm, bgs: bgs, mute: mute, SFX: SFX };
