@@ -1,5 +1,9 @@
 /* styles/ui.css — 移动端优先:单列、≥44px 触控、抽屉;桌面居中定宽 */
-#app { display: flex; flex-direction: column; gap: 10px; padding: 12px; min-height: 100vh; }
+/* P3e-A Issue 08：index.html 声明了 viewport-fit=cover，内容须避让刘海/圆角/Home 条——
+   env(safe-area-inset-*) 在无异形屏处解析为 0px，非异形屏计算值与旧值逐字节等价。 */
+#app { display: flex; flex-direction: column; gap: 10px; min-height: 100vh;
+  padding: calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right))
+    calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
 .off { display: none !important; }
 /* P3c D3 时间头（§12.5）：日期串 + 一排 4 个时钟图标（已过灰/当前亮/未至淡） */
 .statusbar { font-size: 1rem; color: var(--muted); display: flex; flex-wrap: wrap;
@@ -301,7 +305,9 @@ button.loc.selected { border-color: var(--accent); transform: translate(-50%, -5
   border: 2px solid var(--gold); box-shadow: 0 3px 8px rgba(20, 30, 44, .4);
   transition: left .45s ease, top .45s ease; }
 /* U1 重叠修复：结算浮条改 fixed 底部浮层，不再往 panelActs 硬插把行动钮顶出视口 */
-.settle-flash { position: fixed; left: 50%; bottom: 78px; transform: translateX(-50%);
+/* P3e-A Issue 08：bottom 叠加 env(safe-area-inset-bottom)，Home 条不再压住结算文字（无异形屏时 0px 等价） */
+.settle-flash { position: fixed; left: 50%; bottom: calc(78px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
   width: min(92vw, 460px); padding: 10px 14px; border-radius: 12px; z-index: var(--z-advice);
   background: var(--fg); color: var(--bg); box-shadow: 0 8px 24px rgba(20, 30, 44, .4);
   animation: flash-in .5s ease; }

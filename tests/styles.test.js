@@ -76,4 +76,12 @@ test('styles: 顶层 z-index 魔数(30/35/40/42/43/45/46)已迁 --z-* token（Is
   });
 });
 
+test('styles: viewport-fit=cover 须配套 env(safe-area-inset-*) 避让(Issue 08)', () => {
+  const html = read('index.html');
+  if (html.indexOf('viewport-fit=cover') < 0) return;   // 未声明 cover 则本钉 N/A
+  const css = read('styles/ui.css');
+  assert.ok(css.indexOf('env(safe-area-inset-') >= 0,
+    '声明 viewport-fit=cover 却全库零 safe-area 避让');
+});
+
 module.exports = { cases };
