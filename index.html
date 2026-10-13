@@ -53,6 +53,9 @@
   <script src="js/tutorial.js"></script>
   <script src="js/endings.js"></script>
   <script src="js/main.js"></script>
+  <!-- P3e C1：音频缝 audio.js —— 零写 state、零碰 rngCounter、零 DOM，素材未配时 sfx/bgm/bgs 全静默。
+       须先于 ui.js（ui 侧对它走 Game.audio 存在性守卫，缺席亦不抛），且不在任何复放路径上 -->
+  <script src="js/audio.js"></script>
   <script src="js/ui.js"></script>
 </body>
 </html>
