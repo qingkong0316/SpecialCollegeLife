@@ -333,11 +333,17 @@
     // E1 字形改造：档位=1 枚 CSS 画形 glyph + 4 个 .cell（填充位加 .on）。
     // U4 数值可见（用户 2026-10-13 口径反转，总纲 §12.5「数值要藏」作废）：
     // 追加 .tier-num 读数（等宽数字），glyph+cell 视觉位保留，数字精确等于 state 值。
+    // P3e-B3 到账弹跳（Issue 04）：prevTier 只活在 mount 闭包域，记上一轮的读数文本。
+    // 呈现类不落 state、不入存档、不烧 rngCounter（复放面零扰动，同 B2 lastPhase 形制）；
+    // 初始为空 ⇒ 首挂 prevTier[key]===undefined 不误弹，只有「值真的变了」那一轮挂 punch。
+    var prevTier = {};
     function tierNode(key, glyphCls, n, stateCls, valText) {
       var t = el('span', 'tier tier-' + key + stateCls);
       t.appendChild(el('span', 'tier-glyph ' + glyphCls));
       for (var i = 1; i <= 4; i++) t.appendChild(el('span', 'cell' + (i <= n ? ' on' : '')));
-      t.appendChild(el('span', 'tier-num', valText));
+      var changed = (prevTier[key] !== undefined && prevTier[key] !== valText);
+      prevTier[key] = valText;
+      t.appendChild(el('span', 'tier-num' + (changed ? ' punch' : ''), valText));
       return t;
     }
     function renderTiers() {

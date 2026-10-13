@@ -1199,4 +1199,29 @@ test('ui: 相位切换挂一次性 x-fade 淡入类(Issue 03 去硬切)——首
   assert.strictEqual(JSON.stringify(s), before, 'x-fade 不落 state（复放面逐字节不变）');
 });
 
+// ---- P3e 表现层重构 B3：档位数值变化 punch-scale 到账弹跳（Issue 04）----
+// 行为钉：prevTier 差分是纯 class 差分（值文本变了才挂类），假 DOM 里可逐字节测；
+// 同时钉住呈现类三铁律——首挂不误弹、同值重渲不常驻、零写 state/零烧 rng（复放不破）。
+test('ui: 档位数值变化时 .tier-num 挂 punch 弹跳类(Issue 04)——首挂不带、同值重渲即洗、零写 state', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  const s = api.state;
+  const nums = () => ui.descendants().filter(n => n.tag === 'span' &&
+    /(^|\s)tier-num(\s|$)/.test(n.className));
+  const marks = () => nums().filter(n => /(^|\s)punch(\s|$)/.test(n.className))
+    .map(n => (n.parent ? n.parent.className : '') + '=' + n._text);
+  assert.ok(nums().length >= 4, '四枚档位读数应在场，实得 ' + nums().length);
+  assert.strictEqual(marks().length, 0,
+    '首挂 prevTier 为空、值谈不上「变化」，不应有 punch，实得：' + marks().join(','));
+  s.resources.money = 1234;                          // 只动一枚，差分面可精确点名
+  const rc = s.rngCounter, before = JSON.stringify(s);
+  api.render();
+  assert.deepStrictEqual(marks(), ['tier tier-money=¥1234'],
+    '仅 money 读数变化：只有 tier-money 的 .tier-num 应挂 punch');
+  api.render();
+  assert.strictEqual(marks().length, 0,
+    '同值重渲（clear+重建但值未变）不得残留 punch，实得：' + marks().join(','));
+  assert.strictEqual(s.rngCounter, rc, 'punch 是呈现类：零烧 rngCounter');
+  assert.strictEqual(JSON.stringify(s), before, 'punch 不落 state（复放面逐字节不变）');
+});
+
 module.exports = { cases };

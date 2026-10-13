@@ -367,8 +367,15 @@ button.loc-card-go:disabled { opacity: .5; }
 @media (prefers-reduced-motion: reduce) { .tut-hint { animation: none; } }
 
 /* ---- U4 数值可见（总纲 §12.5「数值要藏」作废，用户 2026-10-13 口径反转）---- */
-.tier-num { font-variant-numeric: tabular-nums; font-size: .82rem; color: var(--fg);
-  letter-spacing: .02em; margin-left: 2px; min-width: 3.2em; }
+/* P3e-B3 Issue 04：读数变化 ⇒ punch-scale 弹跳一下。display 必须非 inline，transform
+   才吃得住（inline 元素的 transform 被规范忽略），故此处补 inline-block。 */
+.tier-num { display: inline-block; font-variant-numeric: tabular-nums; font-size: .82rem;
+  color: var(--fg); letter-spacing: .02em; margin-left: 2px; min-width: 3.2em; }
+/* 关键帧只动 transform（U2 合成器纪律，styles.test.js 有钉）；类由 ui.js prevTier
+   差分只挂一屏（下轮同值即不重建该类，无常驻），reduced-motion 直接不弹。 */
+@keyframes num-punch { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 100% { transform: scale(1); } }
+.tier-num.punch { animation: num-punch .4s ease; }
+@media (prefers-reduced-motion: reduce) { .tier-num.punch { animation: none; } }
 .tier-money .tier-num { color: var(--money); }
 .tier-energy.low .tier-num, .tier-fatigue.warn .tier-num, .tier-stress.warn .tier-num { color: var(--stress); }
 .act-cost { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
