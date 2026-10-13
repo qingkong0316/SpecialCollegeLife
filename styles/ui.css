@@ -199,11 +199,11 @@ button.title-new, button.title-skip, button.title-load { width: 100%; min-height
   background: rgba(255, 255, 255, .55); color: var(--fg); }
 button.title-new { background: var(--gold); color: #2b2417; font-weight: 700; }
 button.title-load:disabled { opacity: .45; }
-/* 常驻 HUD：时间头+档位条钉在顶部，滚动时常驻（§12.5 状态可读的「常驻」面） */
-.statusbar { position: sticky; top: 0; z-index: 30; background: var(--bg);
+/* U1 重叠修复：单个 .hud sticky 容器（旧 .statusbar+.tiers 双 sticky 靠 56px 魔数，
+   窄屏时间头换行即压档位条）。内层随正常流堆叠，永不互叠。 */
+.hud { position: sticky; top: 0; z-index: 30; background: var(--bg);
   margin: -12px -12px 0; padding: 12px 12px 8px;
   box-shadow: 0 3px 10px rgba(40, 40, 40, .09); }
-.tiers { position: sticky; top: 56px; z-index: 29; background: var(--bg); }
 
 /* ---- P3d W2c ADV 事件对白舞台：背景图+遮罩+立绘+玻璃对话框，夜段压暗 ---- */
 .scene { position: relative; overflow: hidden; border-radius: 14px; min-height: 42vh;
@@ -217,7 +217,10 @@ body.theme-dark .scene-bg { filter: brightness(.55) saturate(.85); }
 body.theme-dark .scene-veil { background: linear-gradient(180deg, rgba(10, 16, 26, .30) 0%, rgba(10, 16, 26, .62) 68%, rgba(10, 16, 26, .80) 100%); }
 .scene-portrait { position: absolute; right: 10px; bottom: 0; z-index: 2;
   max-height: 82%; max-width: 38%; object-fit: contain;
-  border-radius: 14px 14px 0 0; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .35)); }
+  border-radius: 14px 14px 0 0; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .35));
+  transition: max-height .3s ease, opacity .3s ease, transform .3s ease; }
+/* U1 重叠修复：选项出现时立绘缩小退后让位，不再与 choices 互压 */
+.scene.has-choices .scene-portrait { max-height: 46%; opacity: .82; transform: translateY(8px); }
 .scene-lines { position: relative; z-index: 3; min-height: 3.2em;
   background: rgba(250, 245, 235, .92); color: var(--fg); border-radius: 12px;
   border: 1px solid rgba(197, 164, 76, .5); padding: 10px 14px; font-size: 1rem; line-height: 1.6;
@@ -245,14 +248,15 @@ body.theme-dark .scene .choices button { background: rgba(22, 30, 44, .88); colo
   background: var(--panel-2); box-shadow: 0 0 0 1px rgba(43, 60, 74, .08); }
 .map-district { position: absolute; z-index: 2; border-radius: 12px;
   background: var(--panel); border: 1px dashed var(--off); }
-.district-label { position: absolute; top: 3px; left: 7px; font-size: .68rem;
+/* U1 重叠修复：分区标签移到框外上沿（落在分区间隙），不再压首行节点 */
+.district-label { position: absolute; top: -15px; left: 2px; font-size: .68rem;
   color: var(--muted); letter-spacing: .14em; }
 .map-locs { position: absolute; inset: 0; z-index: 3; }
 button.loc { position: absolute; transform: translate(-50%, -50%);
-  min-width: 0; min-height: 36px; padding: 3px 8px; font-size: .7rem; line-height: 1.25;
-  border-radius: 10px; border: 1px solid var(--off);
+  min-width: 0; min-height: 30px; padding: 2px 5px; font-size: .64rem; line-height: 1.2;
+  border-radius: 9px; border: 1px solid var(--off);
   background: var(--panel-2); color: var(--fg);
-  white-space: nowrap; max-width: 120px; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; max-width: 56px; overflow: hidden; text-overflow: ellipsis;
   box-shadow: 0 2px 6px rgba(20, 30, 44, .16); }
 button.loc.far { color: var(--muted); opacity: .55; }
 button.loc.here { border-color: var(--gold); background: var(--gold); color: var(--bg);
@@ -270,11 +274,13 @@ button.loc.here { border-color: var(--gold); background: var(--gold); color: var
   font-size: .62rem; line-height: 22px; text-align: center;
   border: 2px solid var(--gold); box-shadow: 0 3px 8px rgba(20, 30, 44, .4);
   transition: left .45s ease, top .45s ease; }
-.settle-flash { width: 100%; margin-top: 6px; padding: 8px 12px; border-radius: 12px;
-  background: var(--fg); color: var(--bg); box-shadow: 0 6px 16px rgba(20, 30, 44, .3);
+/* U1 重叠修复：结算浮条改 fixed 底部浮层，不再往 panelActs 硬插把行动钮顶出视口 */
+.settle-flash { position: fixed; left: 50%; bottom: 78px; transform: translateX(-50%);
+  width: min(92vw, 460px); padding: 10px 14px; border-radius: 12px; z-index: 35;
+  background: var(--fg); color: var(--bg); box-shadow: 0 8px 24px rgba(20, 30, 44, .4);
   animation: flash-in .5s ease; }
 .flash-line { margin: 2px 0; font-size: .86rem; letter-spacing: .04em; }
-@keyframes flash-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
+@keyframes flash-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { .map-avatar { transition: none; } .settle-flash { animation: none; } }
 
 /* ---- P3d W5b D2 收尾 ---- */

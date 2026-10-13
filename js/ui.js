@@ -141,7 +141,11 @@
         G.tutorial.write(TUT.LS_OFF); tutStep = null; render();
       }));
     }
-    [statusbar, barStats, tierBox, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox]
+    // U1 重叠修复：statusbar + 档位条合并进单个 .hud sticky 容器（旧 .tiers sticky top:56px
+    // 是宽屏魔数，窄屏时间头换行即压脸）——外层一次 sticky，内层随流，永不互叠。
+    var hud = el('div', 'hud');
+    hud.appendChild(statusbar); hud.appendChild(barStats); hud.appendChild(tierBox);
+    [hud, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox]
       .forEach(function (n) { app.appendChild(n); });
     var bars = {};
     ['energy', 'stress', 'money'].forEach(function (k) {
@@ -226,10 +230,14 @@
         if (!ok[i]) { b.disabled = true; b.textContent = ch.text + '（准备不足）'; }
         boxChoices.appendChild(b);
       });
+      if (boxChoices.children.length &&
+          (' ' + panelScene.className + ' ').indexOf(' has-choices ') < 0)
+        panelScene.className += ' has-choices';   // U1 立绘让位（假 DOM 无 classList，走 className）
     }
     function choose(ev, i) {
       var ch = ev.choices[i];
       clear(boxChoices);
+      panelScene.className = 'scene';   // U1：reply 播放期立绘回 full（去 has-choices）
       // P3d W3 结算浮条基线快照（含好感与情报数；数值藏原则下只做定性差分）
       var snap = { money: state.resources.money, energy: state.resources.energy,
                    fatigue: state.resources.fatigue, stress: state.attrs.stress,
@@ -834,7 +842,7 @@
       panelScene.className = 'scene' + (phase === 'scene' ? '' : ' off');
       btnNextLine.className = 'next-line' + (phase === 'scene' ? '' : ' off');
       btnAdvance.className = 'advance' + (phase === 'scene' ? ' off' : '');
-      if (phase !== 'scene') clear(boxChoices);
+      if (phase !== 'scene') clear(boxChoices);   // render 头已重建 panelScene.className（丢 has-choices）
       if (state.ended) { renderEnded(); }
       else {
         renderMap();

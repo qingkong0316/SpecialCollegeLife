@@ -931,8 +931,9 @@ test('P3d 素材管线：标题屏背景 url 落 assets/img/、HUD sticky 常驻
   assert.ok(jsSrc.indexOf("'../assets") < 0 && jsSrc.indexOf('"../assets') < 0,
     'ui.js 禁 ../ 前缀素材路径（文档基址下会跳出仓库）');
   assert.ok(!/assets[^'"\n]*(https?:)?\/\//.test(jsSrc), 'ui.js 素材路径禁协议外链');
-  assert.ok(/\.statusbar\s*\{[^}]*position: sticky/.test(cssSrc), '时间头 sticky 常驻');
-  assert.ok(/\.tiers\s*\{[^}]*position: sticky/.test(cssSrc), '档位条 sticky 常驻');
+  // U1 重叠修复：statusbar+tiers 双 sticky（56px 魔数）合并为单个 .hud sticky 容器
+  assert.ok(/\.hud\s*\{[^}]*position: sticky/.test(cssSrc), 'HUD 单容器 sticky 常驻');
+  assert.ok(!/\.tiers\s*\{[^}]*position: sticky/.test(cssSrc), '档位条不再各自 sticky（去魔数）');
   ['bg-campus-gate', 'bg-classroom', 'bg-cafeteria', 'bg-library-read', 'bg-dorm-inside',
    'bg-clubroom', 'bg-river-night', 'bg-field-dusk'].forEach(n =>
     assert.ok(fs.existsSync(path.join(H.ROOT, 'assets/img/bg', n + '.png')),
