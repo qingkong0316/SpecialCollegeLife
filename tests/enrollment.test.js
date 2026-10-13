@@ -71,21 +71,52 @@ test('category 契约钉：17 条可抢各带 category∈{major|lab|free} 且归
   Object.keys(byCat).forEach(k => assert.ok(byCat[k].length > 0, k + ' 组不得为空'));
 });
 
-test('排课契约：全条目 (day,slot) 两两无交集；无固定时段集合钉死；20 格满载（P3d 具名替换旧「21 格满载」钉——周末迁课后工作日 5×4=20 格恰满，mil 转网课）', () => {
-  // P3b 形制的 P3d 演进：5×4=20 格被 17 条有课次条目恰满占用（保底 5 条占 8 格 +
-  // 可抢 12 条占 12 格），seminar/art/writing/photo/ml/mil 六条无固定时段（空 meets 天然不撞）。
-  const seen = {};
+test('排课契约 V2b：工作日非黄金段 15 格、必修独占格、选修可并列（一时段一课）、6 门网课（具名反转旧「全条目两两无交集·20 格满载」钉——用户 2026-10-13「黄金段别给我排课 + 同一时段可多门选修但只能选一节」）', () => {
+  // V2b 形制：golden 恒空（自由时间），工作日早/中/晚 5×3=15 格铺满；必修各占独占格
+  // （不与任何课撞，否则该选修被必修永久挡死）；选修允许同格并列，玩家一时段只选一节。
+  const cellOwners = {};   // 'day-slot' -> [ids]
   const noCell = [];
+  const reqIds = G.data.courses.filter(c => c.required).map(c => c.id);
   G.data.courses.forEach(c => {
     if (!c.meets.length) { noCell.push(c.id); return; }
     c.meets.forEach(m => {
+      assert.ok(m.day <= 5, c.id + ' 违规周末排课 day' + m.day);
+      assert.notStrictEqual(m.slot, 'golden', c.id + ' 违规占用黄金段（V2b golden 禁排）');
       const k = m.day + '-' + m.slot;
-      assert.ok(!(k in seen), c.id + ' 与 ' + seen[k] + ' 撞段 ' + k);
-      seen[k] = c.id;
+      (cellOwners[k] = cellOwners[k] || []).push(c.id);
     });
   });
-  assert.strictEqual(Object.keys(seen).length, 20);
+  Object.keys(cellOwners).forEach(k => {
+    if (cellOwners[k].some(id => reqIds.indexOf(id) >= 0))
+      assert.strictEqual(cellOwners[k].length, 1, '必修独占格违例：' + k + ' = ' + cellOwners[k].join(','));
+  });
+  assert.strictEqual(Object.keys(cellOwners).length, 15, '工作日早/中/晚 15 格全铺满（golden 除外）');
   assert.deepStrictEqual(noCell.sort(), ['art', 'mil', 'ml', 'photo', 'seminar', 'writing']);
+  assert.ok(Object.keys(cellOwners).some(k => cellOwners[k].length === 2),
+    'V2b：至少一格并列两门选修（一时段一课模型生效前提）');
+});
+
+test('V2b timeConflicts 判据：同 (day,slot) 判撞、异段/网课不撞（一时段一课纯函数，零 rng）', () => {
+  assert.ok(G.enrollment.timeConflicts('cs', 'ds_w'), 'cs(2中)↔ds_w(2中) 同段应判撞');
+  assert.ok(G.enrollment.timeConflicts('history', 'comp'), 'history(5晚)↔comp(5晚) 同段应判撞');
+  assert.ok(!G.enrollment.timeConflicts('cs', 'eng'), 'cs(2中)↔eng(5中) 异段不撞');
+  assert.ok(!G.enrollment.timeConflicts('math', 'ml'), '有段课↔网课不撞');
+  assert.ok(!G.enrollment.timeConflicts('ml', 'writing'), '网课↔网课（皆空 meets）不撞');
+});
+
+test('V2b settle 冲突闸：同段全中签时按 pool 序只留首门、其余入 lost（零额外 rng）', () => {
+  const sb = H.makeContext();
+  ['data/config.js', 'data/courses.js', 'js/rng.js', 'js/state.js', 'js/enrollment.js']
+    .forEach(f => H.load(sb, f));
+  const Gx = sb.Game;
+  Gx.rng.create = function () { return { next: function () { return 0; } }; };  // 恒落 band 下界 ⇒ 全中签
+  const s = Gx.state.createInitialState(5);
+  s.enrollPool = ['cs', 'ds_w'];                    // 二者同落 2 中（cs 在 pool 序前）
+  const bets = { cs: 10, ds_w: 45 };                // normal 下界 10 / star 下界 45，皆过线全中签
+  const r = Gx.enrollment.settle(s, bets);
+  assert.ok(r.enrolled.indexOf('cs') >= 0, '2 中留 pool 序首门 cs');
+  assert.ok(r.enrolled.indexOf('ds_w') < 0, 'ds_w 与 cs 撞段被冲突闸剔除');
+  assert.ok(r.lost.indexOf('ds_w') >= 0, '冲突课 ds_w 移入 lost');
 });
 
 test('pool：10 门、恒含 3 star 且零保底 id、soft ≥1、缓存幂等、rngCounter 恰 +1', () => {
@@ -209,11 +240,11 @@ test('上限拒绝支可达钉（Fix-Ring R1 Important-1/2）：rng 下界 monke
   // 与其余测试不受污染）。构造同审查者例：池缓存强制为 3 star + 7 条高学分可抢条目
   // （pool() 首查即返缓存 ⇒ 抽样路径不经被 patch 的 rng），把 G.rng.create 换成恒返
   // next≡0 的工厂 ⇒ 中签线 line=floor(0×(b1-b0+1))+b0 恰落 band 下界（cold 5 / normal
-  // 10 / hot 15），bets 逐门取该下界恰值、注面恰 80 豆（≤ BEANS_TOTAL）⇒ 非 star 全中；
-  // star 三条本例不投注 = 未申请，故 lost 为空（Task2 R-P3b-γ 后 star 档 [45,65]，
-  // 旧「下界 61 > 上限 60 恒失」依据作废；本钉构造 ds_w/comp/dist 注 0，逐条复验无位移）。
-  // 中签学分和 history3+cs3+psycho2+econs2+ml2+ds_l3+eng2=17，保底 14 ⇒ 全表 31 >
-  // CREDITS_WINDOW[1]=30 ⇒ 顶破上限走上限拒绝支（审查 findings：此支为活路径，非「不可达」）。
+  // 10 / hot 15），bets 逐门取该下界恰值、注面 80 豆（≤ BEANS_TOTAL）⇒ 全中签。
+  // V2b 一时段一课：注面八字全取「同格不撞」课（history 5晚 / cs 2中 / psycho 2晚 /
+  // ds_l 4早 / ml·writing·seminar·photo 网课），无时段冲突故全留、lost 空。学分和
+  // 3+3+2+3+2+2+1+1=17，保底 14 ⇒ 全表 31 > CREDITS_WINDOW[1]=30 ⇒ 顶破上限走拒绝支
+  // （审查 findings：此支为活路径，非「不可达」；旧注面 econs/eng 与 psycho/cs 撞段被撤）。
   const sb = H.makeContext();
   ['data/config.js', 'data/courses.js', 'js/rng.js', 'js/state.js', 'js/enrollment.js']
     .forEach(f => H.load(sb, f));
@@ -226,8 +257,8 @@ test('上限拒绝支可达钉（Fix-Ring R1 Important-1/2）：rng 下界 monke
     return [rg.next(), rg.next(), rg.next()].join(','); };
   const isoBefore = isoSample();
   Gx.rng.create = function () { return { next: function () { return 0; } }; };  // 恒带下界
-  const forced = ['ds_w', 'comp', 'dist', 'history', 'cs', 'psycho', 'econs', 'ml', 'ds_l', 'eng'];
-  const bets = { history: 5, cs: 10, psycho: 10, econs: 15, ml: 15, ds_l: 15, eng: 10 };
+  const forced = ['history', 'cs', 'psycho', 'ml', 'ds_l', 'writing', 'seminar', 'photo'];
+  const bets = { history: 5, cs: 10, psycho: 10, ml: 15, ds_l: 15, writing: 15, seminar: 5, photo: 5 };
   assert.strictEqual(Object.keys(bets).reduce((n, id) => n + bets[id], 0), 80);   // ≤ BEANS_TOTAL
   const s = freshX(5);
   s.enrollPool = forced.slice();
@@ -235,7 +266,7 @@ test('上限拒绝支可达钉（Fix-Ring R1 Important-1/2）：rng 下界 monke
   assert.strictEqual(r.ok, false, '31 学分须顶破上限 30（审查 findings：此支为活路径，非不可达）');
   assert.ok(r.reasons.__credits && r.reasons.__credits.indexOf('31') >= 0,
     '__credits 文案须报实际学分和 31：' + JSON.stringify(r.reasons));
-  assert.deepStrictEqual(J(r.enrolled), ['history', 'cs', 'psycho', 'econs', 'ml', 'ds_l', 'eng']);
+  assert.deepStrictEqual(J(r.enrolled), ['history', 'cs', 'psycho', 'ml', 'ds_l', 'writing', 'seminar', 'photo']);
   assert.deepStrictEqual(J(r.lost), []);                 // star 未投注 ⇒ 不入 lost
   assert.deepStrictEqual(s.courses, []);                 // 整单拒绝：课程不落
   assert.strictEqual(s.enrolled, false);                 // 选课标记不落

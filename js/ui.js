@@ -17,6 +17,8 @@
     return 'free';
   }
   var DAY_CN = '一二三四五六七';
+  // 星期中文表：周日规范（V2 对齐 真实课表app 参考；顺带修 statusbar 旧把 day7 显示成「周七」）。
+  function dayCn(d) { return d === 7 ? '周日' : '周' + DAY_CN.charAt(d - 1); }
   // P3c D3 §12.5 呈现层常量（纯显示译名，零判据作用；引擎键契约不变）。
   // E1 字形改造（2026-10-13 晨用户拍板）：时钟/档位图标/表情脸一律 **CSS 画形**
   // （.clock/.tier-glyph/.cell 规则在 styles/ui.css）——JS 侧零 emoji、零格符字面，
@@ -71,6 +73,9 @@
     // P3d 单页选课（用户 2026-10-13 指令 #5，三步向导废止）：一屏=网格+过滤+课程行+
     // 总额/校验行+确认闸。草稿态 bets/drawers 留在 mount 闭包域（不落 state）。
     var catFilter = null, enrollSearch = '';   // V1 教务表格：类别筛选 + 课程名搜索框
+    // V2 独立课表视图（用户 2026-10-13 指令 #6 + 真实课表app 参考）：全屏浮层开关，
+    // 纯呈现态落 mount 闭包（同 themeOverride），零写 state/存档，不破 byte-stable 复放。
+    var tableOpen = false;
     // P3b Task2 抽屉态（mount 闭包域，每局重挂自然重置）：组头默认全展开（undefined=开）。
     var drawers = {};
     var timer = null, afterPlay = null, devEntries = [], devOpen = false, backlogOpen = false, devMsg = '';
@@ -128,11 +133,16 @@
     var devBtn = btn('toggle-dev', '结算明细', function () { devOpen = !devOpen; renderDev(); });
     var backlogBtn = btn('toggle-backlog', '回看', function () { backlogOpen = !backlogOpen; renderBacklog(); });
     var tutBox = el('div', 'tutorial off');   // D2 引导 overlay 容器（fixed，零布局位移）
+    var tableOverlay = el('div', 'timetable off');   // V2 独立课表浮层（fixed，同 tutBox 形制）
     panelScene.appendChild(sceneBg); panelScene.appendChild(sceneVeil);
     panelScene.appendChild(boxLines); panelScene.appendChild(btnNextLine);
     panelScene.appendChild(scenePortrait); panelScene.appendChild(boxChoices);
     settingsBar.appendChild(speedBtn); settingsBar.appendChild(themeBtn);
     settingsBar.appendChild(devBtn); settingsBar.appendChild(backlogBtn);
+    // V2：独立「我的课表」浮层开关（选课后有内容；enroll 相 renderTimetable 自动隐藏）
+    settingsBar.appendChild(btn('toggle-timetable', '我的课表', function () {
+      tableOpen = !tableOpen; renderTimetable();
+    }));
     // P3d W5b（用户指令 #2·D2 收尾）：引导管理升为正式设置面入口（dev 抽屉按钮保留并
     // 改名让位）。「不再看引导」写 off=永久静默；「重看引导」reset 回首启按当前相补位。
     if (TUT) {
@@ -145,7 +155,7 @@
     // 是宽屏魔数，窄屏时间头换行即压脸）——外层一次 sticky，内层随流，永不互叠。
     var hud = el('div', 'hud');
     hud.appendChild(statusbar); hud.appendChild(barStats); hud.appendChild(tierBox);
-    [hud, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox]
+    [hud, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox, tableOverlay]
       .forEach(function (n) { app.appendChild(n); });
     var bars = {};
     ['energy', 'stress', 'money'].forEach(function (k) {
@@ -292,8 +302,8 @@
     // 裸计数「段 n/504」保留在时间头尾（B3 冲突项，撤不撤待用户裁决，本波不擅自删）。
     function renderStatus() {
       clear(statusbar);
-      statusbar.appendChild(el('span', 'time-date', '第' + state.week + '周 · 周' +
-        DAY_CN.charAt(state.day - 1) + ' · ' + (SLOT_CN[slotName()] || slotName())));
+      statusbar.appendChild(el('span', 'time-date', '第' + state.week + '周 · ' +
+        dayCn(state.day) + ' · ' + (SLOT_CN[slotName()] || slotName())));
       var row = el('span', 'clocks');
       var cur = state.slot;
       G.clock.SLOTS.forEach(function (s, i) {
@@ -487,6 +497,37 @@
       });
       if (!any) panelActs.appendChild(el('p', 'hint', '该地点此段暂无可用行动——可直接推进，空着也是活。'));
     }
+    // V2 独立课表视图（仿手机课表 app：星期列 × 时段行 × 彩色块 课名@教室）。只读
+    // G.schedule.courseAt + state.day/slotName，零写 state、零抽样；周末恒空列如实呈现
+    // 「周末不排课」，当前段高亮。浮层开关 tableOpen 落 mount 域（同 themeOverride）。
+    function renderTimetable() {
+      clear(tableOverlay);
+      if (!tableOpen || phase === 'enroll') { tableOverlay.className = 'timetable off'; return; }
+      tableOverlay.className = 'timetable';
+      var head = el('div', 'tt-head');
+      head.appendChild(el('h2', 'tt-title', '我的课表'));
+      head.appendChild(btn('tt-close', '关闭', function () { tableOpen = false; renderTimetable(); }));
+      tableOverlay.appendChild(head);
+      var grid = el('div', 'tt-grid');
+      grid.appendChild(el('div', 'tt-corner', '节次'));
+      for (var d = 1; d <= 7; d++)
+        grid.appendChild(el('div', 'tt-day' + (d === state.day ? ' today' : ''), dayCn(d)));
+      G.clock.SLOTS.forEach(function (slot) {
+        grid.appendChild(el('div', 'tt-slot', SLOT_CN[slot] || slot));
+        for (var day = 1; day <= 7; day++) {
+          var cell = el('div', 'tt-cell' + (day === state.day && slot === slotName() ? ' now' : ''));
+          var co = G.schedule.courseAt(state, day, slot);
+          if (co) cell.appendChild(el('div', 'tt-block cat-' + CAT_COLOR(co),
+            co.name + '@' + (co.room || '待定')));
+          grid.appendChild(cell);
+        }
+      });
+      tableOverlay.appendChild(grid);
+      var n = G.schedule.weeklyClassSlots(state);
+      tableOverlay.appendChild(el('p', 'tt-note', n ?
+        '共 ' + n + ' 节固定课次 · 周末不排课。' :
+        '本学期暂无固定课次（多为以考试为中心的线上课）。'));
+    }
     // P3d 单页选课（用户 2026-10-13 指令 #5：D1 三步向导废止）——一屏=周网格（周一~周
     // 五）+类别过滤+课程行（课名/学分/热度/课次+投豆输入框）+总额与学分窗校验行+唯一
     // 确认闸。保底课不进列表只进网格；投豆**硬上限=事前钳制**（单门 BEAN_BET_MAX 与总额
@@ -518,6 +559,12 @@
       var g = G.enrollment.courseById(id).group;
       if (v > 0 && g) poolNow().forEach(function (other) {
         if (other !== id && G.enrollment.courseById(other).group === g && bets[other])
+          bets[other] = 0;
+      });
+      // V2b 一时段一课（用户 2026-10-13 指令）：投注某课前，清除与之同 (day,slot) 的他课投注
+      // （与互斥班次同款静默让位）——保证注面永不双开同一时段，settle 冲突闸为引擎侧防御。
+      if (v > 0) poolNow().forEach(function (other) {
+        if (other !== id && bets[other] && G.enrollment.timeConflicts(id, other))
           bets[other] = 0;
       });
       v = Math.max(0, Math.min(betCap(id), v));
@@ -572,7 +619,7 @@
     }
     function meetsCnOf(co) {   // 卡面课次中文表（P3d：周末迁课后恒周一~周五）
       var ms = (co.meets || []).map(function (m) {
-        return '周' + DAY_CN.charAt(m.day - 1) + (SLOT_CN[m.slot] || m.slot);
+        return dayCn(m.day) + (SLOT_CN[m.slot] || m.slot);
       });
       return ms.length ? ms.join('、') : '课次灵活';
     }
@@ -862,6 +909,7 @@
     function render() {
       devWarns.length = 0;
       renderStatus(); renderStats(); renderTiers(); renderSettings(); renderTheme();
+      renderTimetable();   // V2 独立课表浮层（tableOpen 关或 enroll 相即自隐，零布局位移）
       // 地图随段换光（§12.5）：lit-<段> 类挂地图容器，CSS filter/遮罩实现，不重画底图
       var lit = ' lit-' + slotName();
       if (phase === 'enroll') {

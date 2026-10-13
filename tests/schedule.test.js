@@ -19,15 +19,17 @@ test('schedule: courseAt 命中课表落点', () => {
   assert.strictEqual(c.Game.schedule.courseAt(s, 1, 'midday'), undefined);
 });
 
-test('schedule: P3d golden 双向钉——无迁课五门时 golden 恒空；含 pe/ideolog 时对应工作日黄金段真被占（具名替换旧「golden 恒不被课占·总纲 §2.1」钉——用户 2026-10-13 指令周末不排课推翻禁排口径）', () => {
+test('schedule: V2b golden 恒不被课占（具名反转 P3d「pe/ideolog 占黄金段」钉——用户 2026-10-13「黄金段别给我排课」恢复 §2.1 禁排；体育归周一中、思政归周一晚）', () => {
   const c = loadGame();
   const s = pick(c, ['math','phys','lab','elec']);
   [1,2,3,4,5,6,7].forEach(d =>
     assert.strictEqual(c.Game.schedule.isOccupiedByCourse(s, d, 'golden'), false));
-  const s2 = pick(c, ['pe','ideolog']);
-  assert.strictEqual(c.Game.schedule.isOccupiedByCourse(s2, 1, 'golden'), true, 'pe=周一黄金');
-  assert.strictEqual(c.Game.schedule.isOccupiedByCourse(s2, 2, 'golden'), true, 'ideolog=周二黄金');
-  assert.strictEqual(c.Game.schedule.courseAt(s2, 1, 'golden').id, 'pe');
+  const s2 = pick(c, ['pe','ideolog']);   // 归位后仍不得占黄金段
+  [1,2,3,4,5,6,7].forEach(d =>
+    assert.strictEqual(c.Game.schedule.isOccupiedByCourse(s2, d, 'golden'), false,
+      'V2b：golden 恒空（含体育/思政），day' + d));
+  assert.strictEqual(c.Game.schedule.courseAt(s2, 1, 'midday').id, 'pe', '体育=周一中');
+  assert.strictEqual(c.Game.schedule.courseAt(s2, 1, 'evening_class').id, 'ideolog', '思政=周一晚');
 });
 
 test('schedule: weeklyClassSlots 累加 meets 段数', () => {

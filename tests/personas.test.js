@@ -79,16 +79,19 @@ Object.keys(PERSONAS).forEach(function (key) {
   });
 });
 
-test('P3d 黄金段课语义：仅迁课五门可记 golden class；旧 persona 课表（无五门）golden 恒零 class（具名替换旧「golden 段从不记 class」钉——总纲 §2.1 禁排口径被用户 2026-10-13 指令推翻）', () => {
+test('V2b 黄金段课语义：golden 段从不记 class（具名反转 P3d「pe/ideolog 记 golden class」钉——用户 2026-10-13「黄金段别给我排课」恢复 §2.1 禁排，golden 恒为自由时间；体育/思政归中/晚仍记 class）', () => {
   const c = loadGame();
   const s = c.Game.main.runPersona(1, persona(c,
     { courses: ['math','phys','cs','eng','lab','elec','seminar','art'], study: 0, work: 0, rest: 0 }));
   s.history.forEach(h => { if (h.s === 'golden') assert.notStrictEqual(h.category, 'class'); });
-  // 正向面：pe（周一黄金）/ideolog（周二黄金）在课表时，golden 段真记 class 且扣精力
+  // pe（周一中）/ideolog（周一晚）在课表时仍记 class，但黄金段永不记 class
   const s2 = c.Game.main.runPersona(1, persona(c,
     { courses: ['pe','ideolog'], study: 0, work: 0, rest: 0 }));
-  const goldenClass = s2.history.filter(h => h.s === 'golden' && h.category === 'class');
-  assert.ok(goldenClass.length >= 2 * 18, 'pe+ideolog 每周两枚黄金段出勤，18 周应 ≥36：' + goldenClass.length);
+  s2.history.forEach(h => { if (h.s === 'golden')
+    assert.notStrictEqual(h.category, 'class', 'V2b：golden 段恒不记 class（体育/思政已迁中/晚）'); });
+  const nonGoldenClass = s2.history.filter(h => h.s !== 'golden' && h.category === 'class');
+  assert.ok(nonGoldenClass.length >= 2 * 18,
+    'pe(周一中)+ideolog(周一晚) 每周两枚出勤，18 周应 ≥36：' + nonGoldenClass.length);
 });
 
 test('有效黄金段公式: 126×(1−侵占率) ≈ 50/88/113（总纲 §3.6.1）', () => {

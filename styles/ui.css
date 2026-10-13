@@ -327,3 +327,24 @@ button.act .act-cost, .actions button .act-cost { display: inline; }
   .enroll-row { grid-template-columns: 1fr auto; row-gap: 2px; }
   .enroll-row .c-teacher, .enroll-row .c-pop { display: none; }
 }
+
+/* ---- V2 独立课表浮层（仿 真实课表app.jpg：星期列 × 时段行 × 彩色块 课名@教室）----
+   全屏 fixed 浮层，同 tutBox 形制零布局位移；配色全走 token，theme-dark 自动反转。 */
+.timetable { position: fixed; inset: 0; z-index: 45; overflow-y: auto;
+  background: var(--bg); color: var(--fg); padding: 12px 10px 28px; }
+.tt-head { display: flex; align-items: center; gap: 8px; max-width: 720px; margin: 0 auto 10px; }
+.tt-title { font-size: 1.25rem; margin: 0; flex: 1; text-align: center; color: var(--fg); }
+button.tt-close { flex: 0 0 auto; min-width: 44px; background: var(--panel);
+  border: 1.5px solid var(--muted); color: var(--fg); }
+.tt-grid { display: grid; grid-template-columns: 3.4em repeat(7, 1fr); gap: 3px;
+  max-width: 720px; margin: 0 auto; }
+.tt-corner, .tt-day { font-size: .78rem; font-weight: 600; text-align: center;
+  color: var(--muted); padding: 4px 0; }
+.tt-day.today { color: var(--accent); }
+.tt-slot { font-size: .68rem; color: var(--muted); display: flex; align-items: flex-start;
+  justify-content: center; padding-top: 6px; }
+.tt-cell { min-height: 60px; border: 1px solid var(--off); border-radius: 6px; padding: 2px; }
+.tt-cell.now { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tt-block { height: 100%; border-radius: 4px; padding: 4px 3px; font-size: .66rem;
+  line-height: 1.28; color: var(--fg); word-break: break-all; overflow: hidden; }
+.tt-note { max-width: 720px; margin: 12px auto 0; text-align: center; color: var(--muted); font-size: .82rem; }

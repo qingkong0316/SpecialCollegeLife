@@ -355,6 +355,27 @@ test('P3d 换投互斥班次：cs 满 60 后直改投 csadv 60 ⇒ 全额生效�
   assert.ok(totalText(ui).indexOf('已投 60/100') >= 0, totalText(ui));
 });
 
+test('V2b 一时段一课 UI：投注一门后，与之同段冲突（且非互斥班次）的他门投注自动清零', () => {
+  for (let seed = 0; seed < 40; seed++) {
+    const { c, doc: ui, api } = mountUI({ seed });
+    const pool = c.Game.enrollment.pool(api.state);
+    let pair = null;
+    for (let i = 0; i < pool.length && !pair; i++)
+      for (let j = i + 1; j < pool.length; j++) {
+        const ga = c.Game.enrollment.courseById(pool[i]).group, gb = c.Game.enrollment.courseById(pool[j]).group;
+        if (c.Game.enrollment.timeConflicts(pool[i], pool[j]) && ga !== gb) { pair = [pool[i], pool[j]]; break; }
+      }
+    if (!pair) continue;
+    setBet(ui, c, pair[0], 30);
+    setBet(ui, c, pair[1], 20);
+    assert.strictEqual(betOf(ui, c, pair[0]), 0,
+      `seed${seed} 时段冲突：${pair[0]} 应被后投的 ${pair[1]} 清零（一时段一课）`);
+    assert.strictEqual(betOf(ui, c, pair[1]), 20, '后投注者保留其豆');
+    return;
+  }
+  assert.fail('40 seed 内未找到同段冲突且非互斥组的池内课程对（排课数据异常）');
+});
+
 test('P3d 网格叠格：投注课即在周网格标「·暂」并挂 wg-bet，撤投即复原（具名补回旧 D1 确认页钉语义）', () => {
   const { c, doc: ui } = mountUI({ seed: 3 });
   const rows = c.Game.enrollment.pool(c.Game.ui.state);
@@ -1024,6 +1045,41 @@ test('D2 重看引导：dev 抽屉 reset 回首启并按当前相补位（区别
   assert.strictEqual(c.localStorage._dump['ucls:tutorial'], '4',
     'done 玩家重点重看：plan 相补位自步 4');
   assert.ok(dom.findNode(ui, '一天四段，先把今天想做什么定下来。'), '重看应即弹步 4');
+});
+
+// ---- V2 独立课表浮层（仿手机课表 app：星期列 × 时段行 × 彩色块 课名@教室）----
+test('V2 我的课表：默认关→设置条钮开浮层（列头周一~周日·行头四段·彩色块 课名@教室）→关闭清屏', () => {
+  const { c, doc: ui } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], tut: 'done' });
+  assert.ok(!dom.findNode(ui, '高等数学@'), 'V2：未开浮层时课表面不渲染（默认关）');
+  dom.findButton(ui, '我的课表').click();
+  const dayLabels = ui.descendants().filter(n => (' ' + n.className + ' ').indexOf(' tt-day ') >= 0)
+    .map(n => n._text);
+  assert.deepStrictEqual(dayLabels, ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+    '课表列头=周一~周日（周末列在场且恒空=如实呈现不排课）');
+  const slotLabels = ui.descendants().filter(n => n.className === 'tt-slot').map(n => n._text);
+  assert.deepStrictEqual(slotLabels, ['早段', '中段', '晚课段', '黄金段'], '课表行头=四时段');
+  const blocks = ui.descendants().filter(n => (' ' + n.className + ' ').indexOf(' tt-block ') >= 0);
+  assert.strictEqual(blocks.length, 3, '课表块数=固定课次数（数学 2 节 + 英语 1 节）');
+  assert.ok(dom.findNode(ui, '高等数学@文史楼215'), '块文案=课名@教室');
+  assert.ok(dom.findNode(ui, '大学英语@文史楼108'), '块文案=课名@教室');
+  assert.ok(blocks.every(b => /cat-(major|lab|free|req)/.test(b.className)),
+    '彩色块复用类别色 token（cat-*），theme-dark 自动反转');
+  dom.findButton(ui, '关闭').click();
+  assert.ok(!dom.findNode(ui, '高等数学@'), '关闭后浮层清空');
+});
+
+test('V2 周末不排课 & 当前段唯一高亮：周六/日列零块、now 单元格恰 1', () => {
+  const { c, doc: ui } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], tut: 'done' });
+  dom.findButton(ui, '我的课表').click();
+  const cells = ui.descendants().filter(n => (' ' + n.className + ' ').indexOf(' tt-cell ') >= 0);
+  assert.strictEqual(cells.length, 28, '网格单元=4 段 × 7 天');
+  let weekendBlocks = 0;
+  cells.forEach((cell, i) => {
+    if (i % 7 >= 5 && cell.children.some(ch => ch.className.indexOf('tt-block') >= 0)) weekendBlocks++;
+  });
+  assert.strictEqual(weekendBlocks, 0, 'V2：周末列（六/日）恒零课块（P3d 周末不排课钉）');
+  const now = cells.filter(n => (' ' + n.className + ' ').indexOf(' now ') >= 0);
+  assert.strictEqual(now.length, 1, '当前段单元格唯一高亮（state.day × slotName 命中）');
 });
 
 module.exports = { cases };

@@ -23,6 +23,16 @@
     function requiredCourses() {
       return G.data.courses.filter(function (c) { return c.required === true; });
     }
+    // V2b 一时段一课（用户 2026-10-13 指令：同 (day,slot) 只能持一门课）。纯函数、零 rng。
+    function meetsKeys(id) {
+      var co = courseById(id);
+      return (co && co.meets || []).map(function (m) { return m.day + '-' + m.slot; });
+    }
+    function timeConflicts(a, b) {
+      var set = {};
+      meetsKeys(a).forEach(function (k) { set[k] = 1; });
+      return meetsKeys(b).some(function (k) { return set[k]; });
+    }
     function pool(state) {
       if (state.enrollPool && state.enrollPool.length) return state.enrollPool;
       var next = G.rng.create((state.seed + state.rngCounter) >>> 0).next;
@@ -83,6 +93,15 @@
       enrolled = enrolled.filter(function (id) {
         var g = courseById(id).group;
         if (g && keeperByGroup[g] !== id) { lost.push(id); return false; }
+        return true;
+      });
+      // V2b 一时段一课裁决（零额外 rng）：UI 投注面已挡冲突，此为引擎防御闸——同 (day,slot)
+      // 多课（含抽签全中签的极端注面）按 pool 序只留首门，其余移入 lost。
+      var seenSlot = {};
+      enrolled = enrolled.filter(function (id) {
+        var keys = meetsKeys(id);
+        if (keys.some(function (k) { return seenSlot[k]; })) { lost.push(id); return false; }
+        keys.forEach(function (k) { seenSlot[k] = 1; });
         return true;
       });
       // R-P3b-1 学分窗全表口径：保底学分和前置计入（保底 14 ≥ 下限 ⇒ 空投注/全失均过窗，
@@ -169,7 +188,8 @@
     }
     G.enrollment = { pool: pool, settle: settle, courseById: courseById,
                      requiredCourses: requiredCourses, creditsOf: creditsOf,
-                     canDrop: canDrop, dropCourse: dropCourse, inDropWindow: inDropWindow };
+                     canDrop: canDrop, dropCourse: dropCourse, inDropWindow: inDropWindow,
+                     meetsKeys: meetsKeys, timeConflicts: timeConflicts };
   }
   root.Game = root.Game || {};
   boot();

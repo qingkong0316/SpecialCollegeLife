@@ -13,14 +13,17 @@
   //  · star 改挂专业课（ds_w/comp/dist 三条恒定；econs/writing 降 hot）。
   //  · category 三值 major|lab|free，仅可抢条目携带（保底组判据是 required===true）；
   //    分组文案见 js/ui.js 的组名常量（引擎/内容分离，分类归数据面）。
-  // P3d 变更（用户 2026-10-13 指令「周末不要给我安排课」）：
-  //  · 周末零课：day6/day7 全部迁出——pe→1金、ideolog→2金、history→3金、ds_l→4金、
-  //    dist→5金；mil 转 meets:[]（网课形制，同 water 五条）。
-  //  · 「golden 绝不排课」旧总纲口径就此作废（在场指令优先）；工作日 5×4=20 格全被
-  //    课表占满是「全中签」上界——保底 5 条有课次（math/phys/stats 各 2 + ideolog/pe
-  //    各 1）实占 8 格，玩家自由段=周末 8 格+工作日未中签余格。
-  // 排课容量：有固定课次条目 17 门恰满占 20 格；meets:[] 6 门
-  // （seminar/art/writing/photo/ml/mil）。文件序即 requiredCourses() 输出序不变。
+  // P3d 变更（用户 2026-10-13 指令「周末不要给我安排课」）：周末零课，day6/day7 全迁出。
+  // V2b 变更（用户 2026-10-13 指令「黄金段别给我排课 + 同一时段只能选一节课」）：
+  //  · 黄金段恒空——总纲 §2.1「golden 不排课」口径恢复：golden 是玩家自由时间，任何课不占。
+  //  · 5 门原黄金段课按类型归位：思政→1晚、体育→1中（必修独占格）；李班→4早、分布式→5中、
+  //    历史→5晚（专业/公共选修，与并列课同段二选一）。
+  //  · 并列择一（同段两门·玩家只能选一节）：4早 csadv|ds_l、2中 cs|ds_w、5中 eng|dist、
+  //    2晚 econs|psycho、5晚 history|comp；lab/elec 拆单列于 3晚/4晚（不与必修撞格）。
+  //  · 新模型「一时段一课」：同 (day,slot) 可并列多门选修，但玩家只能选其中一节——UI 投注
+  //    互斥（applyBet）+ 引擎冲突闸（enrollment.settle / timeConflicts）双保险，零额外 rng。
+  // 排课容量：工作日 5×3=15 格（早/中/晚），必修独占 8 格，12 门选修铺余 7 格（5 格各并列 2 门）；
+  // meets:[] 6 门（seminar/art/writing/photo/ml/mil）。文件序即 requiredCourses() 输出序不变。
   root.Game.data.courses = [
     { id: 'math', room: '文史楼215',  name: '高等数学',   credits: 4, hardness: 'hard',   gpaCap: 96,
       meets: [{day:1,slot:'morning'},{day:3,slot:'morning'}],
@@ -33,22 +36,22 @@
       popularity: 'cold', reviewNeed: {mid:3, final:6}, subjectGag: ['转动惯量', '麦克斯韦方程组'],
       required: true },
     { id: 'cs', room: '田家炳B502',    name: '程序设计',   credits: 3, hardness: 'normal', gpaCap: 92,
-      meets: [{day:1,slot:'midday'}],
+      meets: [{day:2,slot:'midday'}],
       energyCost: 9, fatigueWeek: 1, teacher: '刘知远',     rollcallTendency: 'mid',
       popularity: 'normal', reviewNeed: {mid:2, final:4}, subjectGag: ['指针越界', '递归爆栈'],
       category: 'major', group: 'cs' },
     { id: 'eng', room: '文史楼108',   name: '大学英语',   credits: 2, hardness: 'normal', gpaCap: 92,
-      meets: [{day:2,slot:'midday'}],
+      meets: [{day:5,slot:'midday'}],
       energyCost: 9, fatigueWeek: 1, teacher: '张启文',     rollcallTendency: 'mid',
       popularity: 'normal', reviewNeed: {mid:2, final:4}, subjectGag: ['视译长难句', '单词拼写'],
       category: 'free' },
     { id: 'lab', room: '理科大楼实验1',   name: '物理实验',   credits: 1, hardness: 'lab',    gpaCap: 90,
-      meets: [{day:5,slot:'evening_class'}],
+      meets: [{day:3,slot:'evening_class'}],
       energyCost: 10, fatigueWeek: 2, teacher: '孙梦洁',     rollcallTendency: 'high',
       popularity: 'normal', reviewNeed: {mid:2, final:5}, subjectGag: ['示波器纹路', '数据处理'],
       category: 'lab' },
     { id: 'elec', room: '理科大楼实验3',  name: '电路实验',   credits: 1, hardness: 'lab',    gpaCap: 90,
-      meets: [{day:3,slot:'evening_class'}],
+      meets: [{day:4,slot:'evening_class'}],
       energyCost: 10, fatigueWeek: 2, teacher: '赵长林',     rollcallTendency: 'high',
       popularity: 'cold', reviewNeed: {mid:2, final:5}, subjectGag: ['基尔霍夫方程', '面包板接线'],
       category: 'lab' },
@@ -73,7 +76,7 @@
       popularity: 'normal', reviewNeed: {mid:2, final:4}, subjectGag: ['巴甫洛夫的狗', '短期记忆容量'],
       category: 'free' },
     { id: 'econs', room: '文科大楼401', name: '经济学原理', credits: 2, hardness: 'normal', gpaCap: 92,
-      meets: [{day:1,slot:'evening_class'}],
+      meets: [{day:2,slot:'evening_class'}],
       energyCost: 9, fatigueWeek: 1, teacher: '何俊',       rollcallTendency: 'mid',
       popularity: 'hot', reviewNeed: {mid:2, final:4}, subjectGag: ['机会成本', '弹性曲线'],
       category: 'free' },
@@ -88,18 +91,18 @@
       popularity: 'cold', reviewNeed: {mid:0, final:1}, subjectGag: ['曝光三要素'],
       category: 'free' },
     { id: 'history', room: '文史楼301', name: '中国近代史', credits: 3, hardness: 'normal', gpaCap: 92,
-      meets: [{day:3,slot:'golden'}],                          // P3d：用户令周末不排课，六门周末课迁入工作日黄金段/转线上
+      meets: [{day:5,slot:'evening_class'}],                          // V2b：历史归晚间（用户 2026-10-13「思政历史全安排在晚上」），黄金段腾空
       energyCost: 9, fatigueWeek: 1, teacher: '邓宁',       rollcallTendency: 'mid',
       popularity: 'cold', reviewNeed: {mid:2, final:4}, subjectGag: ['时间线默写'],
       category: 'free' },
     // ---- P3b 新增 9 条（保底 3 + 可抢 6），表序追加，不动既有条目位置 ----
     { id: 'ideolog', room: '文科大楼201', name: '思想政治', credits: 2, hardness: 'normal', gpaCap: 92,
-      meets: [{day:2,slot:'golden'}],                          // P3d：周末迁周二黄金段
+      meets: [{day:1,slot:'evening_class'}],                          // V2b：思政归晚间独占格（econs 让至 2 晚）
       energyCost: 9, fatigueWeek: 1, teacher: '冯楠',       rollcallTendency: 'high',
       popularity: 'cold', reviewNeed: {mid:2, final:4}, subjectGag: ['名词解释默写'],
       required: true },
     { id: 'pe', room: '体育馆',    name: '体育',       credits: 1, hardness: 'soft',   gpaCap: 88,
-      meets: [{day:1,slot:'golden'}],                          // P3d：体育挪周一黄金段（晚间运动队形制）
+      meets: [{day:1,slot:'midday'}],                          // V2b：体育归下午（用户「体育安排在下午」），cs 让至 2 中
       energyCost: 5,  fatigueWeek: 0, teacher: '郑国强',     rollcallTendency: 'high',
       popularity: 'cold', reviewNeed: {mid:0, final:1}, subjectGag: ['体能测试'],
       required: true },
@@ -114,22 +117,22 @@
       popularity: 'normal', reviewNeed: {mid:2, final:4}, subjectGag: ['内存泄漏定位', '模板元编程'],
       category: 'major', group: 'cs' },
     { id: 'ds_w', room: '理科大楼B201',  name: '数据结构（王教授班）', credits: 3, hardness: 'hard', gpaCap: 96,
-      meets: [{day:5,slot:'midday'}],
+      meets: [{day:2,slot:'midday'}],
       energyCost: 14, fatigueWeek: 3, teacher: '王厚霖',     rollcallTendency: 'high',
       popularity: 'star', reviewNeed: {mid:3, final:6}, subjectGag: ['红黑树旋转', '图的存储'],
       category: 'major', group: 'ds' },
     { id: 'ds_l', room: '理科大楼B205',  name: '数据结构（李副教授班）', credits: 3, hardness: 'hard', gpaCap: 92,
-      meets: [{day:4,slot:'golden'}],                          // P3d：李班保留夜课形制，周六晚→周四黄金段
+      meets: [{day:4,slot:'morning'}],                          // V2b：李班归上午（专业），与 csadv 同时段（一时段一课·二选一）
       energyCost: 14, fatigueWeek: 3, teacher: '李慕光',     rollcallTendency: 'mid',
       popularity: 'hot', reviewNeed: {mid:3, final:6}, subjectGag: ['红黑树旋转', '图的存储'],
       category: 'major', group: 'ds' },
     { id: 'comp', room: '田家炳A404',  name: '编译原理',   credits: 3, hardness: 'hard',   gpaCap: 96,
-      meets: [{day:4,slot:'evening_class'}],                   // P3b：4晚课由 seminar 让位（seminar 转无固定排段）
+      meets: [{day:5,slot:'evening_class'}],                   // V2b：编译归 5 晚（与 history 并列·二选一）
       energyCost: 14, fatigueWeek: 3, teacher: '程一鸣',     rollcallTendency: 'high',
       popularity: 'star', reviewNeed: {mid:3, final:6}, subjectGag: ['语法分析表', '寄存器分配'],
       category: 'major' },
     { id: 'dist', room: '理科大楼B310',  name: '分布式系统', credits: 3, hardness: 'hard',   gpaCap: 96,
-      meets: [{day:5,slot:'golden'}],                          // P3d：周日晚课迁周五黄金段（writing 保持无固定排段不再回迁）
+      meets: [{day:5,slot:'midday'}],                          // V2b：分布式归下午（专业），与 ds_w 同时段（一时段一课·二选一）
       energyCost: 14, fatigueWeek: 3, teacher: '唐浩',       rollcallTendency: 'mid',
       popularity: 'star', reviewNeed: {mid:3, final:6}, subjectGag: ['一致性哈希', '拜占庭将军'],
       category: 'major' },
