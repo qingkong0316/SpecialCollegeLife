@@ -86,6 +86,13 @@ button {
   background: var(--panel-2); cursor: pointer; text-align: left;
 }
 button:disabled { opacity: .45; cursor: not-allowed; }
+/* P3e-B Issue 06：全站按钮四态基线（派生类只覆写差异，未覆写的属性自动继承本组）。
+   :active 走 transform（合成器属性，不逐帧重绘阴影），:hover 只做描边/底色切换；
+   :focus-visible 键鼠可达性描边；:disabled:hover 把 hover 视觉收回，避免灰钮「像能点」。 */
+button:hover { border-color: var(--accent); background: var(--panel); }
+button:active { transform: translateY(1px) scale(.98); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled:hover { border-color: var(--off); background: var(--panel-2); }
 button.choice { background: var(--panel); border-color: var(--accent); }
 button.next-line { background: transparent; border-style: dashed; text-align: center; }
 button.advance { background: var(--accent); color: var(--on-accent); font-weight: 600; text-align: center; }

@@ -114,4 +114,11 @@ test('styles: backdrop-filter 只允许出现在 @media (hover:hover) 内(Issue 
     '桌面 blur 不得靠「全删声明」绕过本钉，title-card/loc-modal 两处须仍在场，实得 ' + hits.length);
 });
 
+test('styles: 按钮四态在场——hover/active/focus-visible(Issue 06)', () => {
+  const css = read('styles/ui.css');
+  assert.ok(/button:hover/.test(css), '缺 button:hover');
+  assert.ok(/button:active/.test(css), '缺 button:active');
+  assert.ok(/button:focus-visible/.test(css), '缺 button:focus-visible');
+});
+
 module.exports = { cases };
