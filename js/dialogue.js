@@ -3,7 +3,7 @@
   'use strict';
   var sess = null;   // { lines, li, pos, speed, instant, finished, paused }
   var log = [];      // 会话级回看缓冲
-  var PAUSE = '，。！？、；：';  // 句读:吐完后空转一拍,节奏去机械感
+  var PAUSE = '，。！？、；：,.!?;:';  // 句读:吐完后空转一拍,节奏去机械感(全角+半角双覆盖)
 
   function backlogMax() { return root.Game.data.config.BACKLOG_MAX; }
 

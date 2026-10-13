@@ -102,4 +102,27 @@ test('dialogue: 吐完句读后停一拍再续(Issue 11,单次暂停不死锁)',
   assert.strictEqual(c.Game.dialogue.current().revealed, 4, '停完一拍应恢复推进');
 });
 
+test('dialogue: 半角逗号同样停一拍(Issue 11 扩集)', () => {
+  const c = loadGame();
+  c.Game.dialogue.start(['a,b'], { speed: 1 }); // 0a 1, 2b
+  c.Game.dialogue.tick(); // pos1 a
+  c.Game.dialogue.tick(); // pos2 ','(半角逗号,置 paused)
+  assert.strictEqual(c.Game.dialogue.current().revealed, 2);
+  c.Game.dialogue.tick(); // paused 空转
+  assert.strictEqual(c.Game.dialogue.current().revealed, 2, '半角逗号应同样触发停拍');
+  c.Game.dialogue.tick(); // 续 pos3 b
+  assert.strictEqual(c.Game.dialogue.current().revealed, 3);
+});
+
+test('dialogue: 含半角标点串不死锁,最终放完 done', () => {
+  const c = loadGame();
+  c.Game.dialogue.start(['周一,周二.周三!'], { speed: 1 });
+  let guard = 0;
+  while (!c.Game.dialogue.done() && guard++ < 500) {
+    c.Game.dialogue.advance();   // 走 advance 路径直接放完(打字机 tick 已在上一钉验)
+  }
+  assert.ok(c.Game.dialogue.done(), '应能放完不死锁');
+  assert.ok(guard < 10, '应在合理拍数内放完,无卡死');
+});
+
 module.exports = { cases };
