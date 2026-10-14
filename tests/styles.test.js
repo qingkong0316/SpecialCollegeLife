@@ -204,4 +204,13 @@ test('styles: 反相配对 token(--energy-inv/--stress-inv) 对同块 --fg 的�
   });
 });
 
+test('styles: P3f-W4 过渡关键帧在场（相位上浮 + 立绘/浮层/头像入场）', () => {
+  const css = read('styles/ui.css');
+  assert.ok(/@keyframes panel-fade\s*\{[^}]*transform/.test(css),
+    'panel-fade 应含 transform（相位转场上浮，非纯 opacity）');
+  ['portrait-in', 'overlay-in', 'avatar-bob'].forEach(k =>
+    assert.ok(css.indexOf('@keyframes ' + k) >= 0, '缺 @keyframes ' + k));
+  assert.ok(/\.map-avatar\.moving\s*\{[^}]*animation/.test(css), '头像 .moving 应挂 animation（行走起伏）');
+});
+
 module.exports = { cases };

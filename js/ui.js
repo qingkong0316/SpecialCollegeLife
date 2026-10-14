@@ -538,7 +538,14 @@
         mapLocRow.appendChild(b);
       });
       var me = pos[state.location] || { x: 5, y: 90 };
-      mapAvatar.style.left = me.x + '%'; mapAvatar.style.top = (me.y - 6) + '%';
+      // P3f-W4 头像移动：位置变化时挂 .moving 触发一次行走起伏（transform 关键帧），
+      // 520ms 后摘除。root.setTimeout 守卫——假 DOM/复放测试无计时器面，类留否皆无副作用。
+      var ax = me.x + '%', ay = (me.y - 6) + '%';
+      if (mapAvatar.style.left !== ax || mapAvatar.style.top !== ay) {
+        mapAvatar.className = 'map-avatar moving';
+        if (root.setTimeout) root.setTimeout(function () { mapAvatar.className = 'map-avatar'; }, 520);
+      }
+      mapAvatar.style.left = ax; mapAvatar.style.top = ay;
     }
     // W-A 地点详情弹窗：场景图(LOC_BG)+分区+可干什么(actionsAt)+有谁出没(npc 出没表含此地的名字)。
     // 只读现成数据，零写 state、零抽样；「前往」钮才改 state.location（等价玩家自己移动）。
