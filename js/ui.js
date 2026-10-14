@@ -348,6 +348,23 @@
       render();
     }
 
+    // ---- P3f-W3 抵达旁白 ----
+    // 移动到某地点即全屏播放该地点「当前时段」的氛围描述（复用 scene 相 + paintStage(null)
+    // + playNode 对白机，零新建机制）。确定性按 (locId, slot) 取，绝不走 rng；唯一 state 写
+    // 是既有的玩家移动本身（state.location），故同种子状态流逐字节不变、复放不破。无旁白则退回裸移动。
+    function arrivalLines(locId, slot) {
+      var t = G.data.locNarration && G.data.locNarration[locId];
+      return (t && t[slot]) || null;
+    }
+    function arriveAt(locId) {
+      state.location = locId; state.pendingAction = null; locModalId = null;
+      var lines = arrivalLines(locId, slotName());
+      if (!lines || !lines.length) { render(); return; }
+      phase = 'scene'; render(); clear(boxChoices);
+      paintStage(null);
+      playNode(lines, false, function () { phase = 'plan'; render(); });
+    }
+
     // ---- 五段渲染 ----
     // D3 时间头（§12.5「第X周 · 月日 · 段名 + 一排 4 个时钟图标」）：段名走 SLOT_CN，
     // 时钟用系统字体栈的表盘字符（零外链，file:// 离线不破）；已过灰/当前亮/未至淡。
@@ -562,7 +579,7 @@
       else {
         var reach = G.map.isReachable(state, locModalId, slotName());
         var go = btn('loc-card-go', reach ? '前往这里' : '此时段去不了', function () {
-          state.location = locModalId; state.pendingAction = null; locModalId = null; render();
+          arriveAt(locModalId);
         });
         if (!reach) go.disabled = true;
         foot.appendChild(go);
@@ -606,7 +623,7 @@
       wrap.appendChild(el('span', 'advice-tag', tag));
       wrap.appendChild(el('span', 'advice-text', text));
       if (go) wrap.appendChild(btn('advice-go', go.label, function () {
-        state.location = go.loc; state.pendingAction = null; render();
+        arriveAt(go.loc);
       }));
       return wrap;
     }
@@ -1220,7 +1237,9 @@
 
     // 测试注入口（假 DOM 走查专用）：直落一个场景的选项渲染终态。
     // （P3d：D1 时代的 enrollStep/setEnrollStep 步序注口随三步向导一并废止。）
-    G.ui.__test = { renderSceneFor: function (ev) {
+    G.ui.__test = { getPhase: function () { return phase; },
+      arriveAt: function (id) { arriveAt(id); },
+      renderSceneFor: function (ev) {
       phase = 'scene'; render(); clear(boxChoices);
       paintStage(ev);
       // 假 DOM 无 setInterval：speed 0 直放全量台词，绕开打字机面，只验选项渲染终态

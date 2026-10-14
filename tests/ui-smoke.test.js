@@ -1458,6 +1458,30 @@ test('ui: 相位切到 plan 时 .map-grid 也挂一次性 x-fade + 差分块先�
     '相位差分块的 host 集合须覆盖 panelMap(.map-grid)');
 });
 
+// P3f-W3 抵达旁白：前往有旁白的地点即进 scene 相全屏播放，放完回 plan；未装载旁白则裸移动退回。
+test('P3f 抵达旁白：前往这里进 scene 相播放该地点该时段旁白、点完回 plan、零抽样', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'], extraFiles: ['data/locNarration.js'] });
+  const s = api.state; const rc = s.rngCounter;
+  s.courses = []; s.location = 'dorm'; s.day = 2; s.slot = 0; api.render();   // 周二上午·当前宿舍
+  dom.findButton(ui, '图书馆主馆').click();          // 开详情弹窗
+  dom.findButton(ui, '前往这里').click();            // 抵达 lib（morning 有旁白）
+  assert.strictEqual(s.location, 'lib', '抵达即完成移动（既有 state.location 写，非新增）');
+  assert.strictEqual(api.__test.getPhase(), 'scene', '前往有旁白地点应进 scene 相全屏播放');
+  assert.strictEqual(c.Game.dialogue.done(), false, '抵达旁白应正在播放');
+  assert.strictEqual(s.rngCounter, rc, '抵达旁白零抽样（绝不碰 rng，复放不破）');
+  drainScene(c, ui);                                 // 逐句点到放完
+  assert.strictEqual(api.__test.getPhase(), 'plan', '放完旁白应自动回 plan 相');
+});
+test('P3f 抵达旁白·缺表优雅退回：未装载 locNarration 时前往为裸移动、不进 scene', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });   // 默认清单无旁白
+  const s = api.state;
+  s.courses = []; s.location = 'dorm'; s.day = 2; s.slot = 0; api.render();
+  dom.findButton(ui, '图书馆主馆').click();
+  dom.findButton(ui, '前往这里').click();
+  assert.strictEqual(s.location, 'lib', '仍完成移动');
+  assert.strictEqual(api.__test.getPhase(), 'plan', '无旁白→裸移动退回旧行为，不进 scene');
+});
+
 // 导出 UI_FILES 与 mountUI 供其他测试文件复用（P3e-final I-2：audio.test.js 的「生产装载
 // 清单 + 外挂 audio.js」行为钉走的是同一份清单，抄第二份必然走样）。cases 注册面不变。
 module.exports = { cases, UI_FILES, mountUI };
