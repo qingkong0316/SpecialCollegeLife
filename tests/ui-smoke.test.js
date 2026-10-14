@@ -684,8 +684,8 @@ test('P3d ADV 舞台三层：开场按当前地点着色背景、EVENT_SPEAKER �
   const before = JSON.stringify(s);                          // 基线取在改 location 之后
   c.Game.ui.__test.renderSceneFor({ id: 'sc-002', scene: { lines: ['奶茶局开场。'] }, choices: [] });
   const bg = ui.descendants().find(n => /(^|\s)scene-bg(\s|$)/.test(n.className));
-  assert.ok(bg && /bg-tea-street/.test(bg.style.backgroundImage || ''),
-    'tea_street 应着 bg-tea-street：' + (bg && bg.style.backgroundImage));
+  assert.ok(bg && /bg-tea_street/.test(bg.style.backgroundImage || ''),
+    'tea_street 应着专属图 bg-tea_street（P3f-W1 一地点一图）：' + (bg && bg.style.backgroundImage));
   const p = ui.descendants().find(n => /(^|\s)scene-portrait(\s|$)/.test(n.className));
   assert.ok(p && /p-roommate-neutral/.test(p.src || ''),
     'sc-002 说话人=赵一鸣（室友占位立绘 neutral）：' + (p && p.src));
@@ -1456,6 +1456,16 @@ test('ui: 相位切到 plan 时 .map-grid 也挂一次性 x-fade + 差分块先�
     'x-fade 差分块须位于 enroll 早退 return **之前**（在其后则切进 enroll 永不淡入）');
   assert.ok(jsSrc.slice(diffAt, enrollAt).indexOf('panelMap') >= 0,
     '相位差分块的 host 集合须覆盖 panelMap(.map-grid)');
+});
+
+// P3f-W1 地图节点照片贴片：每个 button.loc 携本地点专属图作 background-image（名字仍是自身文本）。
+test('P3f 地图节点照片贴片：button.loc 的 backgroundImage 指向本地点专属图', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state; s.location = 'dorm'; s.day = 2; s.slot = 0; api.render();
+  const libBtn = ui.descendants().find(n => n.tag === 'button' && n._text === '图书馆主馆');
+  assert.ok(libBtn, '应找到图书馆地点节点');
+  assert.ok(/bg-lib\.png/.test(libBtn.style.backgroundImage || ''),
+    '节点应着本地点专属图 bg-lib.png：' + libBtn.style.backgroundImage);
 });
 
 // P3f-W3 抵达旁白：前往有旁白的地点即进 scene 相全屏播放，放完回 plan；未装载旁白则裸移动退回。

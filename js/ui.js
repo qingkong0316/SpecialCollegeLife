@@ -26,23 +26,20 @@
   // 根治旧环境豆腐块与读屏不可读；档位语义与 tierOf 口径不变。
   var CAT_CN = { major: '专业课', lab: '实验实践', free: '公共任选' };
   // ---- P3d ADV 呈现映射表（纯显示层，零判据作用；地点/NPC 键跟数据面走）----
-  // 41 地点 → 16 背景图（assets/img/bg/）；scene.bg 事件侧覆写优先。
+  // P3f-W1：41 地点 → 各自专属暖米调图 assets/img/bg/bg-<id>.png（一地点一图）。
+  // 旧 16 张共享图仍在库中作兜底；未知地点回退 'bg-campus-gate'。scene.bg 事件侧覆写优先。
   var LOC_BG = {
-    dorm: 'bg-dorm', student_home: 'bg-dorm', hometown: 'bg-dorm-inside',
-    bath: 'bg-dorm-inside', hotel: 'bg-dorm-inside',
-    canteen1: 'bg-cafeteria', canteen2: 'bg-cafeteria', canteen3: 'bg-cafeteria',
-    fastfood24: 'bg-cafeteria', restaurant: 'bg-cafeteria',
-    store: 'bg-mall', mall: 'bg-mall', express: 'bg-mall',
-    water: 'bg-river-night', lake: 'bg-river-night',
-    park: 'bg-field', field: 'bg-field', gym: 'bg-field', court: 'bg-field',
-    teach_old: 'bg-classroom', teach_new: 'bg-classroom', teach_lab: 'bg-classroom',
-    empty_room: 'bg-classroom', counselor: 'bg-classroom',
-    aca_aff: 'bg-hall', clinic: 'bg-hall', hall: 'bg-hall', cinema: 'bg-hall',
-    gate: 'bg-campus-gate', metro: 'bg-campus-gate', station: 'bg-campus-gate',
-    lib: 'bg-library-read', lib24: 'bg-library-read', bookstore: 'bg-library-read',
-    club: 'bg-clubroom', laboratory: 'bg-clubroom', print: 'bg-clubroom',
-    fitness: 'bg-clubroom', netcafe: 'bg-clubroom',
-    tea_street: 'bg-tea-street', night_market: 'bg-night-market'
+    dorm: 'bg-dorm', canteen1: 'bg-canteen1', canteen2: 'bg-canteen2', canteen3: 'bg-canteen3',
+    store: 'bg-store', water: 'bg-water', bath: 'bg-bath', teach_old: 'bg-teach_old',
+    teach_new: 'bg-teach_new', teach_lab: 'bg-teach_lab', lib: 'bg-lib', lib24: 'bg-lib24',
+    empty_room: 'bg-empty_room', field: 'bg-field', gym: 'bg-gym', court: 'bg-court',
+    club: 'bg-club', laboratory: 'bg-laboratory', print: 'bg-print', express: 'bg-express',
+    clinic: 'bg-clinic', counselor: 'bg-counselor', aca_aff: 'bg-aca_aff', hall: 'bg-hall',
+    gate: 'bg-gate', lake: 'bg-lake', metro: 'bg-metro', mall: 'bg-mall',
+    tea_street: 'bg-tea_street', restaurant: 'bg-restaurant', night_market: 'bg-night_market',
+    park: 'bg-park', cinema: 'bg-cinema', bookstore: 'bg-bookstore', fitness: 'bg-fitness',
+    netcafe: 'bg-netcafe', hotel: 'bg-hotel', fastfood24: 'bg-fastfood24',
+    student_home: 'bg-student_home', station: 'bg-station', hometown: 'bg-hometown'
   };
   // NPC → 占位立绘角色（正式立绘用户后补，届时只换本表+文件）；表情差分集合按现有素材。
   var NPC_PORTRAIT = { npc_lin: 'p-senior', npc_zhao: 'p-roommate', npc_chen: 'p-lab' };
@@ -528,6 +525,8 @@
           openOverlay('loc', l.id); render();
         });
         b.style.left = p.x + '%'; b.style.top = p.y + '%';
+        // P3f-W1：地点节点用其专属暖米调图作贴片背景（名字仍是按钮自身文本，findButton 不破）。
+        b.style.backgroundImage = "url('assets/img/bg/" + (LOC_BG[l.id] || 'bg-campus-gate') + ".png')";
         apptsAt(l.id).forEach(function (a) {
           var nm = null;
           (G.data.npcs || []).forEach(function (n) { if (n.id === a.npc) nm = n; });
