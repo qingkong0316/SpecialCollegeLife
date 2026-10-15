@@ -1,6 +1,6 @@
 /* styles/base.css — 重置 + 变量 + 字体(系统栈,不引外部资源)
-   配色基调（总纲 §12.5，2026-10-10 钦定；P3c D3 落地）：奶油白底 + 墨青主色 + 金色强调。
-   深浅两套走同一组 CSS 变量：日间段=默认(浅色)，夜间段 body.theme-dark 覆盖——
+   配色基调（P3g 写实化，2026-10-15 用户指令：弃米白）：中性冷灰底 + 石板墨文字 + 青/金点缀。
+   深浅两套走同一组 CSS 变量：日间段=默认(中性浅灰)，夜间段 body.theme-dark 覆盖——
    纯变量切换，零外链、零重画，file:// 离线可玩。 */
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
@@ -12,31 +12,29 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 :root {
-  /* 浅色基调：奶油白底 + 墨青主色 + 金强调。
-     D3 修复环：文字向 token（muted/energy/stress/gold）按 WCAG AA 压深一档，
-     --off 退回纯边框/分隔语义（审查发现浅底上 far 文字对比度≈1.2:1 近乎隐形）。 */
-  --bg: #f6f1e6;
-  --fg: #1f3a3d;
-  --muted: #4f5f62;
-  --panel: #fffaf0;
-  --panel-2: #ece4d3;
+  /* 中性冷灰基调（去米白）：纸灰底 + 石板墨字 + 青主色 + 低饱和金点缀。
+     D3 修复环：文字向 token 按 WCAG AA 压深一档；--off 纯边框/分隔语义。 */
+  --bg: #e9ecee;
+  --fg: #1b2427;
+  --muted: #55625f;
+  --panel: #f4f6f7;
+  --panel-2: #dfe3e6;
   --accent: #2f5d6b;
   --energy: #2e7451;
   --stress: #9e3b35;
-  /* P3e-D4 修复环：反相专用档——压在 --fg 底板（结算浮条）上的正/负差分色。
-     浅主题底板深，故取亮档（值 = 夜间段 --energy/--stress），否则 2.16:1/1.81:1 几不可读。 */
+  /* P3e-D4 反相专用档：压在 --fg 底板（结算浮条）上的正/负差分色。浅主题底板深，取亮档。 */
   --energy-inv: #6fc08a;
   --stress-inv: #e08b86;
-  --money: #a9822f;
-  --off: #b9c3c0;
+  --money: #7d6a2c;
+  --off: #c0c7ca;
   --gold: #8a660f;
-  --on-accent: #f6f1e6;
-  /* 课程分类着色（D1 修复环入 token，D3 按浅色基调重调） */
-  --cat-major: #d9e6ea;
-  --cat-lab: #dceadb;
-  --cat-free: #f0e6cf;
-  --cat-req: #e3ded2;
-  /* P3e Wave A：非色 Design Token 标度（Issue 05 偿还 U3 债——字号/间距/圆角/阴影/z 入 token） */
+  --on-accent: #eef1f2;
+  /* 课程分类着色（中性低饱和，去暖黄） */
+  --cat-major: #dde6ea;
+  --cat-lab: #dbe6dd;
+  --cat-free: #e7e5dc;
+  --cat-req: #e0e2e3;
+  /* P3e Wave A：非色 Design Token 标度（字号/间距/圆角/阴影/z 入 token） */
   --fs-xs: .72rem; --fs-sm: .86rem; --fs-md: 1rem; --fs-lg: 1.25rem; --fs-xl: 1.7rem;
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px;
   --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-pill: 999px;
