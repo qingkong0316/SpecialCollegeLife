@@ -445,18 +445,22 @@
     // 装配，loc 节点每轮重建。头像=同一 DOM 节点改 left/top ⇒ transition 真移动
     // （审后严重#2：旧版每轮重建节点=瞬移）。徽章=信念面（intel §5 渲染信念不是
     // 真相），预约环带人姓氏首字（审后次要）。假 DOM 无 setAttribute ⇒ 弃 SVG 用 div。
+    // P3g：分区矩形对齐写实鸟瞰底图各可见片区（宿舍高楼/中央图书馆/左侧教学楼群/
+    // 右侧跑道体育馆/中上湖/右中商铺/底部夜市/下中校外）。坐标为画布百分比。
     var MAP_DISTRICTS = {
-      '宿舍区': { x: 3, y: 5, w: 15, h: 15 },
-      '生活区': { x: 3, y: 24, w: 22, h: 38 },
-      '教学区': { x: 29, y: 6, w: 26, h: 44 },
-      '运动区': { x: 29, y: 54, w: 22, h: 28 },
-      '夜街': { x: 58, y: 6, w: 13, h: 24 },
-      '交通': { x: 55, y: 56, w: 12, h: 26 },
-      '校外商业': { x: 74, y: 6, w: 23, h: 34 },
-      '校外自然': { x: 71, y: 44, w: 26, h: 26 }
+      '宿舍区': { x: 4, y: 6, w: 14, h: 16 },
+      '生活区': { x: 20, y: 22, w: 28, h: 30 },
+      '教学区': { x: 4, y: 42, w: 14, h: 36 },
+      '运动区': { x: 82, y: 20, w: 15, h: 26 },
+      '夜街': { x: 36, y: 74, w: 34, h: 18 },
+      '交通': { x: 52, y: 54, w: 24, h: 14 },
+      '校外商业': { x: 82, y: 48, w: 15, h: 26 },
+      '校外自然': { x: 50, y: 5, w: 26, h: 16 }
     };
     var mapCanvas = null, mapAvatar = null, mapLocRow = null;
-    function locLayout() {   // id → {x,y} 百分比坐标（间距感知：横距≥10.5%、纵距≥5.4%）
+    var LOC_NUM = {};   // 地点 id → 圆形标签编号（1..41，按数据序）
+    (G.data.locations || []).forEach(function (l, i) { LOC_NUM[l.id] = i + 1; });
+    function locLayout() {   // id → {x,y} 百分比坐标（间距感知：横距≥7%、纵距≥4.5%）
       if (locLayout.cache) return locLayout.cache;
       var byRegion = {}, m = {};
       G.data.locations.forEach(function (l) {
@@ -465,9 +469,9 @@
       Object.keys(byRegion).forEach(function (r) {
         var d = MAP_DISTRICTS[r] || { x: 3, y: 70, w: 20, h: 22 };
         var ids = byRegion[r];
-        var cols = Math.max(1, Math.min(ids.length, Math.floor(d.w / 10.5)));
+        var cols = Math.max(1, Math.min(ids.length, Math.floor(d.w / 7)));
         var rows = Math.ceil(ids.length / cols);
-        while (rows * 5.4 > d.h && cols > 1) { cols--; rows = Math.ceil(ids.length / cols); }
+        while (rows * 4.5 > d.h && cols > 1) { cols--; rows = Math.ceil(ids.length / cols); }
         ids.forEach(function (id, i) {
           m[id] = { x: d.x + ((i % cols) + 0.5) * d.w / cols,
                     y: d.y + (Math.floor(i / cols) + 0.5) * d.h / rows };
@@ -494,17 +498,9 @@
     }
     function buildMapShell() {
       if (mapCanvas) return;
+      // P3g：底图（写实鸟瞰）由 .map-canvas 的 CSS background 承担，删去旧的 CSS 示意层
+      // （河流/两条马路/虚线分区框/区名标签）——它们正是「简陋」的来源。
       mapCanvas = el('div', 'map-canvas');
-      mapCanvas.appendChild(el('div', 'map-river'));
-      mapCanvas.appendChild(el('div', 'map-road-h'));
-      mapCanvas.appendChild(el('div', 'map-road-v'));
-      Object.keys(MAP_DISTRICTS).forEach(function (r) {
-        var d = MAP_DISTRICTS[r], box = el('div', 'map-district');
-        box.style.left = d.x + '%'; box.style.top = d.y + '%';
-        box.style.width = d.w + '%'; box.style.height = d.h + '%';
-        box.appendChild(el('span', 'district-label', r));
-        mapCanvas.appendChild(box);
-      });
       mapLocRow = el('div', 'map-locs');
       mapCanvas.appendChild(mapLocRow);
       mapAvatar = el('div', 'map-avatar', '我');
@@ -525,8 +521,12 @@
           openOverlay('loc', l.id); render();
         });
         b.style.left = p.x + '%'; b.style.top = p.y + '%';
-        // P3f-W1：地点节点用其专属暖米调图作贴片背景（名字仍是按钮自身文本，findButton 不破）。
-        b.style.backgroundImage = "url('assets/img/bg/" + (LOC_BG[l.id] || 'bg-campus-gate') + ".png')";
+        // P3g：圆形编号标签。按钮自身文本仍是地点名（findButton/无障碍不破），CSS 用 font-size:0
+        // 隐去裸文本、由 .loc-num 子元素显编号；悬停/聚焦浮出 .loc-tip（名字·分区·该时段首句旁白）。
+        b.appendChild(el('span', 'loc-num', String(LOC_NUM[l.id] || '')));
+        var blurb = (arrivalLines(l.id, slotName()) || [''])[0];
+        b.appendChild(el('span', 'loc-tip',
+          l.name + ' · ' + (l.region || '校内') + (blurb ? ' · ' + blurb : '')));
         apptsAt(l.id).forEach(function (a) {
           var nm = null;
           (G.data.npcs || []).forEach(function (n) { if (n.id === a.npc) nm = n; });

@@ -721,7 +721,7 @@ test('P3d 场景事件 scene.bg 覆写优先于地点映射', () => {
     'scene.bg 覆写应赢过 LOC_BG[dorm]：' + bg.style.backgroundImage);
 });
 
-test('P3d W3 大地图：41 节点+装饰层+头像定位当前地点；信念徽章 confirmed 带 conf、suspected 不带；预约金环；渲染零烧 rng', () => {
+test('P3d W3 大地图：41 圆形编号节点+写实底图+头像定位当前地点；信念徽章 confirmed 带 conf、suspected 不带；预约金环；渲染零烧 rng', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
   const s = api.state;
   s.week = 5; s.day = 5; s.slot = 3; s.location = 'field';
@@ -729,8 +729,9 @@ test('P3d W3 大地图：41 节点+装饰层+头像定位当前地点；信念�
   api.render();
   const nodes = ui.descendants().filter(n => n.tag === 'button' && /(^|\s)loc(\s|$)/.test(n.className));
   assert.strictEqual(nodes.length, c.Game.data.locations.length, '每地点一枚节点');
-  assert.ok(ui.descendants().some(n => /(^|\s)map-river(\s|$)/.test(n.className)), '丽娃河装饰层');
-  assert.ok(ui.descendants().some(n => /(^|\s)map-district(\s|$)/.test(n.className)), '分区块在场');
+  assert.ok(ui.descendants().some(n => /(^|\s)map-canvas(\s|$)/.test(n.className)), '写实鸟瞰底图容器在场');
+  assert.ok(ui.descendants().some(n => /(^|\s)loc-num(\s|$)/.test(n.className)), '圆形编号标签在场');
+  assert.ok(ui.descendants().some(n => /(^|\s)loc-tip(\s|$)/.test(n.className)), '悬停浮层在场');
   const av = ui.descendants().find(n => /(^|\s)map-avatar(\s|$)/.test(n.className));
   assert.ok(av && /%$/.test(av.style.left || '') && /%$/.test(av.style.top || ''),
     '头像有百分比定位');
@@ -1458,14 +1459,19 @@ test('ui: 相位切到 plan 时 .map-grid 也挂一次性 x-fade + 差分块先�
     '相位差分块的 host 集合须覆盖 panelMap(.map-grid)');
 });
 
-// P3f-W1 地图节点照片贴片：每个 button.loc 携本地点专属图作 background-image（名字仍是自身文本）。
-test('P3f 地图节点照片贴片：button.loc 的 backgroundImage 指向本地点专属图', () => {
-  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+// P3g 圆形编号标签：button.loc 自身文本仍是地点名（findButton 不破），子 .loc-num 显编号、
+// .loc-tip 携名字+分区+该时段旁白首句；节点不再贴本地点照片（底图才贴图）。
+test('P3g 圆形编号标签：loc-num 编号 + loc-tip 浮层含地点名与旁白首句，节点不贴图', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'], extraFiles: ['data/locNarration.js'] });
   const s = api.state; s.location = 'dorm'; s.day = 2; s.slot = 0; api.render();
   const libBtn = ui.descendants().find(n => n.tag === 'button' && n._text === '图书馆主馆');
-  assert.ok(libBtn, '应找到图书馆地点节点');
-  assert.ok(/bg-lib\.png/.test(libBtn.style.backgroundImage || ''),
-    '节点应着本地点专属图 bg-lib.png：' + libBtn.style.backgroundImage);
+  assert.ok(libBtn, '应找到图书馆地点节点（按钮自身文本仍是地点名）');
+  assert.ok(!/bg-/.test(libBtn.style.backgroundImage || ''), '圆形节点不再贴本地点照片');
+  const num = (libBtn.children || []).find(n => /(^|\s)loc-num(\s|$)/.test(n.className));
+  assert.ok(num && /^\d+$/.test(num._text), 'loc-num 显数字编号：' + (num && num._text));
+  const tip = (libBtn.children || []).find(n => /(^|\s)loc-tip(\s|$)/.test(n.className));
+  assert.ok(tip && tip._text.indexOf('图书馆主馆') >= 0, '浮层含地点名：' + (tip && tip._text));
+  assert.ok(tip._text.indexOf(c.Game.data.locNarration.lib.morning[0]) >= 0, '浮层含该时段旁白首句');
 });
 
 // P3f-W3 抵达旁白：前往有旁白的地点即进 scene 相全屏播放，放完回 plan；未装载旁白则裸移动退回。
