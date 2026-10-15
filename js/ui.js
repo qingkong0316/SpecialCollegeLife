@@ -447,21 +447,26 @@
     // 装配，loc 节点每轮重建。头像=同一 DOM 节点改 left/top ⇒ transition 真移动
     // （审后严重#2：旧版每轮重建节点=瞬移）。徽章=信念面（intel §5 渲染信念不是
     // 真相），预约环带人姓氏首字（审后次要）。假 DOM 无 setAttribute ⇒ 弃 SVG 用 div。
-    // P3h：校内/校外两张写实鸟瞰底图，按 locations.campus('in'/'out') 拆两视图，各视图独立分区坐标。
-    // 校园视图只画校内 26 点、城市视图只画校外 15 点 → 校内不再拥挤。
-    var CAMPUS_DISTRICTS = {
-      '宿舍区': { x: 4, y: 6, w: 14, h: 16 },
-      '生活区': { x: 18, y: 20, w: 34, h: 32 },
-      '教学区': { x: 2, y: 56, w: 26, h: 22 },
-      '运动区': { x: 82, y: 20, w: 15, h: 26 },
-      '校外商业': { x: 12, y: 80, w: 16, h: 12 },   // 校门口（底图左下石牌坊）
-      '校外自然': { x: 54, y: 6, w: 22, h: 14 }     // 校内湖/草坪（底图中上水面）
-    };
-    var CITY_DISTRICTS = {
-      '校外自然': { x: 16, y: 12, w: 22, h: 16 },   // 公园/池塘（左上绿地）
-      '校外商业': { x: 4, y: 32, w: 34, h: 34 },    // 商场 + 商业街（左侧与中央）
-      '夜街': { x: 44, y: 52, w: 22, h: 24 },       // 夜市灯笼摊（中央偏右）
-      '交通': { x: 66, y: 6, w: 30, h: 20 }         // 火车站（右上）+ 地铁
+    // P3h：校内/校外两张写实鸟瞰底图，按 locations.campus('in'/'out') 拆两视图。
+    // P3h2：标签改「每地点单独定位」散放全图（旧按分区网格打包太挤）。坐标为画布百分比，
+    // 已按两张底图实际片区人工散布、彼此留 ≥8% 横距 / ≥7% 纵距防重叠。
+    var LOC_POS = {
+      // —— 校园视图（in，26 点）——
+      dorm: { x: 10, y: 12 }, store: { x: 22, y: 13 }, canteen1: { x: 31, y: 9 },
+      canteen2: { x: 41, y: 8 }, canteen3: { x: 50, y: 13 }, water: { x: 6, y: 24 },
+      bath: { x: 15, y: 27 }, lib: { x: 38, y: 30 }, lib24: { x: 29, y: 40 },
+      empty_room: { x: 47, y: 39 }, lake: { x: 63, y: 17 }, gym: { x: 88, y: 11 },
+      field: { x: 91, y: 34 }, court: { x: 96, y: 47 }, teach_old: { x: 11, y: 44 },
+      teach_new: { x: 20, y: 55 }, teach_lab: { x: 7, y: 61 }, laboratory: { x: 17, y: 69 },
+      counselor: { x: 30, y: 55 }, aca_aff: { x: 41, y: 51 }, club: { x: 60, y: 44 },
+      hall: { x: 69, y: 54 }, print: { x: 52, y: 61 }, express: { x: 60, y: 69 },
+      clinic: { x: 71, y: 66 }, gate: { x: 16, y: 84 },
+      // —— 城市视图（out，15 点）——
+      hometown: { x: 8, y: 12 }, park: { x: 26, y: 20 }, mall: { x: 12, y: 42 },
+      bookstore: { x: 22, y: 56 }, cinema: { x: 34, y: 63 }, tea_street: { x: 52, y: 36 },
+      restaurant: { x: 43, y: 45 }, night_market: { x: 58, y: 54 }, metro: { x: 46, y: 72 },
+      netcafe: { x: 66, y: 60 }, fitness: { x: 75, y: 50 }, student_home: { x: 91, y: 43 },
+      hotel: { x: 83, y: 65 }, fastfood24: { x: 85, y: 81 }, station: { x: 78, y: 12 }
     };
     var MAP_BG = { 'in': 'assets/img/map/map-campus.png', 'out': 'assets/img/map/map-city.png' };
     var mapCanvas = null, mapAvatar = null, mapLocRow = null, mapGateBtn = null;
@@ -469,29 +474,7 @@
     // mapView：'in' 校内 / 'out' 校外，纯呈现态（不落 state、不碰 rng；同 tableOpen 形制）。
     // 初始随当前所在地点所属视图；「出校门/返回校园」钮手动切；arriveAt 按目的地自动切。
     var mapView = locView(G.map.byId(state.location));
-    function locLayout(view) {   // 本视图内地点 id → {x,y}（按 region 打包进各区矩形，药丸需 ≥10.5% 横距）
-      locLayout.caches = locLayout.caches || {};
-      if (locLayout.caches[view]) return locLayout.caches[view];
-      var dist = view === 'out' ? CITY_DISTRICTS : CAMPUS_DISTRICTS;
-      var byRegion = {}, m = {};
-      G.data.locations.forEach(function (l) {
-        if (locView(l) !== view) return;
-        (byRegion[l.region] = byRegion[l.region] || []).push(l.id);
-      });
-      Object.keys(byRegion).forEach(function (r) {
-        var d = dist[r] || { x: 3, y: 70, w: 20, h: 22 };
-        var ids = byRegion[r];
-        var cols = Math.max(1, Math.min(ids.length, Math.floor(d.w / 10.5)));
-        var rows = Math.ceil(ids.length / cols);
-        while (rows * 5.4 > d.h && cols > 1) { cols--; rows = Math.ceil(ids.length / cols); }
-        ids.forEach(function (id, i) {
-          m[id] = { x: d.x + ((i % cols) + 0.5) * d.w / cols,
-                    y: d.y + (Math.floor(i / cols) + 0.5) * d.h / rows };
-        });
-      });
-      locLayout.caches[view] = m;
-      return m;
-    }
+    function locPos(id) { return LOC_POS[id] || { x: 5, y: 90 }; }
     function npcBadgesAt(locId) {
       var out = [];
       if (!G.intel) return out;   // 模块缺席守卫（旧 vm 清单不载 intel.js）
@@ -528,10 +511,9 @@
       clear(mapLocRow);
       if (mapCanvas.parent !== panelMap) panelMap.appendChild(mapCanvas);  // 假 DOM append 不去重
       mapCanvas.style.backgroundImage = "url('" + MAP_BG[mapView] + "')";
-      var pos = locLayout(mapView);
       G.data.locations.forEach(function (l) {
         if (locView(l) !== mapView) return;   // 只画当前视图（校内/校外）的地点
-        var p = pos[l.id] || { x: 5, y: 90 };
+        var p = locPos(l.id);
         var reach = G.map.isReachable(state, l.id, slotName());
         // W-A/W-B：点地点=开详情弹窗（场景图+可干什么+谁出没），移动在弹窗内「前往」。
         var b = btn('loc' + (l.id === state.location ? ' here' : '') + (reach ? '' : ' far') +
@@ -555,7 +537,7 @@
       mapGateBtn.textContent = (mapView === 'in') ? '出校门 →' : '← 返回校园';
       mapGateBtn.style.left = '20%'; mapGateBtn.style.top = '93%';
       // 头像：仅当所在地点属当前视图才显示（否则它在另一张图上，本图隐藏）。
-      var me = pos[state.location] || { x: 5, y: 90 };
+      var me = locPos(state.location);
       if (locView(G.map.byId(state.location)) !== mapView) {
         mapAvatar.className = 'map-avatar off';
       } else {
