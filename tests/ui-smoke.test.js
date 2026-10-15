@@ -728,10 +728,11 @@ test('P3d W3 大地图：41 圆形编号节点+写实底图+头像定位当前�
   const rc = s.rngCounter;
   api.render();
   const nodes = ui.descendants().filter(n => n.tag === 'button' && /(^|\s)loc(\s|$)/.test(n.className));
-  assert.strictEqual(nodes.length, c.Game.data.locations.length, '每地点一枚节点');
+  const inCount = c.Game.data.locations.filter(l => l.campus !== 'out').length;
+  assert.strictEqual(nodes.length, inCount, '校园视图只画校内地点（校外已拆到城市图）');
   assert.ok(ui.descendants().some(n => /(^|\s)map-canvas(\s|$)/.test(n.className)), '写实鸟瞰底图容器在场');
-  assert.ok(ui.descendants().some(n => /(^|\s)loc-num(\s|$)/.test(n.className)), '圆形编号标签在场');
-  assert.ok(ui.descendants().some(n => /(^|\s)loc-tip(\s|$)/.test(n.className)), '悬停浮层在场');
+  assert.ok(ui.descendants().some(n => /(^|\s)map-gate(\s|$)/.test(n.className)), '出校门切换钮在场');
+  assert.ok(nodes.some(n => /bg-/.test(n.style.backgroundImage || '')), '照片药丸标签贴本地点图');
   const av = ui.descendants().find(n => /(^|\s)map-avatar(\s|$)/.test(n.className));
   assert.ok(av && /%$/.test(av.style.left || '') && /%$/.test(av.style.top || ''),
     '头像有百分比定位');
@@ -1459,19 +1460,31 @@ test('ui: 相位切到 plan 时 .map-grid 也挂一次性 x-fade + 差分块先�
     '相位差分块的 host 集合须覆盖 panelMap(.map-grid)');
 });
 
-// P3g 圆形编号标签：button.loc 自身文本仍是地点名（findButton 不破），子 .loc-num 显编号、
-// .loc-tip 携名字+分区+该时段旁白首句；节点不再贴本地点照片（底图才贴图）。
-test('P3g 圆形编号标签：loc-num 编号 + loc-tip 浮层含地点名与旁白首句，节点不贴图', () => {
-  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'], extraFiles: ['data/locNarration.js'] });
+// P3h 照片药丸标签（回退上一版好看）：button.loc 自身文本是地点名 + 贴本地点专属图背景。
+test('P3h 照片药丸标签：button.loc 自身文本是地点名 + 贴本地点专属图', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
   const s = api.state; s.location = 'dorm'; s.day = 2; s.slot = 0; api.render();
   const libBtn = ui.descendants().find(n => n.tag === 'button' && n._text === '图书馆主馆');
   assert.ok(libBtn, '应找到图书馆地点节点（按钮自身文本仍是地点名）');
-  assert.ok(!/bg-/.test(libBtn.style.backgroundImage || ''), '圆形节点不再贴本地点照片');
-  const num = (libBtn.children || []).find(n => /(^|\s)loc-num(\s|$)/.test(n.className));
-  assert.ok(num && /^\d+$/.test(num._text), 'loc-num 显数字编号：' + (num && num._text));
-  const tip = (libBtn.children || []).find(n => /(^|\s)loc-tip(\s|$)/.test(n.className));
-  assert.ok(tip && tip._text.indexOf('图书馆主馆') >= 0, '浮层含地点名：' + (tip && tip._text));
-  assert.ok(tip._text.indexOf(c.Game.data.locNarration.lib.morning[0]) >= 0, '浮层含该时段旁白首句');
+  assert.ok(/bg-lib\.png/.test(libBtn.style.backgroundImage || ''), '药丸贴本地点专属图 bg-lib.png');
+});
+
+// P3h 校内/校外双视图：校园视图只画 in 地点，点「出校门」切到城市视图只画 out 地点。
+test('P3h 校内/校外双视图：出校门钮切换视图与地点集，视图互斥不重叠', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state; s.location = 'dorm'; s.day = 2; s.slot = 0; api.render();
+  const locNodes = () => ui.descendants().filter(n => n.tag === 'button' && /(^|\s)loc(\s|$)/.test(n.className));
+  const inCount = c.Game.data.locations.filter(l => l.campus !== 'out').length;
+  const outCount = c.Game.data.locations.filter(l => l.campus === 'out').length;
+  assert.strictEqual(locNodes().length, inCount, '初始校园视图 = 校内地点数');
+  assert.ok(locNodes().some(n => n._text === '图书馆主馆'), '校园视图含校内地点');
+  assert.ok(!locNodes().some(n => n._text === '奶茶街'), '校园视图不含校外地点');
+  dom.findButton(ui, '出校门').click();
+  assert.strictEqual(locNodes().length, outCount, '切到城市视图 = 校外地点数');
+  assert.ok(locNodes().some(n => n._text === '奶茶街'), '城市视图含校外地点');
+  assert.ok(!locNodes().some(n => n._text === '图书馆主馆'), '城市视图不含校内地点');
+  const gate = ui.descendants().find(n => /(^|\s)map-gate(\s|$)/.test(n.className));
+  assert.ok(gate && /返回校园/.test(gate._text), '城市视图钮变「返回校园」：' + (gate && gate._text));
 });
 
 // P3f-W3 抵达旁白：前往有旁白的地点即进 scene 相全屏播放，放完回 plan；未装载旁白则裸移动退回。

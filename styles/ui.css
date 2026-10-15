@@ -297,27 +297,25 @@ body.theme-dark .scene .choices button { background: rgba(22, 30, 44, .88); colo
   background-size: cover; background-position: center; }
 .map-locs { position: absolute; inset: 0; z-index: 3; }
 button.loc { position: absolute; transform: translate(-50%, -50%);
-  width: 30px; height: 30px; min-width: 0; padding: 0; font-size: 0; line-height: 0;
-  border-radius: 50%; border: 2px solid rgba(89, 230, 255, .85);
-  background: radial-gradient(circle at 50% 35%, rgba(248, 244, 234, .96), rgba(214, 206, 190, .92));
-  color: #1f3a3d; box-shadow: 0 0 10px rgba(89, 230, 255, .55), 0 2px 6px rgba(0, 0, 0, .4);
-  display: flex; align-items: center; justify-content: center; cursor: pointer;
-  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease; }
-button.loc .loc-num { font-size: .74rem; font-weight: 700; line-height: 1; }
-button.loc.far { opacity: .48; border-color: rgba(150, 160, 170, .7); box-shadow: 0 2px 6px rgba(0, 0, 0, .35); }
-button.loc.here { border-color: var(--gold);
-  box-shadow: 0 0 0 3px rgba(197, 164, 76, .5), 0 0 14px rgba(197, 164, 76, .7); }
-button.loc:hover { transform: translate(-50%, -50%) scale(1.18); z-index: 6; }
+  min-width: 0; min-height: 30px; padding: 3px 6px; font-size: .62rem; line-height: 1.15;
+  border-radius: 9px; border: 1px solid rgba(255, 255, 255, .55);
+  background-color: var(--panel-2); background-size: cover; background-position: center;
+  color: #fff; text-shadow: 0 0 3px rgba(0, 0, 0, .85), 0 1px 2px rgba(0, 0, 0, .9);
+  white-space: nowrap; max-width: 64px; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 2px 6px rgba(20, 30, 44, .28);
+  transition: transform .16s ease, border-color .16s ease; cursor: pointer; }
+button.loc.far { color: #fff; opacity: .5; }
+button.loc.here { border-color: var(--gold); font-weight: 700;
+  box-shadow: 0 0 0 3px rgba(197, 164, 76, .5), 0 2px 8px rgba(20, 30, 44, .34); }
+button.loc:hover { transform: translate(-50%, -50%) scale(1.16); z-index: 6; }
 button.loc.selected { border-color: var(--accent); transform: translate(-50%, -50%) scale(1.12);
-  z-index: 6; box-shadow: 0 0 0 3px rgba(47, 93, 107, .5), 0 3px 10px rgba(0, 0, 0, .4); }
-/* 悬停/聚焦浮层：名字·分区·该时段旁白首句（默认隐，:hover/:focus-visible 现；pointer-events:none 不吃点击） */
-.loc-tip { position: absolute; bottom: 130%; left: 50%; transform: translateX(-50%);
-  max-width: 190px; width: max-content; padding: 6px 9px; font-size: .72rem; line-height: 1.35;
-  white-space: normal; text-align: center; color: #eef2f7;
-  background: rgba(12, 18, 26, .94); border: 1px solid rgba(89, 230, 255, .35);
-  border-radius: 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, .5);
-  opacity: 0; pointer-events: none; transition: opacity .15s ease; }
-button.loc:hover .loc-tip, button.loc:focus-visible .loc-tip { opacity: 1; }
+  z-index: 6; box-shadow: 0 0 0 3px rgba(47, 93, 107, .45), 0 3px 10px rgba(20, 30, 44, .3); }
+/* P3h：出校门/返回校园 切换钮（贴校门位置，底图左下牌坊一带）。 */
+.map-gate { position: absolute; transform: translate(-50%, -50%); z-index: 5;
+  padding: 5px 12px; border-radius: 999px; font-size: .72rem; font-weight: 700; cursor: pointer;
+  background: var(--accent); color: var(--on-accent); border: 1px solid rgba(255, 255, 255, .5);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .4); transition: transform .16s ease; }
+.map-gate:hover { transform: translate(-50%, -50%) scale(1.06); }
 .npc-badge { position: absolute; right: -7px; top: -7px; min-width: 16px; height: 16px;
   border-radius: 50%; background: var(--fg); color: var(--bg); font-size: .58rem;
   line-height: 16px; text-align: center; border: 1px solid var(--bg); }
