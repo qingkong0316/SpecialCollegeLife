@@ -69,46 +69,58 @@ test('events: onSettle 对 ambient 计冷却与周计数(main 层不计)', () =>
 });
 test('events: recentEvents 环形 ≤ AMBIENT_COOLDOWN，冷却中不再抽', () => {
   const c = loadEv(); const s = c.Game.state.createInitialState(1);
-  c.Game.data.ambient = [0,1,2,3,4,5,6,7,8].map(i =>
-    ({id:'a'+i, layer:'ambient', when:{}, scene:{lines:['a']}, choices:[]}));
-  for (var i = 0; i < 8; i++) {
-    // brief 原样 8 连抽与 AMBIENT_WEEK_CAP=6(本文件'周上限'测试钉死)矛盾:
-    // 第 7 抽时 weekAmbientCount=6 必须放行、而'周上限'测试同状态必须拦——不可兼得.
-    // 收敛: 以生产 config 为准, 满 6 抽后 onWeekEnd 换周重置周预算, 本测试专注冷却环.
-    if (i === 6) c.Game.events.onWeekEnd(s);
+  const CD = c.Game.data.config.AMBIENT_COOLDOWN;          // P3i-A：现 6
+  const N = CD + 3;                                          // 池 > 冷却环，留环外候选
+  c.Game.data.ambient = [];
+  for (var k = 0; k < N; k++)
+    c.Game.data.ambient.push({id:'a'+k, layer:'ambient', when:{}, scene:{lines:['a']}, choices:[]});
+  for (var i = 0; i < CD; i++) {
+    s.day = i + 1;                     // 换段脱离同段 gated（once:false 不消费），让冷却环累积不同 id
     const ev = c.Game.events.pickFor(s, 'golden');
+    assert.ok(ev, '冷却未满前应能抽');
     c.Game.events.onSettle(s, {}, ev);
   }
-  assert.strictEqual(s.recentEvents.length, 8);
-  const ev9 = c.Game.events.pickFor(s, 'golden');
-  // R-P2-5a 裁定：末行原断言 ev9.id==='a8' 钉死的是 Task4 旧"数组序首个合格者"实现产物
-  // （等权池必按 a0→a7 顺序消耗、a8 幸存），Task5 加权随机抽样下必须改变。改为不变量形式：
-  // 修 Task4 测试过度钉死，不是迁就。
   const ring = JSON.parse(JSON.stringify(s.recentEvents));
-  assert.strictEqual(new Set(ring).size, 8, '8 连抽冷却环内 id 互异——冷却 8 条内不复抽');
-  const outside = ['a0','a1','a2','a3','a4','a5','a6','a7','a8']
-    .filter(id => ring.indexOf(id) < 0);
-  assert.strictEqual(outside.length, 1, '9 条池减 8 条冷却恰剩 1 条环外候选');
-  assert.ok(ring.indexOf(ev9.id) < 0, '被抽中者不在 recentEvents 冷却环内');
-  assert.strictEqual(ev9.id, outside[0], '冷却环外的唯一候选必被抽中');
-  c.Game.events.onSettle(s, {}, ev9);
-  assert.ok(s.recentEvents.indexOf(ev9.id) >= 0, '抽中并结算后进入冷却环');
-  assert.strictEqual(s.recentEvents.length, c.Game.data.config.AMBIENT_COOLDOWN,
-    '入环后环形容量仍 ≤ AMBIENT_COOLDOWN');
+  assert.strictEqual(ring.length, CD, '冷却环容量 = AMBIENT_COOLDOWN');
+  assert.strictEqual(new Set(ring).size, CD, '环内 id 互异——冷却内不复抽');
+  s.day = CD + 1;
+  const ev2 = c.Game.events.pickFor(s, 'golden');
+  assert.ok(ev2, '环外仍有候选');
+  assert.ok(ring.indexOf(ev2.id) < 0, '被抽中者不在 recentEvents 冷却环内');
+  c.Game.events.onSettle(s, {}, ev2);
+  assert.strictEqual(s.recentEvents.length, CD, '入环后环形容量仍 = AMBIENT_COOLDOWN（FIFO 挤最老）');
 });
 test('events: ambient 周上限到顶返回 null', () => {
   const c = loadEv(); const s = c.Game.state.createInitialState(1);
-  s.weekAmbientCount = 6;
+  s.weekAmbientCount = c.Game.data.config.AMBIENT_WEEK_CAP;   // P3i-A：现 9
   c.Game.data.ambient = [{id:'az', layer:'ambient', when:{}, scene:{lines:['a']}, choices:[]}];
   assert.strictEqual(c.Game.events.pickFor(s, 'golden'), null);
 });
-test('events: ambient 消费=进 consumedEvents(onSettle 记,不再抽)', () => {
+test('events: once:true ambient 消费=进 consumedEvents(onSettle 记,不再抽)', () => {
   const c = loadEv(); const s = c.Game.state.createInitialState(1);
-  const amb = {id:'aq', layer:'ambient', when:{}, scene:{lines:['a']}, choices:[]};
+  const amb = {id:'aq', layer:'ambient', once:true, when:{}, scene:{lines:['a']}, choices:[]};
   c.Game.data.ambient = [amb];
   const ev = c.Game.events.pickFor(s, 'golden');
   c.Game.events.onSettle(s, {}, ev);
-  assert.strictEqual(c.Game.events.pickFor(s, 'golden'), null); // 不重复=once 语义
+  assert.ok(s.consumedEvents.indexOf('aq') >= 0, 'once:true ambient 进 consumedEvents');
+  s.day = 2;                                                  // 换段脱离同段 gated
+  assert.strictEqual(c.Game.events.pickFor(s, 'golden'), null); // 消费后永久不再抽
+});
+test('events: once:false ambient 不消费、冷却过后可复触发（P3i-A 新语义）', () => {
+  const c = loadEv(); const s = c.Game.state.createInitialState(1);
+  const CD = c.Game.data.config.AMBIENT_COOLDOWN;
+  c.Game.data.ambient = [{id:'rep', layer:'ambient', once:false, when:{}, scene:{lines:['a']}, choices:[]}];
+  const e1 = c.Game.events.pickFor(s, 'golden');
+  assert.strictEqual(e1 && e1.id, 'rep', '首抽命中 rep');
+  c.Game.events.onSettle(s, {}, e1);
+  assert.strictEqual(s.consumedEvents.indexOf('rep'), -1, 'once:false ambient 不进 consumedEvents');
+  s.day = 2;
+  assert.strictEqual(c.Game.events.pickFor(s, 'golden'), null, '冷却环内被 cooling 挡（同 id 不复抽）');
+  for (var i = 0; i < CD; i++)                                 // 用 filler 把 rep 挤出冷却环
+    c.Game.events.onSettle(s, {}, {id:'f'+i, layer:'ambient', once:true, when:{}, scene:{lines:['a']}, choices:[]});
+  s.day = 3; s.week = 2; s.weekAmbientCount = 0;              // 换周换段，rep 已离环
+  const e2 = c.Game.events.pickFor(s, 'golden');
+  assert.strictEqual(e2 && e2.id, 'rep', '冷却过后 once:false ambient 复触发');
 });
 test('events: onWeekEnd 清周计数并按上周 history 置 weekAcademicLoad', () => {
   const c = loadEv(); const s = c.Game.state.createInitialState(1);
@@ -143,16 +155,16 @@ test('events: 防御闸——带 layer 缺顶层 when 的 scripted 不入选(eva
   assert.strictEqual(c.Game.events.pickFor(s, 'golden'), null,
     '该 scripted 不可占死 main/scripted 通道');
 });
-// 修复环 R1-I2 钉测: onSettle 冷却环修剪分支(js/events.js:58-59)淘汰序=FIFO 挤最老.
-test('events: onSettle 连续 9 条不同 ambient, recentEvents 恰为最后 8 条(最老被挤)', () => {
+// 修复环 R1-I2 钉测: onSettle 冷却环修剪分支淘汰序=FIFO 挤最老（P3i-A：容量随 config 动态）。
+test('events: onSettle 连续多条不同 ambient, recentEvents 恰为最后 AMBIENT_COOLDOWN 条(最老被挤)', () => {
   const c = loadEv(); const s = c.Game.state.createInitialState(1);
-  const ids = ['r1','r2','r3','r4','r5','r6','r7','r8','r9'];
+  const CD = c.Game.data.config.AMBIENT_COOLDOWN;
+  const ids = []; for (var k = 0; k < CD + 3; k++) ids.push('r' + k);
   ids.forEach(id => c.Game.events.onSettle(s, {},
     {id:id, layer:'ambient', when:{}, scene:{lines:['a']}, choices:[]}));
-  assert.strictEqual(s.recentEvents.length, 8);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(s.recentEvents)),
-    ['r2','r3','r4','r5','r6','r7','r8','r9']);
-  assert.strictEqual(s.recentEvents.indexOf('r1'), -1, '最老 r1 应被 FIFO 挤出');
+  assert.strictEqual(s.recentEvents.length, CD);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(s.recentEvents)), ids.slice(ids.length - CD));
+  assert.strictEqual(s.recentEvents.indexOf('r0'), -1, '最老 r0 应被 FIFO 挤出');
 });
 
 test('events: onceFlag 单源导出——顶层||when||where 三位形逐字口径(终审 I3,scenes/seedMainline 共用)', () => {

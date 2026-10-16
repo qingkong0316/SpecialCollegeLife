@@ -83,7 +83,8 @@
       // when.once、main 层 fixture 在顶层,位形两种并存,按单一位形读必漏一边
       // (原实现读顶层 ev.once:scripted 消费后仍复抽,e2e 25 条 once 断言实测红)。
       // 成员资格写入侧恰有三处且各自已完成 once 判定:scenes.applyChoice/consume
-      // (onceFlag 兼容顶层/when/where 三位形)、onSettle(ambient 一律消费)。
+      // (onceFlag 兼容顶层/when/where 三位形)、onSettle(ambient 亦按 onceFlag 判定，
+      // P3i-A 起 once:false 的 ambient 不消费、改由 recentEvents 冷却控复触发)。
       // 顶层位形钉测(events.test.js 'once 消费后不再抽' 用 ev.once+when:{})仍绿:
       // 其手工 push 的 id 走成员资格门拦截。
       return state.consumedEvents.indexOf(ev.id) >= 0;
@@ -223,7 +224,10 @@
         while (state.recentEvents.length > cfg().AMBIENT_COOLDOWN)
           state.recentEvents.shift();
       }
-      if (state.consumedEvents.indexOf(ev.id) < 0) state.consumedEvents.push(ev.id);
+      // P3i-A：氛围消费改按 onceFlag 判定——once:false 的 ambient 不写 consumedEvents，
+      // 改由上方 recentEvents 冷却 + 每周上限控节奏，从而冷却过后可复触发（激活原空转的
+      // cooling 路径）；once:true 仍一次即消费。与 scenes.consume 的 once 判定口径一致。
+      if (onceFlag(ev) && state.consumedEvents.indexOf(ev.id) < 0) state.consumedEvents.push(ev.id);
       state.weekAmbientCount++;
     }
     function onWeekEnd(state) {
