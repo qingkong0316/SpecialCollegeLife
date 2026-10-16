@@ -1392,21 +1392,32 @@
     // P3k-T2 全局键盘分派（拆解报告 §6 行1/3、§7 P0-1）：Space/Enter 推进、H 隐 UI、
     // Esc 先关浮层再弃导。闸内（isOverlayOpen）冻结推进键——杜绝「点了没反应还偷偷翻页」。
     // 纯呈现：handler 只调既有 tapLine/onAdvance/render 与切 uiHidden，零写 state、零碰 rngCounter。
+    // 终审 I1（裁定原文照办）：H 的上闸只挡「浮层/选课」，**不挡终局**，且排在 ended 冻结闸之前。
+    // 缺陷面：结局正文与「重开一局」都 append 进 .actions（renderEnded，ui.js:1095/1105），
+    // 而 body.ui-hidden .actions 是 visibility:hidden —— 旧形制把 H 也一并冻在 ended 之后，
+    // 于是「先按 H 再活到第 18 周」= 不可逆空白屏（既看不见结局也点不到重开，H 又按不动）。
+    // 终局仍冻结 Space/Enter（onAdvance 在 ended 本就 no-op，见 ui.js:278），只放 H 这条呈现开关。
+    // 终审 I2：e.repeat 早退，挡掉系统长按连发（held Space 会一口气偷烧好几个时段）。
+    // 注：现有测试喂的事件对象没有 repeat 属性 → falsy → 行为不变。
     if (doc.addEventListener) {
       doc.addEventListener('keydown', function (e) {
         if (!e || !e.key) return;
+        if (e.repeat) return;                                  // I2：自动重复一律不吃
         var k = e.key;
         if (k === 'Escape') {
           if (isOverlayOpen()) { closeAllOverlays(); render(); }
           else if (tutStep != null) tutQuit();
           return;
         }
+        if (k === 'h' || k === 'H') {                          // I1：H 自有早闸，终局亦可摘 ui-hidden
+          if (isOverlayOpen() || phase === 'enroll') return;
+          uiHidden = !uiHidden; render();
+          return;
+        }
         if (isOverlayOpen() || phase === 'enroll' || state.ended) return;   // 模态/选课/终局冻结推进键
         if (k === ' ' || k === 'Enter') {
           if (e.preventDefault) e.preventDefault();
           if (phase === 'scene') tapLine(); else onAdvance();
-        } else if (k === 'h' || k === 'H') {
-          uiHidden = !uiHidden; render();
         }
       });
     }

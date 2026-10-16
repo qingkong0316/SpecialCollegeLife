@@ -1641,6 +1641,66 @@ test('P3k-T2 键盘：Space 推进/H 隐 UI/Esc 关浮层，闸内冻结，纯�
   assert.notStrictEqual(JSON.stringify(s), shapeBefore); // 推进确实改了游标（非呈现层偷写）
 });
 
+// 终审 I1：H 从 ended 冻结闸里搬出来。结局正文+「重开一局」都 append 进 .actions
+// （js/ui.js renderEnded），而 body.ui-hidden .actions{visibility:hidden}——旧形制把 H
+// 也冻在 ended 之后 ⇒ 先按 H 再活到第 18 周＝不可逆空白屏（看不见结局、点不到重开）。
+test('P3k-T2 I1 终局不冻结 H：ui-hidden 挂着到达结局仍能一键摘除（不锁死结局面）', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  const key = (k, extra) => {
+    const kd = c.document.listeners.keydown || [];
+    kd[kd.length - 1](Object.assign({ type: 'keydown', key: k, preventDefault() {} }, extra || {}));
+  };
+  s.week = 2; s.day = 1; s.slot = 0; s.location = 'dorm'; api.render();
+  key('h');
+  assert.ok(c.document.body.className.indexOf('ui-hidden') >= 0, '前置：终局前 H 已挂 ui-hidden');
+  assert.ok(api.__test.isUiHidden(), '前置：isUiHidden 为真');
+  s.ended = true; api.render();                       // 直达结局面（第 18 周定局等价面）
+  assert.ok(dom.findNode(ui, '本学期结束'), '前置：结局面确实已渲染（内容就在被隐藏的 .actions 里）');
+  // 因果链钉：结局内容确实住在 .actions —— 正是 body.ui-hidden 那七条选择器点名的容器，
+  //  hence「H 被 ended 冻住」= 玩家对着一片看不见结局、也点不到重开的空白屏。
+  let anc = dom.findNode(ui, '本学期结束'), inActs = false;
+  while (anc) {
+    if ((' ' + anc.className + ' ').indexOf(' actions ') >= 0) { inActs = true; break; }
+    anc = anc.parent;
+  }
+  assert.ok(inActs, '前置：结局内容挂在 .actions 容器内（被 ui-hidden 隐藏的面）');
+  const rc = s.rngCounter, slotAtEnd = s.slot;
+  key(' ');                                           // 终局仍冻结推进键（口径不变）
+  assert.strictEqual(s.slot, slotAtEnd, 'I1 附带：ended 时 Space 仍不得推进');
+  assert.strictEqual(s.rngCounter, rc, 'I1 附带：终局按键面零抽样');
+  key('h');                                           // ← 本钉核心：终局必须还能把外围摘回来
+  assert.ok(c.document.body.className.indexOf('ui-hidden') < 0,
+    'I1 终局按 H 须撤销 ui-hidden，否则结局+重开钮永久隐形');
+  assert.strictEqual(api.__test.isUiHidden(), false, 'I1 isUiHidden 应同步回假');
+  key('h');                                           // 仍可再挂上（H 在终局是双向开关）
+  assert.ok(c.document.body.className.indexOf('ui-hidden') >= 0, 'I1 终局 H 再按应又挂上');
+  key('h');
+});
+
+// 终审 I2：OS 长按自动重复会连发 keydown，旧形制一次按住＝连烧数个时段（静默跳过内容）。
+test('P3k-T2 I2 e.repeat 一律不吃：长按连发不推进段、也不翻转 ui-hidden', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  const key = (k, extra) => {
+    const kd = c.document.listeners.keydown || [];
+    kd[kd.length - 1](Object.assign({ type: 'keydown', key: k, preventDefault() {} }, extra || {}));
+  };
+  s.week = 2; s.day = 1; s.slot = 0; s.location = 'dorm'; api.render();
+  const rc = s.rngCounter, before = s.slot;
+  for (let i = 0; i < 5; i++) key(' ', { repeat: true });   // 模拟 held Space 的连发
+  assert.strictEqual(s.slot, before, 'I2 repeat:true 连发不得推进（段不被偷烧）');
+  assert.strictEqual(s.rngCounter, rc, 'I2 连发零抽样');
+  key(' ');                                                 // 对照组：同键非连发照旧生效
+  assert.strictEqual(s.slot, before + 1, 'I2 非 repeat 的 Space 仍推进（证守卫确在起作用）');
+  key('h', { repeat: true });
+  assert.strictEqual(api.__test.isUiHidden(), false, 'I2 repeat 连发的 H 不得翻转 ui-hidden');
+  key('Enter', { repeat: true });
+  assert.strictEqual(s.slot, before + 1, 'I2 repeat 连发的 Enter 同样不得推进');
+  key('Escape', { repeat: true });                          // Escape 连发也只是 no-op，不碰闸
+  assert.ok(!api.__test.isOverlayOpen(), 'I2 连发 Escape 不开闸也不推进');
+});
+
 // 导出 UI_FILES 与 mountUI 供其他测试文件复用（P3e-final I-2：audio.test.js 的「生产装载
 // 清单 + 外挂 audio.js」行为钉走的是同一份清单，抄第二份必然走样）。cases 注册面不变。
 module.exports = { cases, UI_FILES, mountUI };
