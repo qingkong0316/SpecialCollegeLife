@@ -601,6 +601,15 @@
     // V2c 下一步建议（用户 2026-10-13 指令：有固定事→推荐去干，没安排→推荐探索，别当无头苍蝇）。
     // 纯呈现层：只读 schedule/appointments/state 现成数据，零写 state、零抽样；建议是「提示 +
     // 可选一键动作」，玩家仍可自由行动（护玩家自主）。动作钮等价于玩家自己点地图/选行动。
+    // P3j-W0：课程→教室地点 id（确定性派生，非 rng）。room 是自由文本、非地图 id，
+    // 故按硬度/类别/体育特判落到 teach_lab/teach_old/teach_new/field，让「去教室」有个去处。
+    function courseLoc(co) {
+      if (!co) return 'teach_new';
+      if (co.category === 'lab' || co.hardness === 'lab') return 'teach_lab';
+      if (co.id === 'pe') return 'field';
+      if (co.category === 'free' || co.hardness === 'soft') return 'teach_old';
+      return 'teach_new';
+    }
     function adviceNode() {
       var slot = slotName();
       var co = G.schedule.courseAt(state, state.day, slot);
@@ -610,8 +619,12 @@
       });
       var wrap = el('div', 'advice'), tag, text, go = null;
       if (co) {
+        // P3j-W0：上课改手动出勤——给「去教室」钮（与赴约一致），推进不再自动移动（留翘课自主）。
+        var cl = courseLoc(co), lc = G.map.byId(cl);
         tag = '去上课';
-        text = '现在《' + co.name + '》@' + (co.room || '待定') + ' · 点「推进本段」即去出勤';
+        text = '现在《' + co.name + '》@' + (co.room || (lc ? lc.name : '教室')) +
+          ' · 点「去教室」出勤；直接推进＝留在原地（翘课）';
+        go = { label: '去教室', loc: cl };
       } else if (appt) {
         var nm = null; (G.data.npcs || []).forEach(function (n) { if (n.id === appt.npc) nm = n; });
         var lc = G.map.byId(appt.loc);

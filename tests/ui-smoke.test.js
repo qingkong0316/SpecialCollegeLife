@@ -1105,6 +1105,23 @@ test('V2c 下一步建议四态：有课→去上课、晚上→活动、夜间�
   assert.ok(dom.findNode(ui, '自由安排'), '白天无课→自由安排');
 });
 
+// P3j-W0 上课手动出勤：给「去教室」钮（手动跳、零抽样）；不点则推进不自动移动（留翘课自主）。
+test('P3j-W0 上课手动出勤：去教室钮移头像且零抽样；直接推进不自动跳', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  s.week = 2; s.day = 1; s.slot = 0; s.location = 'dorm'; api.render();   // 周一上午 math 有课，人在宿舍
+  const goBtn = dom.findButton(ui, '去教室');
+  assert.ok(goBtn, '上课段应给「去教室」手动出勤钮（bug 修复：不再靠推进自动移动）');
+  const rc = s.rngCounter;
+  goBtn.click();
+  assert.strictEqual(s.location, 'teach_new', '去教室把头像移到 math 教室（teach_new）');
+  assert.strictEqual(s.rngCounter, rc, '去教室零抽样（复放不破）');
+  s.location = 'dorm'; api.render();                          // 复位：不点去教室，直接推进
+  dom.findButton(ui, '推进本段').click();
+  assert.strictEqual(s.location, 'dorm', '直接推进＝留在原地（翘课自主），不自动跳教室');
+  assert.strictEqual(s.history[s.history.length - 1].category, 'class', '推进仍按上课段结算');
+});
+
 test('V2c 撞时段显式提示：投两门同一时段的课，点名两门+共同时段并说明已退豆', () => {
   for (let seed = 0; seed < 40; seed++) {
     const { c, doc: ui, api } = mountUI({ seed });
