@@ -2004,7 +2004,7 @@ test('P3k-T6 接线：独立 autoTimer 取 cfg.AUTOPLAY_MS，33ms 快进表不�
   assert.ok(/pacerTimer\s*=\s*root\.setInterval\(\s*tick\s*,\s*cfg\.TEXT_TICK_MS\s*\)/.test(src),
     'T5 快进表仍走 cfg.TEXT_TICK_MS（本波不得改节拍）');
   assert.ok(/skipHeld = false; if \(!autoOn\) stopPacer\(\)/.test(src),
-    'Ctrl 松开只撤快进表：autoOn 在场则自动表续跑');
+    'T5 keyup 守卫原样保留（本波不动）：stopPacer 只清 pacerTimer，autoTimer 句柄独立⇒自动表永不被它撤');
   assert.ok(css.indexOf('button.auto.on') >= 0, 'CSS 缺自动钮激活态 button.auto.on');
   assert.ok(/\.kf-hint\s*\{/.test(css), 'CSS 缺快进/自动提示条 .kf-hint（T5 deferred 本波落地）');
 });
