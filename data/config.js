@@ -23,6 +23,10 @@
     AFFECTION_CAP: [0, 100],       // 好感钳制区间
     SAVE_KEY: 'ucls:save:v1',      // localStorage 存档键
     SAVE_VERSION: 2,               // 存档 schema 版本（D-P3a-15：1→2，旧档拒读不迁移）
+                                   // 约定（P3k-T4）：加字段不 bump 版本——sanitize 会按档内 seed 深拷贝
+                                   // 初值补默认；仅语义变更（改名/重构/删）才 bump 并补一条
+                                   // MIGRATIONS[fromVersion]。
+    SAVE_MIN_VERSION: 2,           // P3k-T4 可迁移下限：低于此整单拒读；[下限,当前) 走逐级 MIGRATIONS
     HARDNESS_SLOTS: { soft: 0.5, normal: 1.0, lab: 1.5, hard: 2.0 },
     TEXT_SPEED: { slow: 1, mid: 3, fast: 8, off: 0 },  // 每 tick 出字数；off=整句即出
     TEXT_TICK_MS: 33,                                  // 打字机帧间隔

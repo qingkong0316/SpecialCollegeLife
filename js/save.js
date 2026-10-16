@@ -3,10 +3,14 @@
 // 软失败契约:存储缺席(vm/隐私模式)→ save/auto 返回 false、load 返回 null、clear/has noop,均不抛;
 // 存储在场但抛错(配额满/SecurityError)同样整体兜底:save→false、load→null、has→false、clear→noop。
 // 读档面(P3c A1 收口,取代 D-P3a 的 M-4「原样返回 obj.state」通面):load 经 sanitize——
-// 拒绝路径(整单 null):JSON 损坏 / 版本不符 / state 非纯对象 / seed 非整数 / 任一 baseline
-// 字段或 resources/attrs 子键形状损坏(修形状=替玩家改人生,不可静默);
+// 拒绝路径(整单 null):JSON 损坏 / 版本高于当前(version-future)或低于下限(version) / state 非纯对象 /
+// seed 非整数 / 任一 baseline 字段或 resources/attrs 子键形状损坏(修形状=替玩家改人生,不可静默);
 // 补默认路径:baseline 有而档无的字段,以同 seed createInitialState 的初值深拷贝补上
 // (在档字段原位保留、只尾追缺键 ⇒ 完好档 stringify 逐字节不变,同 seed 复放语义不动)。
+// 迁移缝(P3k-T4,取代 D-P3a-15「版本全等否则丢进度」):版本走区间 [SAVE_MIN_VERSION, SAVE_VERSION],
+// 落在 (下限,当前) 的档先按 G.save.MIGRATIONS[fromVersion] 逐级升到当前,再进 seed/形状/补默认。
+// 约定:**加字段不 bump 版本**——上面的补默认已按 seed 深拷贝初值兜住缺键,内容更新不丢玩家进度;
+// 只有语义变更(改名/重构/删)才 bump SAVE_VERSION 并在 MIGRATIONS 登记一条纯函数(零时钟零 rng)。
 // endReason 仅 endGame 后置,消费方仍不得假定键存在;load 永不抛(抛错面全转拒绝)。
 (function (root) {
   'use strict';
@@ -45,10 +49,28 @@
     function sanitize(obj) {
       var out = { ok: false, reason: '' };
       if (!obj || typeof obj !== 'object' || Array.isArray(obj)) { out.reason = 'corrupt'; return out; }
-      if (obj.version !== G.data.config.SAVE_VERSION) { out.reason = 'version'; return out; }
+      // 版本区间闸门(P3k-T4,取代 D-P3a-15 的全等拒绝):高于当前=未来档,单列 version-future
+      // 便于审计;低于 SAVE_MIN_VERSION=超出可迁移范围,仍整单拒读 reason=version
+      // (旧 v1 档的「拒读不迁移」既有钉与裁决不受影响)。
+      var cfg = G.data.config;
+      if (typeof obj.version !== 'number') { out.reason = 'version'; return out; }
+      if (obj.version > cfg.SAVE_VERSION) { out.reason = 'version-future'; return out; }
+      if (obj.version < cfg.SAVE_MIN_VERSION) { out.reason = 'version'; return out; }
       var st = obj.state;
       if (!st || typeof st !== 'object' || Array.isArray(st)) { out.reason = 'no-state'; return out; }
       if (!G.state) { out.reason = 'no-state-module'; return out; }
+      // 逐级升版:v→v+1,缺 upgrader 视作恒等(加字段不 bump 的约定 ⇒ 中间可无步骤)。
+      // 迁移必须早于 seed 判定/形状校验/补默认——upgrader 拿到的是旧形状档,由它改名/重构
+      // 成当前形状;纯函数纪律同上:零时钟零 rng,只在 obj 自身进出。
+      var M = (G.save && G.save.MIGRATIONS) || {};
+      for (var v = obj.version; v < cfg.SAVE_VERSION; v++) {
+        if (M[v]) { obj = M[v](obj) || obj; }
+        obj.version = v + 1;
+      }
+      // 迁移可整体替换 obj ⇒ 重取 state 引用;同一 no-state 判定复跑一次,兜住写坏的 upgrader
+      // (load 永不抛:宁可拒读,不可让后面的 st.seed 抛穿 loadWithStatus)。
+      st = obj.state;
+      if (!st || typeof st !== 'object' || Array.isArray(st)) { out.reason = 'no-state'; return out; }
       if (typeof st.seed !== 'number' || !Number.isInteger(st.seed)) { out.reason = 'bad-seed'; return out; }
       var base = G.state.createInitialState(st.seed >>> 0);
       var keys = Object.keys(base);
@@ -83,8 +105,12 @@
     function clear() {
       try { var s = store(); if (s) s.removeItem(key()); } catch (e) { /* noop */ }
     }
+    // MIGRATIONS:逐级升版扩展表 {fromVersion: 迁移函数(obj) 返回升级后的 obj}
+    // (sanitize 里在 seed/形状/补默认之前跑)。当前空=没有语义变更;登记时机只在 bump
+    // SAVE_VERSION 时,一条管 fromVersion→fromVersion+1。纯函数:零时钟零 rng;可整体替换
+    // obj,但须留 obj.state 为纯对象(否则拒读 reason=no-state)。
     G.save = { save: save, load: load, loadWithStatus: loadWithStatus,
-               has: has, clear: clear, auto: save };
+               has: has, clear: clear, auto: save, MIGRATIONS: {} };
   }
   root.Game = root.Game || {};
   boot();

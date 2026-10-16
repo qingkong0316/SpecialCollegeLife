@@ -249,4 +249,26 @@ test('A1: state 模块缺席(旧 vm 清单)→ 拒绝而非抛,load null', () =>
   assert.strictEqual(c.Game.save.loadWithStatus().reason, 'no-state-module');
 });
 
+// ---- P3k-T4：存档迁移缝（版本区间闸门 + 逐级 MIGRATIONS） ----
+test('P3k-T4 存档缝：version 高于当前→拒 version-future', () => {
+  const c = loadSv(); putRaw(c, { version: 999, state: { seed: 1 } });
+  assert.strictEqual(c.Game.save.loadWithStatus().reason, 'version-future');
+});
+test('P3k-T4 存档缝：version 低于下限→仍拒 version（保住旧 v1 整单拒读钉）', () => {
+  const c = loadSv(); putRaw(c, { version: 1, state: { seed: 1, week: 1 } });
+  assert.strictEqual(c.Game.save.loadWithStatus().reason, 'version');
+});
+test('P3k-T4 迁移链：注册 v2→v3 upgrader，v2 档被逐级升到当前并补默认后读入', () => {
+  const c = loadSv();
+  const base = c.Game.state.createInitialState(8);
+  c.Game.data.config.SAVE_VERSION = 3;                 // 假装发版把 schema 抬到 3
+  c.Game.save.MIGRATIONS[2] = function (obj) {         // 2→3：改名一个字段
+    obj.state.migrated = true; obj.version = 3; return obj;
+  };
+  putRaw(c, { version: 2, state: base });
+  const t = c.Game.save.load();
+  assert.strictEqual(t.migrated, true, '迁移函数应在补默认之前跑');
+  assert.strictEqual(t.seed, 8);
+});
+
 module.exports = { cases };
