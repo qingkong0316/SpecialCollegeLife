@@ -93,7 +93,8 @@
     var timer = null, afterPlay = null, devEntries = [], devOpen = false, backlogOpen = false, devMsg = '';
     var enrollErr = '';   // 终审修复波 #4：选课拒绝文案的 mount 域副本（enroll-err 带渲染只认它）
     var conflictMsg = ''; // V2c 撞时段显式提示（applyBet 每次重算：点名哪两门、同一时段）
-    var settleFlash = null;   // P3d W3：事件选择后的段结算浮条（一次性，plan 相渲染即清）
+    var settleFlash = null;   // P3d W3：段结算差分浮条（一次性，plan 相渲染即清）
+    var settleTitle = null;   // P3j-W2：结算卡标题（如「在图书馆主馆 · 自习」）；null=无标题行
     // Fix-Ring R1：数据缺 category 的 dev 面板告警缓冲——render() 头部清空、renderEnroll
     // 分组时经 categoryOf 重新灌入（每轮全量渲染自净，不跨 phase 残留）。
     var devWarns = [];
@@ -261,7 +262,7 @@
     function onAdvance() {
       if (state.ended || phase === 'scene' || phase === 'enroll') return;
       var ev = isClass() ? null : G.scenes.pick(state, slotName());
-      if (!ev) { doStep(); return; }
+      if (!ev) { doStep(true); return; }   // 无事件段：行动/上课 → 带地点结算卡
       phase = 'scene';
       render();
       clear(boxChoices);
@@ -327,13 +328,38 @@
         if (now !== snap.aff[n.id]) lines.push(n.name + ' 好感 ' + sgn(now - snap.aff[n.id]));
       });
       settleFlash = lines.length ? lines : null;
+      settleTitle = null;   // 事件结算无「地点行动」标题（走 buildLocSettle 才有）
       // P3e-C2 音频钩子（Issue 01）：结算差分算完的同一拍报「settle」；纯呈现，零写 state。
       if (G.audio) G.audio.sfx('settle');
     }
-    function doStep() {
+    // P3j-W2 地点行动结算卡：由 main.step 的 settleLog（category/activityId/deltas）造一张
+    // 「在<地点> · <行动> + 差分」小卡。只在「真有行动或有数值变化」时弹（纯路过/零变化不弹）。
+    // 事件路径 choose() 先 buildFlash 填 settleFlash，再 doStep→buildLocSettle；事件那一步
+    // settleLog 是空段（0 差分、无 activityId）→ 此处提前 return，不覆写事件结算。零写 state/rng。
+    function buildLocSettle(log) {
+      if (!log) return;
+      var d = log.deltas || {};
+      function sgn(n) { return (n > 0 ? '+' : '−') + Math.abs(Math.round(n)); }
+      var lines = [];
+      if (d.energy) lines.push('精力 ' + sgn(d.energy));
+      if (d.money) lines.push('金钱 ' + sgn(d.money));
+      if (d.fatigue) lines.push('疲劳 ' + sgn(d.fatigue));
+      if (d.stress) lines.push('压力 ' + sgn(d.stress));
+      var actName = log.activityId ? ((G.activities.byId(log.activityId) || {}).name || null) : null;
+      var hasDelta = d.energy || d.money || d.fatigue || d.stress;
+      if (!actName && !hasDelta && log.category !== 'class') return;   // 纯路过/零变化 → 不弹
+      var locName = ((G.map.byId(state.location) || {}).name) || '';
+      var what = actName ? actName : (log.category === 'class' ? '上课' : '这段');
+      settleTitle = (locName ? '在' + locName : '本段') + ' · ' + what;
+      settleFlash = lines.length ? lines : null;
+      if (G.audio) G.audio.sfx('settle');
+    }
+    function doStep(withLocCard) {
       var report = {};
       G.main.step(state, report);
-      if (report.settleLog) devEntries.push(report.settleLog);
+      // P3j-W2：仅「无事件的行动/上课段」造地点结算卡；事件段由 choose()→buildFlash 出结算，
+      // 不在此覆写（否则同段既行动又事件时事件差分被吞）。
+      if (report.settleLog) { devEntries.push(report.settleLog); if (withLocCard) buildLocSettle(report.settleLog); }
       phase = state.ended ? 'ended' : 'plan';
       render();
     }
@@ -1231,19 +1257,20 @@
         renderMap();
         if (isClass()) renderClass(); else renderActs();
         renderTargets();
-        if (settleFlash) {   // P3d 结算浮条：只活一屏（用户指令 #6「最后显示结算信息」）
+        if (settleFlash || settleTitle) {   // P3d/P3j-W2 结算卡：只活一屏（用户指令 #6「最后显示结算信息」）
           var fl = el('div', 'settle-flash');
+          if (settleTitle) fl.appendChild(el('p', 'settle-title', settleTitle));   // P3j-W2「在<地点> · <行动>」
           // P3e-D4（Issue 12）：差分按符号上色——正差分（'+'）绿、负差分（'−'，
           // sgn 用的是 U+2212 数学减号）红；无符号行（如理论上的 0 差）不着色。
           // 判定就地读 t 字符串，settleFlash 数组的内容/长度/时序一律不动，
           // 零写 state、零碰 rng（复放面逐字节不变）。
-          settleFlash.forEach(function (t) {
+          (settleFlash || []).forEach(function (t) {
             var sign = t.indexOf('+') >= 0 ? ' flash-pos'
                      : (t.indexOf('−') >= 0 ? ' flash-neg' : '');
             fl.appendChild(el('p', 'flash-line' + sign, t));
           });
           panelActs.appendChild(fl);
-          settleFlash = null;
+          settleFlash = null; settleTitle = null;
         }
       }
       renderDev(); renderBacklog(); renderTutorial();

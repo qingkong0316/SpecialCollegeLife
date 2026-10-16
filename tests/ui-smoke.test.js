@@ -1128,6 +1128,23 @@ test('P3j-W0 上课手动出勤：去教室钮移头像且零抽样；直接推�
   assert.strictEqual(s.history[s.history.length - 1].category, 'class', '推进仍按上课段结算');
 });
 
+// P3j-W2 地点结算卡：无事件的行动/上课段推进 → 弹「在<地点> · <行动/上课>」+ 差分小卡（只活一屏）。
+test('P3j-W2 地点结算卡：上课段推进弹带标题卡 + 精力差分；再渲染即消失', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  s.week = 2; s.day = 1; s.slot = 0; s.location = 'dorm';   // 周一上午 math 有课，人在宿舍
+  api.render();
+  const rc = s.rngCounter;
+  dom.findButton(ui, '推进本段').click();                     // isClass → doStep(true) → buildLocSettle
+  const title = ui.descendants().find(n => /(^|\s)settle-title(\s|$)/.test(n.className));
+  assert.ok(title && /上课/.test(title._text), '上课段应弹带「上课」标题的地点卡：' + (title && title._text));
+  assert.ok(ui.descendants().some(n => /(^|\s)flash-line(\s|$)/.test(n.className) && /精力/.test(n._text)),
+    '卡内含精力差分');
+  assert.strictEqual(s.rngCounter, rc, '地点结算卡零抽样（复放不破）');
+  api.render();                                               // 再渲染即清（只活一屏）
+  assert.ok(!ui.descendants().some(n => /(^|\s)settle-title(\s|$)/.test(n.className)), '结算卡只活一屏');
+});
+
 test('V2c 撞时段显式提示：投两门同一时段的课，点名两门+共同时段并说明已退豆', () => {
   for (let seed = 0; seed < 40; seed++) {
     const { c, doc: ui, api } = mountUI({ seed });

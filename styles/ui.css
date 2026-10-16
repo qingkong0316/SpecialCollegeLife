@@ -339,6 +339,9 @@ button.loc.selected { border-color: var(--accent); transform: translate(-50%, -5
   background: var(--fg); color: var(--bg); box-shadow: 0 8px 24px rgba(20, 30, 44, .4);
   animation: flash-in .5s ease; }
 .flash-line { margin: 2px 0; font-size: .86rem; letter-spacing: .04em; }
+/* P3j-W2 地点结算卡标题：「在<地点> · <行动>」，压在反相底上走 var(--bg) 文字保对比 */
+.settle-title { margin: 0 0 5px; padding-bottom: 5px; font-size: .9rem; font-weight: 700;
+  letter-spacing: .03em; color: var(--bg); border-bottom: 1px solid rgba(128, 128, 128, .35); }
 /* P3e-D4 Issue 12（修复环）：结算差分按符号上色——正差分绿、负差分红。
    底板是 background:var(--fg);color:var(--bg) 的反相条，故不能直取 --energy/--stress
    （同主题下与底板同为深/同为浅，实测 2.16:1~1.81:1 近乎不可读）；
