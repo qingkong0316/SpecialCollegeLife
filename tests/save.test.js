@@ -270,5 +270,16 @@ test('P3k-T4 迁移链：注册 v2→v3 upgrader，v2 档被逐级升到当前�
   assert.strictEqual(t.migrated, true, '迁移函数应在补默认之前跑');
   assert.strictEqual(t.seed, 8);
 });
+test('P3k-T4 修复环：MIGRATIONS upgrader 抛错→load 永不抛，拒读 bad-migration', () => {
+  const c = loadSv();
+  const base = c.Game.state.createInitialState(8);
+  c.Game.data.config.SAVE_VERSION = 3;                  // 抬版本让 v2 档进链
+  c.Game.save.MIGRATIONS[2] = function () { throw new Error('boom'); };
+  putRaw(c, { version: 2, state: base });
+  assert.doesNotThrow(() => c.Game.save.loadWithStatus());
+  assert.doesNotThrow(() => c.Game.save.load());
+  assert.strictEqual(c.Game.save.loadWithStatus().reason, 'bad-migration');
+  assert.strictEqual(c.Game.save.load(), null);
+});
 
 module.exports = { cases };
