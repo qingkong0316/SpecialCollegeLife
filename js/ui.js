@@ -110,6 +110,7 @@
     // P3b Task2 抽屉态（mount 闭包域，每局重挂自然重置）：组头默认全展开（undefined=开）。
     var drawers = {};
     var timer = null, afterPlay = null, devEntries = [], devOpen = false, backlogOpen = false, devMsg = '';
+    var autoOn = false, skipHeld = false, sceneEv = null;   // P3k-T5/T6 推进节律态（纯呈现，不入 state）
     var enrollErr = '';   // 终审修复波 #4：选课拒绝文案的 mount 域副本（enroll-err 带渲染只认它）
     var conflictMsg = ''; // V2c 撞时段显式提示（applyBet 每次重算：点名哪两门、同一时段）
     var settleFlash = null;   // P3d W3：段结算差分浮条（一次性，plan 相渲染即清）
@@ -291,6 +292,28 @@
       if (phase !== 'scene') return;
       if (!G.dialogue.done()) { G.dialogue.advance(); paintLine(); }
     }
+    function currentNodeRead() {
+      return !!(sceneEv && state.readNodes[sceneEv.id]);
+    }
+    // P3k-T5/T6 推进节律单拍（浏览器 setInterval 调；测试经 __test.tick 直调绕开假 DOM 无计时器）。
+    // 纪律：每拍至多做一个小动作；选项永不由机器点（守玩家能动性）；遇未读在快进下停。零 rng。
+    // 冻结闸口径与键盘调度器一致（isOverlayOpen/ended/enroll）：闸内 tick 一律 no-op。
+    // 快进只在 skipHeld（Ctrl 按住）时介入场景相；未读 ⇒ 停，绝不代替玩家补打字。
+    function tick() {
+      if (isOverlayOpen() || state.ended || phase === 'enroll') return;
+      if (phase === 'scene') {
+        if (boxChoices.children.length) return;                 // 有选项：等人点
+        if (!G.dialogue.done()) {
+          if (skipHeld && currentNodeRead()) G.dialogue.skip(); // 已读：整句瞬时出
+          else if (!autoOn && skipHeld) return;                 // 快进遇未读：停
+          tapLine();
+          return;
+        }
+        return;                                                  // done 且无选项：afterPlay 已回 plan
+      }
+      if (phase === 'plan') { if (autoOn || skipHeld) onAdvance(); }
+    }
+    function setSkip(on) { skipHeld = !!on; }
 
     // ---- 段循环 ----
     function slotName() { return G.clock.slotName(state); }
@@ -299,6 +322,7 @@
       if (state.ended || phase === 'scene' || phase === 'enroll') return;
       var ev = isClass() ? null : G.scenes.pick(state, slotName());
       if (!ev) { doStep(true); return; }   // 无事件段：行动/上课 → 带地点结算卡
+      sceneEv = ev;                        // P3k-T5：记下当前场景事件（currentNodeRead 的读源锚）
       phase = 'scene';
       render();
       clear(boxChoices);
@@ -1385,6 +1409,7 @@
       getPhone: function () { return phoneRecap; },
       isOverlayOpen: isOverlayOpen, closeAllOverlays: closeAllOverlays,
       isUiHidden: function () { return uiHidden; },
+      tick: tick, setSkip: setSkip,
       arriveAt: function (id) { arriveAt(id); },
       renderSceneFor: function (ev) {
       phase = 'scene'; render(); clear(boxChoices);
@@ -1424,12 +1449,17 @@
       doc.addEventListener('keydown', function (e) {
         if (!e || !e.key) return;
         if (e.repeat) return;                                  // I2：自动重复一律不吃
+        // 终审 fold-in：焦点在输入框/按钮时调度器让位原生路径（click/输入各走各的），防重复驱动。
+        // 既有测试的事件对象无 target 属性 ⇒ 守卫恒假、行为不变（假 DOM 节点亦无 tagName）。
+        var tg = e.target; if (tg && tg.tagName && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tg.tagName)) return;
         var k = e.key;
         if (k === 'Escape') {
           if (isOverlayOpen()) { closeAllOverlays(); render(); }
           else if (tutStep != null) tutQuit();
           return;
         }
+        if (k === 'Control') { skipHeld = true; return; }      // P3k-T5：Ctrl 按下上快进（闸内亦可挂/摘，
+        // 但 tick 与推进键同被闸冻结，快进只在 plan/scene 生效——松开走下面 keyup）。
         if (k === 'h' || k === 'H') {                          // I1：H 自有早闸，终局亦可摘 ui-hidden
           if (isOverlayOpen() || phase === 'enroll') return;
           uiHidden = !uiHidden; render();
@@ -1440,6 +1470,10 @@
           if (e.preventDefault) e.preventDefault();
           if (phase === 'scene') tapLine(); else onAdvance();
         }
+      });
+      // P3k-T5：Ctrl 是「按住」态——keyup 摘快进（无计时器面同口径：测试直调 keyup 监听）。
+      doc.addEventListener('keyup', function (e) {
+        if (e && e.key === 'Control') skipHeld = false;
       });
     }
     render();

@@ -1719,6 +1719,101 @@ test('P3k-T3 说话者名牌：scene.npc 具名则名牌显名+挂 spk-<id>，�
   assert.ok(/off/.test(nm2.className), '旁白无具名说话者时名牌应 off');
 });
 
+// ---- P3k-T5 已读快进 pacer（Ctrl 只跳已读·遇未读停·永不动选项·零 rng）----
+test('P3k-T5 已读快进：readNodes 命中即瞬时放行、遇未读停，纯 UI 计时零抽样', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  c.Game.scenes.pick = function () { return null; };   // 隔离：推进只走无事件段
+  s.week = 2; s.day = 1; s.slot = 0; s.location = 'dorm'; s.courses = []; api.render();
+  const rc = s.rngCounter;
+  // 无事件段：快进态下 tick 等同 Space 推进一段
+  api.__test.setSkip(true);
+  api.__test.tick();
+  assert.strictEqual(s.slot, 1, '快进应推进一段');
+  assert.strictEqual(s.rngCounter, rc, '快进不新增抽样（走既有 step 路径）');
+  // 闸内冻结：浮层开着时 tick 不动游标
+  dom.findButton(ui, '我的课表').click();
+  const held = s.slot;
+  api.__test.tick();
+  assert.strictEqual(s.slot, held, '闸内 tick 冻结');
+  api.__test.closeAllOverlays();
+  api.__test.setSkip(false);
+});
+
+// 场景相两钉（判定核心）：已读事件 tick 逐句烧到「选项墙」后机器停手；
+// 未读事件在快进下就地冻结（revealed 不涨）。readNodes 是唯一读源（markRead 落）。
+test('P3k-T5 场景相已读：tick 逐句放行至选项墙，随后永不代点选项', () => {
+  const { c, doc: ui, api } = mountUI();
+  const s = api.state;
+  s.courses = []; s.location = 'dorm'; s.week = 2; s.day = 7; s.slot = 3;  // golden 命中 sc-001（同事件插播钉）
+  s.readNodes['sc-001'] = true;
+  s.flags.ui.speed = 'off';
+  api.render();
+  dom.findButton(ui, '推进本段').click();              // onAdvance 记 sceneEv=sc-001
+  assert.strictEqual(api.__test.getPhase(), 'scene', '应已进入场景相');
+  const rc = s.rngCounter;
+  api.__test.setSkip(true);
+  let guard = 0;
+  while (!c.Game.dialogue.done() && guard++ < 400) api.__test.tick();
+  assert.ok(c.Game.dialogue.done(), '已读场景：快进应烧完全部台词');
+  assert.ok(dom.findButton(ui, '恶补到吐'), '烧完台词应抵达选项墙（选项已渲染）');
+  const shape = JSON.stringify(s);
+  for (let i = 0; i < 5; i++) api.__test.tick();       // 选项墙：机器不得伸手（守玩家能动性）
+  assert.strictEqual(JSON.stringify(s), shape, 'tick 永不代点选项（state 零变化）');
+  assert.ok(dom.findButton(ui, '恶补到吐'), '选项钮仍原样在场（未被消耗）');
+  assert.strictEqual(s.rngCounter, rc, '快进全程零烧 rng');
+  api.__test.setSkip(false);
+});
+
+test('P3k-T5 快进遇未读即停：未命中 readNodes 的打字场景 tick 不越权推进', () => {
+  const { c, doc: ui, api } = mountUI();
+  const s = api.state;
+  s.courses = []; s.location = 'dorm'; s.week = 2; s.day = 7; s.slot = 3;
+  api.render();                                        // 默认中速：非整句即出
+  dom.findButton(ui, '推进本段').click();
+  assert.strictEqual(api.__test.getPhase(), 'scene');
+  const rc = s.rngCounter;
+  const cur0 = c.Game.dialogue.current();
+  assert.ok(cur0 && cur0.typing, '前置：默认 mid 速台词正在逐字打字（非即时全显）');
+  api.__test.setSkip(true);
+  for (let i = 0; i < 8; i++) api.__test.tick();
+  const cur1 = c.Game.dialogue.current();
+  assert.strictEqual(cur1.revealed, cur0.revealed, '未读场景：快进停驻，revealed 不涨');
+  assert.strictEqual(s.slot, 3, '停驻期间不推进段');
+  assert.ok(!dom.findButton(ui, '恶补到吐'), '不应被快进到选项渲染');
+  assert.strictEqual(s.rngCounter, rc, '停驻全程零抽样');
+  api.__test.setSkip(false);
+});
+
+// 键盘接线钉：keydown Control 上闸快进 / keyup 摘除；终审 fold-in 的 e.target 守卫
+// （焦点在 input/button 上时调度器不重复驱动——原生 click 与键盘各走各的）。
+test('P3k-T5 Ctrl 接线：keydown 挂快进、keyup 摘除，e.target 守卫防重复驱动', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  c.Game.scenes.pick = function () { return null; };
+  s.week = 2; s.day = 1; s.slot = 0; s.location = 'dorm'; s.courses = []; api.render();
+  const rc = s.rngCounter;
+  const kd = c.document.listeners.keydown, ku = c.document.listeners.keyup;
+  assert.ok(ku && ku.length, '假 DOM 应存到 keyup 监听（Ctrl 松开面）');
+  const fireKd = (o) => kd[kd.length - 1](Object.assign({ type: 'keydown', preventDefault() {} }, o));
+  const fireKu = (o) => ku[ku.length - 1](Object.assign({ type: 'keyup' }, o));
+  fireKd({ key: 'Control' });
+  api.__test.tick();
+  assert.strictEqual(s.slot, 1, 'Ctrl 按下即快进态（tick 推进一段）');
+  fireKu({ key: 'Control' });
+  api.__test.tick();
+  assert.strictEqual(s.slot, 1, 'Ctrl 松开摘快进（tick 回 no-op）');
+  fireKd({ key: ' ', target: { tagName: 'BUTTON' } });  // 焦点在按钮：调度器让位原生 click
+  assert.strictEqual(s.slot, 1, 'e.target=BUTTON：Space 不被调度器重复驱动');
+  fireKd({ key: 'Control', target: { tagName: 'INPUT' } });
+  api.__test.tick();                                    // 若守卫缺席，这里会误挂快进并推进
+  assert.strictEqual(s.slot, 1, 'e.target=INPUT：Ctrl 同样被守卫拦下（快进未挂上）');
+  fireKu({ key: 'Control' });
+  fireKd({ key: ' ' });                                 // 对照组：无 target（既有测试形制）照旧推进
+  assert.strictEqual(s.slot, 2, '无 target 的 Space 仍推进（守卫不误伤）');
+  assert.strictEqual(s.rngCounter, rc, '接线走查全程零抽样');
+});
+
 // 导出 UI_FILES 与 mountUI 供其他测试文件复用（P3e-final I-2：audio.test.js 的「生产装载
 // 清单 + 外挂 audio.js」行为钉走的是同一份清单，抄第二份必然走样）。cases 注册面不变。
 module.exports = { cases, UI_FILES, mountUI };
