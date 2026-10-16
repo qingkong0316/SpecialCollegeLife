@@ -549,3 +549,10 @@ body.ui-hidden .hud, body.ui-hidden .map-grid, body.ui-hidden .actions,
 body.ui-hidden .settings, body.ui-hidden .advance, body.ui-hidden .dev,
 body.ui-hidden .backlog { visibility: hidden; }
 body.ui-hidden #app { padding-bottom: 0; }
+
+/* ---- P3k-T6 自动播放钮 + 快进/自动提示条（拆解报告 §6 行5；T5 deferred 的 .kf-hint 本波落地）----
+   静态态色（非动画），撞不到 styles.test 的 @keyframes 合成器纪律钉；颜色一律取 token，
+   不新增硬编码色值。提示条压在设置条尾部（.settings 是 flex），只在 skipHeld/autoOn 在场时
+   由 renderKfHint 挂/摘——关闭即撤下，不留残影。 */
+button.auto.on { color: var(--accent); font-weight: 700; }
+.kf-hint { font-size: .72rem; color: var(--muted); align-self: center; }

@@ -30,6 +30,7 @@
     HARDNESS_SLOTS: { soft: 0.5, normal: 1.0, lab: 1.5, hard: 2.0 },
     TEXT_SPEED: { slow: 1, mid: 3, fast: 8, off: 0 },  // 每 tick 出字数；off=整句即出
     TEXT_TICK_MS: 33,                                  // 打字机帧间隔
+    AUTOPLAY_MS: 900,                                  // P3k-T6 自动播放每段间隔（UI 计时，绝不喂 rng）
     SPEED_ORDER: ['slow', 'mid', 'fast', 'off'],       // 设置按钮循环序
     DEFAULT_TEXT_SPEED: 'mid',
     // ---- P3a 抢课/考试/结局常数（spec §2，全部引擎侧可调） ----

@@ -112,6 +112,7 @@
     var timer = null, afterPlay = null, devEntries = [], devOpen = false, backlogOpen = false, devMsg = '';
     var autoOn = false, skipHeld = false, sceneEv = null;   // P3k-T5/T6 推进节律态（纯呈现，不入 state）
     var pacerTimer = null;                                  // P3k-T5 修复：共享 pacer 计时器句柄（mount 闭包，零写 state；起停见 startPacer/stopPacer）
+    var autoTimer = null;                                   // P3k-T6 自动播放计时器句柄：**独立于** pacerTimer——自动走 cfg.AUTOPLAY_MS 可读节拍，快进走 33ms 帧（起停见 startAutoTimer/stopAutoTimer）
     var enrollErr = '';   // 终审修复波 #4：选课拒绝文案的 mount 域副本（enroll-err 带渲染只认它）
     var conflictMsg = ''; // V2c 撞时段显式提示（applyBet 每次重算：点名哪两门、同一时段）
     var settleFlash = null;   // P3d W3：段结算差分浮条（一次性，plan 相渲染即清）
@@ -180,6 +181,9 @@
     var locModal = el('div', 'loc-modal off');       // W-A 地点详情弹窗（fixed 遮罩+卡片）
     var noteOverlay = el('div', 'notebook off');     // W-E 笔记本浮层（fixed，同课表形制）
     var phoneBox = el('div', 'phone off');           // P3j-W3 睡前手机日结算浮层（fixed 全屏，仿锁屏通知）
+    // P3k-T6 快进/自动提示条（T5 deferred 一并落地）：常驻 mount 闭包节点，依 skipHeld||autoOn
+    // 挂/摘进设置条（renderKfHint）。纯呈现，零写 state、零碰 rngCounter（复放面零扰动）。
+    var kfHint = el('p', 'kf-hint', '快进/自动中·遇选项或未读会停');
     // P3e-final I-7：舞台装配抽成 mount 域幂等函数 ensureStage()。
     // 缺陷面：renderEnded() 的 clear(panelScene) 把 8 个舞台子节点整批摘走（假 DOM 里
     // 置 child.parent=null，真 DOM 里同 removeChild），而 devJump 只把 state.ended 置回
@@ -207,6 +211,10 @@
     ensureStage();   // 首挂装配（旧形制是一串 panelScene.appendChild(...)，语义逐位等价）
     settingsBar.appendChild(speedBtn);
     settingsBar.appendChild(devBtn); settingsBar.appendChild(backlogBtn);
+    // P3k-T6 自动播放开关：文案/激活类由 renderSettings 回显（autoOn 是 mount 闭包态，不入 state）。
+    // toggleAuto 是 mount 域函数声明（提升），装配处可前向引用，同 tutReplay 形制。
+    var autoBtn = btn('auto', '自动：关', function () { toggleAuto(); });
+    settingsBar.appendChild(autoBtn);
     // V2：独立「我的课表」浮层开关（选课后有内容；enroll 相 renderTimetable 自动隐藏）
     settingsBar.appendChild(btn('toggle-timetable', '我的课表', function () {
       openOverlay(tableOpen ? null : 'table'); render();
@@ -317,10 +325,35 @@
     }
     function setSkip(on) { skipHeld = !!on; }
     // P3k-T5 修复（审查关键项：真浏览器里 tick 从未被任何计时器调用 ⇒ Ctrl 快进空转）。
-    // 共享一把 pacer 计时器，由 skipHeld/autoOn 起停：起于 Ctrl/自动，停于二者皆退。
+    // 一把快进 pacer，起于 Ctrl keydown（T6 起自动另有自己的表，见 startAutoTimer，不再共用本表）。
     // 双起安全靠 `if (pacerTimer) return`；游离拍的隐患由 tick 头部空转守卫（#1）消解。
     function startPacer() { if (pacerTimer || !root.setInterval) return; pacerTimer = root.setInterval(tick, cfg.TEXT_TICK_MS); }
     function stopPacer() { if (pacerTimer && root.clearInterval) root.clearInterval(pacerTimer); pacerTimer = null; }
+    // P3k-T6 自动播放：自有节拍器，间隔取 cfg.AUTOPLAY_MS（~900ms 可读 cadence），
+    // **绝不复用**上面那把 33ms 快进表——33ms 一拍没人读得完。判定核心全在 tick 内
+    // （冻结闸/选项墙/未读停），本处只负责「谁去点这根节拍器」，与 T5 快进接线同形制。
+    // 两把表句柄互不相干（stopPacer 只清 pacerTimer）：Ctrl 松开时自动表照跑，无须停。
+    function toggleAuto() {
+      autoOn = !autoOn;
+      if (autoOn) startAutoTimer(); else stopAutoTimer();
+      renderSettings();
+      renderKfHint();   // 点下即回显提示条（不等下一拍 render；纯呈现）
+    }
+    function startAutoTimer() {
+      if (autoTimer || !root.setInterval) return;            // 双起幂等 + 无计时器面（假 DOM/复放 vm）no-op
+      autoTimer = root.setInterval(tick, cfg.AUTOPLAY_MS);
+    }
+    function stopAutoTimer() {
+      if (autoTimer && root.clearInterval) root.clearInterval(autoTimer);
+      autoTimer = null;
+    }
+    // P3k-T6 提示条挂/摘（幂等：常驻节点只一把判据，重复 render 不堆积）。
+    function hintInBar() { return kfHint.parent === settingsBar || kfHint.parentNode === settingsBar; }
+    function renderKfHint() {
+      var on = skipHeld || autoOn;
+      if (on && !hintInBar()) settingsBar.appendChild(kfHint);
+      else if (!on && hintInBar()) settingsBar.removeChild(kfHint);
+    }
 
     // ---- 段循环 ----
     function slotName() { return G.clock.slotName(state); }
@@ -1271,6 +1304,10 @@
     function renderSettings() {
       var sp = state.flags.ui.speed || cfg.DEFAULT_TEXT_SPEED;
       speedBtn.textContent = '速度：' + (SPEED_CN[sp] || sp);   // 仅显示汉化；state 仍存英文键
+      // P3k-T6 自动钮回显：文案 + 激活类（styles/ui.css button.auto.on）。纯呈现，零写 state。
+      // 「倍速」沿用上面的速度档（slow/mid/fast/off 决定逐字节奏），本钮只切「是否自动推进」。
+      autoBtn.textContent = '自动：' + (autoOn ? '开' : '关');
+      autoBtn.className = 'auto' + (autoOn ? ' on' : '');
     }
 
     // ---- P3c D2 引导呈现（B2 §3/§5）：遮罩挖孔（CSS 呼吸动画，不拦滚动、零布局位移）
@@ -1336,6 +1373,7 @@
     function render() {
       devWarns.length = 0;
       renderStatus(); renderTiers(); renderSettings(); renderTheme();
+      renderKfHint();   // P3k-T6 快进/自动提示条挂/摘（排在 enroll 早退分支之前 ⇒ 各相一致）
       renderTimetable();   // V2 独立课表浮层（tableOpen 关或 enroll 相即自隐，零布局位移）
       renderLocModal();    // W-A 地点详情弹窗（locModalId 空或非 plan 相即自隐）
       renderNotebook();    // W-E 笔记本浮层（noteOpen 关即自隐）
@@ -1419,6 +1457,9 @@
       isOverlayOpen: isOverlayOpen, closeAllOverlays: closeAllOverlays,
       isUiHidden: function () { return uiHidden; },
       tick: tick, setSkip: setSkip,
+      // P3k-T6：测试只翻 autoOn 再直调 tick（假 DOM 无 setInterval ⇒ startAutoTimer 走守卫 no-op，
+      // 浏览器接线面另有源码级钉守着 AUTOPLAY_MS，见 ui-smoke 的 T6 接线钉）。
+      setAuto: function (on) { autoOn = !!on; },
       arriveAt: function (id) { arriveAt(id); },
       renderSceneFor: function (ev) {
       phase = 'scene'; render(); clear(boxChoices);
@@ -1484,7 +1525,10 @@
         }
       });
       // P3k-T5：Ctrl 是「按住」态——keyup 摘快进并撤 pacer（无计时器面同口径：测试直调 keyup 监听）。
-      // 仅在 autoOn 也退时才停表：留待 Task6 自动播放复用同一节拍器（autoOn 在场则计时器续跑）。
+      // `if (!autoOn)` 守卫按 T5 原样保留（本波裁定不动这行）。P3k-T6 自动另有自己的 autoTimer
+      // 句柄（startAutoTimer/stopAutoTimer），stopPacer 从不触碰它 ⇒ 自动表与这行互不相干。
+      // 已知交互（记入终检，非本波改动面）：自动开着时按过 Ctrl，松开后快进表仍会以
+      // TEXT_TICK_MS 继续跑（tick 的 autoOn 分支照旧放行），要停只能再点「自动」关掉。
       doc.addEventListener('keyup', function (e) {
         if (e && e.key === 'Control') { skipHeld = false; if (!autoOn) stopPacer(); }
       });
