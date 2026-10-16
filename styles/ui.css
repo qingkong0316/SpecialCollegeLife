@@ -289,6 +289,19 @@ body.theme-dark .scene-lines { background: rgba(22, 30, 44, .88); color: #eef2f7
   border-radius: 12px; min-height: 44px; text-align: left; padding: 8px 14px; }
 body.theme-dark .scene .choices button { background: rgba(22, 30, 44, .88); color: #eef2f7; }
 
+/* ---- P3k-T3 说话者名牌（台词上方彩底胶囊；拆解报告 §6 行13）----
+   层叠：与台词同 z-index:3（组件内层值，非顶层魔数），压在 bg/veil/暗角(z0/z1) 之上——
+   D2 契约「文字永远在暗角之上可读」对本胶囊同样成立，否则半透明暗角会吃掉 --spk-ink
+   的对比度余量。显隐靠 js/ui.js paintStage 切 className（旁白 ⇒ 'scene-name off'，
+   第 7 行 .off{display:none !important} 即整体隐藏）；无动画，故不进任何关键帧。 */
+.scene-name { position: relative; z-index: 3; display: inline-block; align-self: flex-start;
+  margin: 0 0 4px; padding: 3px 12px; border-radius: var(--r-pill); font-size: .86rem;
+  font-weight: 700; color: var(--spk-ink); background: var(--spk-narr); letter-spacing: .04em; }
+.scene-name.spk-npc_lin   { background: var(--spk-lin); }
+.scene-name.spk-npc_zhao  { background: var(--spk-zhao); }
+.scene-name.spk-npc_chen  { background: var(--spk-chen); }
+.scene-name.spk-npc_xiaoman { background: var(--spk-xiaoman); }
+
 /* ---- P3g 大地图：写实鸟瞰底图 + 圆形编号标签（发光）+ 悬停浮层 + 头像 ----
    底图 = assets/img/map/map-campus.png（写实数字绘画鸟瞰，3:2）；canvas 锁同宽高比 + cover
    ⇒ 百分比坐标与图内片区对齐。删去旧 CSS 示意层（河/路/虚线分区/区名）。 */

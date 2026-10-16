@@ -43,6 +43,15 @@
   };
   // NPC → 占位立绘角色（正式立绘用户后补，届时只换本表+文件）；表情差分集合按现有素材。
   var NPC_PORTRAIT = { npc_lin: 'p-senior', npc_zhao: 'p-roommate', npc_chen: 'p-lab' };
+  // P3k-T3 说话者名牌：NPC id → 显示名。装载序保证 data/npcs.js 先于本文件（index.html 与
+  // tests/ui-smoke.test.js 的 UI_FILES 同口径），故模块作用域即建好；纯查表零 rng、零写 state。
+  // 清单里没有 data/npcs.js 的旧 vm 装载面（audio/p3a-integration/ui-main-inject 三处）⇒ 表空、
+  // 名牌走 off 分支静默，绝不抛错（存在性守卫）。
+  var NPC_NAME = {};   // id → 显示名（mount 前从 data/npcs 建，纯查表零 rng）
+  (function () {
+    var npcs = root.Game && root.Game.data && root.Game.data.npcs;
+    if (npcs) npcs.forEach(function (n) { NPC_NAME[n.id] = n.name; });
+  })();
   var NPC_MOODS = {
     npc_lin:  { neutral: 'neutral', happy: 'happy', worried: 'worried', angry: 'worried' },
     npc_zhao: { neutral: 'neutral', happy: 'happy', worried: 'angry', angry: 'angry' },
@@ -150,6 +159,7 @@
     var sceneVeil = el('div', 'scene-veil');
     var sceneVignette = el('div', 'stage-vignette off');
     var scenePortrait = el('img', 'scene-portrait off');
+    var sceneName = el('p', 'scene-name off');   // P3k-T3 说话者名牌（台词上方胶囊，按 npc 着色）
     var boxLines = el('p', 'scene-lines');
     var boxChoices = el('div', 'choices');
     var btnAdvance = btn('advance', '推进本段', function () { onAdvance(); });
@@ -169,11 +179,12 @@
     var noteOverlay = el('div', 'notebook off');     // W-E 笔记本浮层（fixed，同课表形制）
     var phoneBox = el('div', 'phone off');           // P3j-W3 睡前手机日结算浮层（fixed 全屏，仿锁屏通知）
     // P3e-final I-7：舞台装配抽成 mount 域幂等函数 ensureStage()。
-    // 缺陷面：renderEnded() 的 clear(panelScene) 把 7 个舞台子节点整批摘走（假 DOM 里
+    // 缺陷面：renderEnded() 的 clear(panelScene) 把 8 个舞台子节点整批摘走（假 DOM 里
     // 置 child.parent=null，真 DOM 里同 removeChild），而 devJump 只把 state.ended 置回
     // false、从不回挂 ⇒ ended 之后再进 scene 相演的是一台空舞台。首挂与 render() 的非
     // ended 分支共用本函数，按**同一 append 顺序**幂等回挂（D2 层叠契约：bg→veil→
-    // vignette→lines→next-line→portrait→choices，同 z 层内 DOM 序即层叠序）。
+    // vignette→name→lines→next-line→portrait→choices，同 z 层内 DOM 序即层叠序；
+    // P3k-T3 名牌插在台词之前，故舞台子节点 7→8，tests/ui-smoke.test.js 的 I-7 钉同步抬档）。
     // 在位判据同时读 parentNode 与 parent：真浏览器元素上只有 parentNode（无 parent），
     // tests/fake-dom.js 的节点只有 parent（无 parentNode）——任一已指向 panelScene 即
     // 视为在位、不再 appendChild（真 DOM 里重复 append 同节点=移动，会重放一次性动画）。
@@ -184,6 +195,8 @@
       if (!stageAttached(sceneVeil)) panelScene.appendChild(sceneVeil);
       // P3e-D2（Issue 02）：暗角层紧随 bg/veil 之后、台词/立绘/选项之前。
       if (!stageAttached(sceneVignette)) panelScene.appendChild(sceneVignette);
+      // P3k-T3：名牌压在台词之前（DOM 序即 flex 序 ⇒ 胶囊永远在台词框上方）。
+      if (!stageAttached(sceneName)) panelScene.appendChild(sceneName);
       if (!stageAttached(boxLines)) panelScene.appendChild(boxLines);
       if (!stageAttached(btnNextLine)) panelScene.appendChild(btnNextLine);
       if (!stageAttached(scenePortrait)) panelScene.appendChild(scenePortrait);
@@ -231,6 +244,14 @@
       // P3e-C2：换景即换 BGM（同 bg 键口径）。存在性守卫——假 DOM/复放测试无 audio 模块，no-op。
       if (G.audio) G.audio.bgm(bg);
       var npc = (ev && ev.scene && ev.scene.npc) || (ev && EVENT_SPEAKER[ev.id]) || null;
+      // P3k-T3 名牌：具名说话者上胶囊，旁白/无具名隐藏。纯呈现，零写 state/零 rng。
+      if (npc && NPC_NAME[npc]) {
+        sceneName.textContent = NPC_NAME[npc];
+        sceneName.className = 'scene-name spk-' + npc;
+      } else {
+        sceneName.textContent = '';
+        sceneName.className = 'scene-name off';
+      }
       var mood = (ev && ev.scene && ev.scene.portrait) || 'neutral';
       var set = npc && NPC_MOODS[npc];
       if (set && NPC_PORTRAIT[npc]) {
@@ -1332,9 +1353,9 @@
       }
       if (state.ended) { renderEnded(); }
       else {
-        // P3e-final I-7：ended 相的 renderEnded() 用 clear(panelScene) 摘走了 7 个舞台
+        // P3e-final I-7：ended 相的 renderEnded() 用 clear(panelScene) 摘走了 8 个舞台
         // 子节点；devJump/读档把 ended 置回 false 后，进 scene 渲染之前必须按首挂同一
-        // 装配函数幂等回补，否则演空舞台（背景/台词层/「下一句」/立绘/选项槽全缺席）。
+        // 装配函数幂等回补，否则演空舞台（背景/台词层/名牌/「下一句」/立绘/选项槽全缺席）。
         ensureStage();
         renderMap();
         if (isClass()) renderClass(); else renderActs();

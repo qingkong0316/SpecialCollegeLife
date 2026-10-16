@@ -34,6 +34,11 @@ body {
   --cat-lab: #dbe6dd;
   --cat-free: #e7e5dc;
   --cat-req: #e0e2e3;
+  /* P3k-T3 说话者色板：名牌是「彩底+白字」胶囊，底色调深到能承白字（对比≥4.5）。
+     浅主题实算 --spk-ink #f4f6f7 压各底：lin 6.49 / zhao 6.15 / chen 5.76 / xiaoman 6.04 /
+     narr 6.67——最低 5.76 仍远过 AA 正文线，无需再压深。 */
+  --spk-lin: #3a5a86; --spk-zhao: #7a4a86; --spk-chen: #2f6b57; --spk-xiaoman: #8a4a5a;
+  --spk-narr: #5a5560; --spk-ink: #f4f6f7;
   /* P3e Wave A：非色 Design Token 标度（字号/间距/圆角/阴影/z 入 token） */
   --fs-xs: .72rem; --fs-sm: .86rem; --fs-md: 1rem; --fs-lg: 1.25rem; --fs-xl: 1.7rem;
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px;
@@ -63,5 +68,10 @@ body.theme-dark {
   --cat-lab: #2c4438;
   --cat-free: #443c2a;
   --cat-req: #2f3740;
+  /* P3k-T3 说话者色板（夜段档）：底再压深一档，墨青面上承近白字更省力。
+     实算 --spk-ink #eef2f4 压各底：lin 8.03 / zhao 8.05 / chen 7.94 / xiaoman 7.89 /
+     narr 8.17——最低 7.89，两主题同守 AA 4.5。 */
+  --spk-lin: #2e4a6e; --spk-zhao: #5f3a6e; --spk-chen: #265146; --spk-xiaoman: #6e3a48;
+  --spk-narr: #4a4650; --spk-ink: #eef2f4;
 }
 button { font: inherit; color: inherit; }
