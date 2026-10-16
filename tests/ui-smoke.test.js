@@ -1594,12 +1594,9 @@ test('P3f 抵达旁白·缺表优雅退回：未装载 locNarration 时前往为
 
 // ---- P3k-T1 浮层互斥单闸 ----
 test('P3k-T1 浮层单闸：四类可交互浮层互斥、phone 入闸、settleFlash 一次性不入闸', () => {
-  const { doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
   const s = api.state;
-  // 开地点弹窗后再开课表 ⇒ 弹窗关（互斥）
-  api.render();
-  const openLoc = () => { s.location = 'dorm'; api.render(); };
-  // 用设置条钮开笔记本，再开课表，笔记本应关
+  // 开笔记本后再开课表 ⇒ 笔记本关（互斥）
   dom.findButton(ui, '笔记本').click();
   assert.ok(api.__test.isOverlayOpen(), '开笔记本后应在闸内');
   dom.findButton(ui, '我的课表').click();
@@ -1612,6 +1609,25 @@ test('P3k-T1 浮层单闸：四类可交互浮层互斥、phone 入闸、settleF
   const rc = s.rngCounter;
   api.__test.closeAllOverlays();
   assert.strictEqual(s.rngCounter, rc, '关闸零抽样');
+  // 终检 D（复审 Imp#4）：phone 入闸的**直断**。它是快进 pacer 失控的兜底闸（跨日即开闸），
+  // 旧钉只经 doStep 折叠 + W3 回归间接覆盖 ⇒ 摘掉 `|| phoneRecap !== null` 全绿无人报警。
+  // 技法复用 P3k-T5：stub scenes.pick 恒 null ⇒ 推进只走无事件段，夜间段推进必跨日。
+  c.Game.scenes.pick = function () { return null; };
+  s.week = 2; s.day = 1; s.slot = 3; s.location = 'dorm'; s.courses = [];
+  api.render();
+  assert.ok(!api.__test.isOverlayOpen(), '前置：跨日前不在闸内');
+  dom.findButton(ui, '推进本段').click();                 // 夜间段结算 → 跨入 day2 → phoneRecap 生成
+  assert.strictEqual(s.day, 2, '前置：应已跨入次日');
+  assert.ok(api.__test.getPhone(), '前置：睡前手机日结算应已生成');
+  assert.strictEqual(api.__test.isOverlayOpen(), true, 'phone 必须入闸（日结算挡住推进）');
+  api.__test.setSkip(true);                               // 快进态直调 tick：闸内仍须全 no-op
+  const slotInGate = s.slot;
+  api.__test.tick();
+  assert.strictEqual(s.slot, slotInGate, 'phone 闸内 tick 冻游标（不得隔着日结算推进段）');
+  assert.strictEqual(s.day, 2, 'phone 闸内 tick 不得再跨日');
+  api.__test.setSkip(false);
+  api.__test.closeAllOverlays();
+  assert.strictEqual(s.rngCounter, rc, 'phone 入闸走查全程零抽样');
 });
 
 // ---- P3k-T2 全局键盘推进 + 隐藏 UI 截图模式 ----
@@ -1658,7 +1674,7 @@ test('P3k-T2 I1 终局不冻结 H：ui-hidden 挂着到达结局仍能一键摘�
   assert.ok(api.__test.isUiHidden(), '前置：isUiHidden 为真');
   s.ended = true; api.render();                       // 直达结局面（第 18 周定局等价面）
   assert.ok(dom.findNode(ui, '本学期结束'), '前置：结局面确实已渲染（内容就在被隐藏的 .actions 里）');
-  // 因果链钉：结局内容确实住在 .actions —— 正是 body.ui-hidden 那七条选择器点名的容器，
+  // 因果链钉：结局内容确实住在 .actions —— 正是 body.ui-hidden 那八条选择器点名的容器，
   //  hence「H 被 ended 冻住」= 玩家对着一片看不见结局、也点不到重开的空白屏。
   let anc = dom.findNode(ui, '本学期结束'), inActs = false;
   while (anc) {
@@ -2039,6 +2055,136 @@ test('P3k-T6 修复：自动开着时松开 Ctrl 仍无条件 clearInterval 撤 
   assert.strictEqual(clearedArg, 999, '撤的正是 pacerTimer 句柄（autoTimer 独立句柄不在此缝）');
   assert.strictEqual(s.rngCounter, rc, '走查全程零抽样');
   api.__test.setAuto(false);
+});
+
+// ---- P3k 终检 fix wave（整支复审 4 Important + 小修；A/B/F 三条行为钉）----
+// 复审 Imp#1：切标签/Alt-Tab 时 OS 常不再发 keyup ⇒ skipHeld 与 33ms pacer 卡在「按住」态，
+// 回来就是失控快进。安全网挂 window blur，**只撤快进面**（autoTimer 是玩家显式点下的「自动」
+// 开关，失焦不替玩家关）。mountUI 的假 DOM 没有 root.addEventListener ⇒ 那段注册被存在性守卫
+// 整体跳过（这正是「既有 502 钉零扰动」的机制），故本钉按 D2 那批自建 ctx 形制：mount **之前**
+// 就把 c.addEventListener/c.setInterval 备好，才验得到安全网真被注册、真撤表。
+test('P3k-终检 A：window blur 撤快进旗标与 pacer，但绝不动 autoTimer（自动是用户显式开关）', () => {
+  const c = H.makeContext();
+  const doc = dom.makeDom();
+  c.document = doc; c.localStorage = fakeStore();
+  c.localStorage.setItem('ucls:tutorial', 'done');      // 空键会抢跑标题屏，按 D2 自建 ctx 形制避开
+  UI_FILES.forEach(f => H.load(c, f));                  // 装载期 boot 无 addEventListener ⇒ 只跑一次真注册
+  const on = {};
+  c.addEventListener = function (ev, fn) { (on[ev] = on[ev] || []).push(fn); };
+  let scheduled = 0, cleared = 0, clearedArg = null;
+  c.setInterval = function () { scheduled++; return 900 + scheduled; };   // pacer=901 / auto=902
+  c.clearInterval = function (h) { cleared++; clearedArg = h; };
+  const s = c.Game.state.createInitialState(5);
+  s.flags.ui = { speed: c.Game.data.config.DEFAULT_TEXT_SPEED };
+  s.enrolled = true; s.courses = [];                     // 空课表：推进恒走无事件段
+  s.week = 2; s.day = 1; s.slot = 0; s.location = 'dorm';
+  c.Game.scenes.pick = function () { return null; };
+  c.Game.ui.mount(s);
+  const api = c.Game.ui;
+  assert.ok(on.blur && on.blur.length === 1, 'mount 应向 window 注册一条 blur 安全网');
+  const blur = on.blur[on.blur.length - 1];
+  const kd = c.document.listeners.keydown, ku = c.document.listeners.keyup;
+  const rc = s.rngCounter;
+  // ① 按住 Ctrl：快进旗标上、pacer 起（前置）
+  kd[kd.length - 1]({ type: 'keydown', key: 'Control', preventDefault() {} });
+  assert.strictEqual(scheduled, 1, '前置：Ctrl 应起一把 pacer 计时器');
+  api.__test.tick();
+  assert.strictEqual(s.slot, 1, '前置：快进态 tick 推进一段');
+  // ② 失焦：skipHeld 落旗 + 撤的正是 pacer 句柄
+  blur();
+  assert.strictEqual(cleared, 1, 'blur 应 clearInterval 撤快进表');
+  assert.strictEqual(clearedArg, 901, '撤的正是 pacerTimer 句柄');
+  api.__test.tick();
+  assert.strictEqual(s.slot, 1, 'blur 后 tick 回 no-op（skipHeld 确被清零，不只撤了表）');
+  // ③ 「自动」开着再失焦：900ms 自动表与 autoOn 旗标一律不动（那是玩家的开关）
+  ku[ku.length - 1]({ type: 'keyup', key: 'Control' });   // 先按常规摘干净，避免与 ② 的计数纠缠
+  assert.strictEqual(cleared, 1, '前置：pacer 已被 ② 的 blur 撤过，keyup 再撤是空操作（幂等）');
+  dom.findButton(doc.getElementById('app'), '自动').click();   // 走真接线：toggleAuto → autoOn + startAutoTimer
+  assert.strictEqual(scheduled, 2, '「自动」钮应起独立 autoTimer');
+  assert.strictEqual(clearedArg, 901, '前置：此前撤过的仍只是 pacer 句柄');
+  blur();
+  assert.strictEqual(cleared, 1, 'blur 绝不撤 autoTimer（自动是用户显式开关）');
+  api.__test.tick();
+  assert.strictEqual(s.slot, 2, '失焦后自动照跑（tick 仍推进，autoOn 未被替玩家关掉）');
+  assert.strictEqual(s.rngCounter, rc, '失焦安全网走查全程零抽样');
+});
+
+// 复审 Imp#2：引导遮罩（.tutorial fixed 层）只挡**鼠标**，旧形制没把它算进推进冻结闸 ⇒
+// Space/Enter 与快进/自动的 tick 会在气泡底下把底层段/场景翻掉，讲的与看的两屏分家。
+//  tutStep 一并入冻结闸；Escape 分支在闸之前早退（D2 那两条「Esc 弃导」钉口径不破），
+//  H/Control 亦不受影响。Space 驱动「点击任意处继续」是后续 nicety，本波明确不越界。
+test('P3k-终检 B：引导步在场时键盘推进与 tick 一律冻结，Esc 弃导解闸后照旧推进', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], tut: 'fresh' });
+  const s = api.state;
+  const key = (k) => {
+    const kd = c.document.listeners.keydown || [];
+    kd[kd.length - 1](Object.assign({ type: 'keydown', key: k, preventDefault() {} }));
+  };
+  assert.ok(dom.hasClass(ui, 'tut-bubble'), '前置：引导气泡在场（tutStep 非空）');
+  assert.strictEqual(c.localStorage._dump['ucls:tutorial'], '4', '前置：plan 相补位落步 4');
+  const slot0 = s.slot, rc = s.rngCounter;
+  key(' ');
+  key('Enter');
+  assert.strictEqual(s.slot, slot0, 'B：引导在场时 Space/Enter 不得翻底层段');
+  api.__test.setSkip(true);
+  api.__test.tick();
+  assert.strictEqual(s.slot, slot0, 'B：引导在场时快进 tick 亦冻结');
+  api.__test.setSkip(false);
+  api.__test.setAuto(true);
+  api.__test.tick();
+  assert.strictEqual(s.slot, slot0, 'B：引导在场时自动 tick 亦冻结');
+  api.__test.setAuto(false);
+  assert.strictEqual(s.rngCounter, rc, 'B：冻结走查零抽样');
+  // 解闸面（本钉的后半）：Esc 仍可达 ⇒ 弃导后推进键立刻恢复，冻结只随引导在场
+  key('Escape');
+  assert.strictEqual(c.localStorage._dump['ucls:tutorial'], 'off', 'B：Esc→tutQuit 路径不得被新闸吞掉');
+  assert.ok(!dom.hasClass(ui, 'tut-bubble'), 'B：弃导后气泡撤除');
+  key(' ');
+  assert.strictEqual(s.slot, slot0 + 1, 'B：解闸后 Space 照旧推进一段');
+});
+
+// 复审小修 F：读档（tryLoadSave）须连同快进/自动的 mount 闭包态与两把计时器一并复位——
+// 旧形制只停打字机表，跨读档边界留着 33ms 快进/900ms 自动续命（新档一进门就被拉飞）。
+// 同一条另钉 CSS：.scene .next-line 补进 body.ui-hidden 清单（截图模式不留半颗虚线按钮）。
+test('P3k-终检 F：读档复位快进/自动旗标与两把表；「下一句」键进 ui-hidden 截图清单', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  c.Game.scenes.pick = function () { return null; };
+  s.week = 2; s.day = 1; s.slot = 0; s.location = 'dorm'; s.courses = [];
+  api.render();
+  let scheduled = 0, cleared = 0;
+  const clearedArgs = [];
+  c.setInterval = function () { scheduled++; return 900 + scheduled; };
+  c.clearInterval = function (h) { cleared++; clearedArgs.push(h); };
+  // 把两态都挂上：Ctrl 快进（旗标+pacer）+ 点「自动」钮（旗标+autoTimer）
+  const kd = c.document.listeners.keydown;
+  kd[kd.length - 1]({ type: 'keydown', key: 'Control', preventDefault() {} });
+  dom.findButton(ui, '自动').click();
+  assert.strictEqual(scheduled, 2, '前置：pacer 与 autoTimer 各起一把');
+  assert.strictEqual(dom.findButton(ui, '自动').textContent, '自动：开', '前置：自动回显为开');
+  // 落一盘存档，再走 dev「读档」按钮（真读 tryLoadSave 那条路径）
+  assert.strictEqual(c.Game.save.save(s), true, '前置：存档应落盘');
+  dom.findButton(ui, '结算明细').click();
+  dom.findButton(ui, '读档').click();
+  assert.strictEqual(cleared, 2, 'F：读档须撤掉快进 pacer 与自动两把计时器');
+  assert.ok(clearedArgs.indexOf(901) >= 0 && clearedArgs.indexOf(902) >= 0,
+    'F：撤的正是 pacer(901) 与 autoTimer(902) 两个句柄：' + JSON.stringify(clearedArgs));
+  const slotAfterLoad = s.slot;
+  api.__test.tick();
+  assert.strictEqual(s.slot, slotAfterLoad, 'F：读档后 tick 全 no-op（skipHeld/autoOn 旗标已复位）');
+  assert.strictEqual(dom.findButton(ui, '自动').textContent, '自动：关',
+    'F：读档后「自动」文案随 renderSettings 回同步（不留开了却已关的假回显）');
+  assert.ok(!dom.findNode(ui, '快进/自动中'), 'F：读档后提示条应撤下');
+  // CSS 面（源码级，同 T6 接线钉形制）：截图模式的外围清单须含舞台上那颗「下一句/补全整句」
+  const css = fs.readFileSync(path.join(H.ROOT, 'styles/ui.css'), 'utf8').replace(/\s+/g, ' ');
+  const m = /body\.ui-hidden [^{]*\{[^}]*visibility: hidden/.exec(css);
+  assert.ok(m, '缺 body.ui-hidden 外围隐藏清单规则');
+  ['hud', 'map-grid', 'actions', 'settings', 'advance', 'dev', 'backlog'].forEach(sel =>
+    assert.ok(m[0].indexOf('.ui-hidden .' + sel) >= 0, 'ui-hidden 清单丢了 ' + sel));
+  assert.ok(m[0].indexOf('.ui-hidden .scene .next-line') >= 0,
+    'F：「下一句/补全整句」键须一并藏进截图模式（与 .advance 同为外围推进钮）');
 });
 
 // 导出 UI_FILES 与 mountUI 供其他测试文件复用（P3e-final I-2：audio.test.js 的「生产装载

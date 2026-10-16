@@ -5,7 +5,7 @@
 // 读档面(P3c A1 收口,取代 D-P3a 的 M-4「原样返回 obj.state」通面):load 经 sanitize——
 // 拒绝路径(整单 null):JSON 损坏 / 版本高于当前(version-future)或低于下限·非整数(version) / state 非纯对象 /
 // seed 非整数 / 任一 baseline 字段或 resources/attrs 子键形状损坏(修形状=替玩家改人生,不可静默)/
-// 迁移函数抛错(bad-migration,链上 try/catch 全收,不逸出 load);
+// 迁移函数抛错或返回真值非对象(bad-migration,链上 try 包整段循环体,一律不逸出 load);
 // 补默认路径:baseline 有而档无的字段,以同 seed createInitialState 的初值深拷贝补上
 // (在档字段原位保留、只尾追缺键 ⇒ 完好档 stringify 逐字节不变,同 seed 复放语义不动)。
 // 迁移缝(P3k-T4,取代 D-P3a-15「版本全等否则丢进度」):版本走区间 [SAVE_MIN_VERSION, SAVE_VERSION],
@@ -66,8 +66,13 @@
       // 成当前形状;纯函数纪律同上:零时钟零 rng,只在 obj 自身进出。
       var M = (G.save && G.save.MIGRATIONS) || {};
       for (var v = obj.version; v < cfg.SAVE_VERSION; v++) {
-        if (M[v]) { try { obj = M[v](obj) || obj; } catch (e) { out.reason = 'bad-migration'; return out; } }
-        obj.version = v + 1;
+        // P3k 终检 C(复审 Imp#3):try 包**整段循环体**而非只包 upgrader 调用。旧形制把
+        // 「obj.version = v + 1」留在 try 外,upgrader 返回真值非对象(字符串/数字等奇形)时
+        // 该赋值即抛 TypeError 并直逸出 sanitize → load 抛穿,破本文件头条「load 永不抛」契约。
+        try {
+          if (M[v]) { obj = M[v](obj) || obj; }
+          obj.version = v + 1;
+        } catch (e) { out.reason = 'bad-migration'; return out; }
       }
       // 链尾防御性复核:逐级升版理论上恒到当前,upgrader 若乱改落点也整单拒读(复用既有 reason)。
       if (obj.version !== cfg.SAVE_VERSION) { out.reason = 'version'; return out; }
@@ -112,8 +117,8 @@
     // MIGRATIONS:逐级升版扩展表 {fromVersion: 迁移函数(obj) 返回升级后的 obj}
     // (sanitize 里在 seed/形状/补默认之前跑)。当前空=没有语义变更;登记时机只在 bump
     // SAVE_VERSION 时,一条管 fromVersion→fromVersion+1。纯函数:零时钟零 rng;可整体替换
-    // obj,但须留 obj.state 为纯对象(否则拒读 reason=no-state);upgrader 抛错不逸出 load,
-    // 链上 try/catch 整单拒读 reason=bad-migration。
+    // obj,但须留 obj.state 为纯对象(否则拒读 reason=no-state);upgrader 抛错**或返回真值非对象**
+    // 都不逸出 load——链上 try 包整段循环体(P3k 终检 C),整单拒读 reason=bad-migration。
     G.save = { save: save, load: load, loadWithStatus: loadWithStatus,
                has: has, clear: clear, auto: save, MIGRATIONS: {} };
   }

@@ -307,9 +307,11 @@
     // P3k-T5/T6 推进节律单拍（浏览器 setInterval 调；测试经 __test.tick 直调绕开假 DOM 无计时器）。
     // 纪律：每拍至多做一个小动作；选项永不由机器点（守玩家能动性）；遇未读在快进下停。零 rng。
     // 冻结闸口径与键盘调度器一致（isOverlayOpen/ended/enroll）：闸内 tick 一律 no-op。
+    // P3k 终检 B（复审 Imp#2）：引导步 tutStep 同闸（与上面调度器同一套判据）——旧形制下快进/
+    // 自动会隔着引导遮罩把底层段/场景翻掉，气泡讲的是上一屏的事。
     // 快进只在 skipHeld（Ctrl 按住）时介入场景相；未读 ⇒ 停，绝不代替玩家补打字。
     function tick() {
-      if (isOverlayOpen() || state.ended || phase === 'enroll') return;
+      if (isOverlayOpen() || state.ended || phase === 'enroll' || tutStep != null) return;
       if (!autoOn && !skipHeld) return;                        // P3k-T5 修复：空转守卫——非快进非自动 ⇒ tick 完全 no-op（消除 scene 打字中 fall-through 到 tapLine 的隐性自动放行）
       if (phase === 'scene') {
         if (boxChoices.children.length) return;                 // 有选项：等人点
@@ -1223,6 +1225,10 @@
       stopTimer();
       afterPlay = null;
       sceneEv = null;                        // P3k-T5 修复：读档复位当前事件引用，currentNodeRead 不读上一场景遗留节点的已读态
+      // P3k 终检 F（复审小修）：快进/自动的 mount 闭包态同栏复位——读档前按着的 Ctrl、
+      // 挂着的 33ms 表与 900ms 自动表都不该跨读档边界续命（否则新档一进门就被拉飞/偷跑）。
+      // 只清闭包变量与计时器句柄，零写 state；「自动」按钮文案由紧随的 render()→renderSettings 重新同步。
+      skipHeld = false; autoOn = false; stopPacer(); stopAutoTimer();
       devEntries.length = 0;
       clear(boxChoices);
       phase = state.ended ? 'ended' : 'plan';
@@ -1512,7 +1518,10 @@
         }
         if (k === 'Control') { skipHeld = true; startPacer(); return; }   // P3k-T5：Ctrl 按下上快进并起共享 pacer（闸内亦可挂/摘，
         // 但 tick 与推进键同被闸冻结，快进只在 plan/scene 生效——松开走下面 keyup；重复按下由 startPacer 的 pacerTimer 判据幂等挡下）。
-        if (isOverlayOpen() || phase === 'enroll' || state.ended) return;   // 模态/选课/终局冻结推进键
+        // P3k 终检 B（复审 Imp#2）：引导步（tutStep）一并纳入本闸。引导遮罩只挡鼠标，旧形制漏了
+        // 它 ⇒ Space/Enter 会在气泡底下把段/场景偷偷翻掉。Escape/H/Control 分支仍在上面早退，
+        // 「Esc 弃导」那两条 D2 钉口径不受影响（故 tutStep 绝不写进 isOverlayOpen/closeAllOverlays）。
+        if (isOverlayOpen() || phase === 'enroll' || state.ended || tutStep != null) return;   // 模态/选课/终局/引导冻结推进键
         if (k === ' ' || k === 'Enter') {
           // P3k-T5 二修（裁定收口）：e.target 守卫只作用于 Space/Enter 这两条推进键——
           // 防「焦点按钮 + Space：原生 click 与调度器 onAdvance 双发」。
@@ -1533,6 +1542,13 @@
       doc.addEventListener('keyup', function (e) {
         if (e && e.key === 'Control') { skipHeld = false; stopPacer(); }
       });
+      // P3k 终检 A（整支复审 Imp#1）：window 失焦安全网。切标签/Alt-Tab 时 OS 常不再送 keyup，
+      // 于是快进旗标与那把 33ms 表都卡在「按住」态——回来就是失控快进（复审点名的 runaway）。
+      // 本行**只撤快进面**：autoTimer 是玩家显式点下的「自动」开关，失焦不替玩家做主。
+      // 装载面无 root.addEventListener（假 DOM/vm 复放）即整体跳过 ⇒ 既有测试零扰动。
+      if (root.addEventListener) {
+        root.addEventListener('blur', function () { skipHeld = false; stopPacer(); });
+      }
     }
     render();
     if (opts.loadFirst) tryLoadSave();   // D2 标题屏「继续存档」入口

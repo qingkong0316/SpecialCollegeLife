@@ -213,4 +213,60 @@ test('styles: P3f-W4 过渡关键帧在场（相位上浮 + 立绘/浮层/头像
   assert.ok(/\.map-avatar\.moving\s*\{[^}]*animation/.test(css), '头像 .moving 应挂 animation（行走起伏）');
 });
 
+// ---- P3k 终检 E（整支复审 Imp#6）：说话者名牌色板 --spk-* 的 AA 对比回归钉 ----
+// 动机：T3 落地时复审独立复算过两主题各 5 色（全过 AA），但**没有钉**——此后任何人改
+// --spk-* 或 --spk-ink 都可能把名牌字色悄悄拉到不可读（.scene-name 走 var(--spk-ink) 压
+// var(--spk-*) 底，见 styles/ui.css:294-303）。helper 与 I-4 那条反相配对钉同源同口径
+// （那批 helper 住在 I-4 测试体内、非文件作用域，故此处按原样复制，不改既有钉）。
+// 实算基线（本钉落地时算得，最低的是浅主题 --spk-chen 5.763，余量 1.26）：
+//   浅主题 ink #f4f6f7：lin 6.486 / zhao 6.147 / chen 5.763 / xiaoman 6.039 / narr 6.673
+//   深主题 ink #eef2f4：lin 8.033 / zhao 8.046 / chen 7.940 / xiaoman 7.893 / narr 8.166
+test('styles: 说话者名牌色板 --spk-* 五色对同块 --spk-ink 的对比度 ≥4.5（浅/深两主题，P3k 终检 E）', () => {
+  const css = read('styles/base.css');
+  function blockOf(sel) {
+    const m = new RegExp(sel.replace(/\./g, '\\.') + '\\s*\\{').exec(css);
+    assert.ok(m, 'base.css 缺块：' + sel);
+    const open = m.index + m[0].length - 1;
+    let depth = 0, end = open;
+    for (; end < css.length; end++) {
+      if (css[end] === '{') depth++;
+      else if (css[end] === '}') { depth--; if (!depth) break; }
+    }
+    assert.ok(end > open, '块体不完整：' + sel);
+    return css.slice(open + 1, end).replace(/\/\*[\s\S]*?\*\//g, '');   // 剥注释免被说明文字误判
+  }
+  function declOf(block, token) {
+    const m = block.match(new RegExp('(^|[;\\s])' + token + '\\s*:\\s*([^;]+);'));
+    return m ? m[2].trim() : null;
+  }
+  function rgb(hex) {
+    const h = hex.replace('#', '');
+    const f = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+    assert.ok(/^[0-9a-fA-F]{6}$/.test(f), '非 6 位十六进制色值：' + hex);
+    return [parseInt(f.slice(0, 2), 16), parseInt(f.slice(2, 4), 16), parseInt(f.slice(4, 6), 16)];
+  }
+  function lum(hex) {   // WCAG 2.x 相对亮度
+    return [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => {
+      const c = rgb(hex)[i] / 255;
+      return sum + k * (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+    }, 0);
+  }
+  function contrast(a, b) {   // 两色对比度（大/小，恒 ≥1）
+    const la = lum(a), lb = lum(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+  [[':root', '浅主题'], ['body.theme-dark', '深主题']].forEach(pair => {
+    const block = blockOf(pair[0]), label = pair[1];
+    const ink = declOf(block, '--spk-ink');
+    assert.ok(ink, label + '(' + pair[0] + ') 缺定义 --spk-ink——名牌字色是五块底的共用墨色');
+    ['--spk-lin', '--spk-zhao', '--spk-chen', '--spk-xiaoman', '--spk-narr'].forEach(t => {
+      const bg = declOf(block, t);
+      assert.ok(bg, label + ' 缺定义 ' + t + '（名牌底档）');
+      const ratio = contrast(ink, bg);
+      assert.ok(ratio >= 4.5, label + ' ' + t + ' ' + bg + ' 压 ' + ink +
+        ' 名牌墨色对比度仅 ' + ratio.toFixed(3) + '（<4.5 AA 正文线，静默改色板的失效路径）');
+    });
+  });
+});
+
 module.exports = { cases };
