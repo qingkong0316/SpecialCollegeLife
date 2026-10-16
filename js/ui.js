@@ -1458,24 +1458,27 @@
       doc.addEventListener('keydown', function (e) {
         if (!e || !e.key) return;
         if (e.repeat) return;                                  // I2：自动重复一律不吃
-        // 终审 fold-in：焦点在输入框/按钮时调度器让位原生路径（click/输入各走各的），防重复驱动。
-        // 既有测试的事件对象无 target 属性 ⇒ 守卫恒假、行为不变（假 DOM 节点亦无 tagName）。
-        var tg = e.target; if (tg && tg.tagName && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tg.tagName)) return;
         var k = e.key;
         if (k === 'Escape') {
           if (isOverlayOpen()) { closeAllOverlays(); render(); }
           else if (tutStep != null) tutQuit();
           return;
         }
-        if (k === 'Control') { skipHeld = true; startPacer(); return; }   // P3k-T5：Ctrl 按下上快进并起共享 pacer（闸内亦可挂/摘，
-        // 但 tick 与推进键同被闸冻结，快进只在 plan/scene 生效——松开走下面 keyup；重复按下由 startPacer 的 pacerTimer 判据幂等挡下）。
         if (k === 'h' || k === 'H') {                          // I1：H 自有早闸，终局亦可摘 ui-hidden
           if (isOverlayOpen() || phase === 'enroll') return;
           uiHidden = !uiHidden; render();
           return;
         }
+        if (k === 'Control') { skipHeld = true; startPacer(); return; }   // P3k-T5：Ctrl 按下上快进并起共享 pacer（闸内亦可挂/摘，
+        // 但 tick 与推进键同被闸冻结，快进只在 plan/scene 生效——松开走下面 keyup；重复按下由 startPacer 的 pacerTimer 判据幂等挡下）。
         if (isOverlayOpen() || phase === 'enroll' || state.ended) return;   // 模态/选课/终局冻结推进键
         if (k === ' ' || k === 'Enter') {
+          // P3k-T5 二修（裁定收口）：e.target 守卫只作用于 Space/Enter 这两条推进键——
+          // 防「焦点按钮 + Space：原生 click 与调度器 onAdvance 双发」。
+          // Esc/H/Ctrl 是全局命令，不得被守卫吞掉：本局是点击驱动游戏，玩家一点「推进本段」
+          // 焦点即停在 BUTTON，若沿用函数顶部 blanket 守卫，鼠标党按住 Ctrl 快进永远空转。
+          // 既有测试（含 D2 Esc 钉）喂的事件无 target ⇒ 守卫恒假、行为不变。
+          var tg = e.target; if (tg && tg.tagName && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tg.tagName)) return;
           if (e.preventDefault) e.preventDefault();
           if (phase === 'scene') tapLine(); else onAdvance();
         }

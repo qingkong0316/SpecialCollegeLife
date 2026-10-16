@@ -1785,9 +1785,9 @@ test('P3k-T5 快进遇未读即停：未命中 readNodes 的打字场景 tick �
   api.__test.setSkip(false);
 });
 
-// 键盘接线钉：keydown Control 上闸快进 / keyup 摘除；终审 fold-in 的 e.target 守卫
-// （焦点在 input/button 上时调度器不重复驱动——原生 click 与键盘各走各的）。
-test('P3k-T5 Ctrl 接线：keydown 挂快进、keyup 摘除，e.target 守卫防重复驱动', () => {
+// 键盘接线钉：keydown Control 上闸快进 / keyup 摘除；e.target 守卫（二修裁定后）
+// 只作用于 Space/Enter 分支——防「焦点按钮原生 click + 调度器」双发；Ctrl 不受守卫限制。
+test('P3k-T5 Ctrl 接线：keydown 挂快进、keyup 摘除，e.target 守卫只挡 Space/Enter', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
   const s = api.state;
   c.Game.scenes.pick = function () { return null; };
@@ -1805,12 +1805,12 @@ test('P3k-T5 Ctrl 接线：keydown 挂快进、keyup 摘除，e.target 守卫防
   assert.strictEqual(s.slot, 1, 'Ctrl 松开摘快进（tick 回 no-op）');
   fireKd({ key: ' ', target: { tagName: 'BUTTON' } });  // 焦点在按钮：调度器让位原生 click
   assert.strictEqual(s.slot, 1, 'e.target=BUTTON：Space 不被调度器重复驱动');
-  fireKd({ key: 'Control', target: { tagName: 'INPUT' } });
-  api.__test.tick();                                    // 若守卫缺席，这里会误挂快进并推进
-  assert.strictEqual(s.slot, 1, 'e.target=INPUT：Ctrl 同样被守卫拦下（快进未挂上）');
+  fireKd({ key: 'Control', target: { tagName: 'INPUT' } });   // 二修裁定：守卫只挡 Space/Enter，不挡 Ctrl
+  api.__test.tick();                                    // Ctrl 应挂上快进（BUTTON/INPUT 焦点同理可达）
+  assert.strictEqual(s.slot, 2, 'e.target=INPUT：Ctrl 不被守卫拦下，快进挂上并推进');
   fireKu({ key: 'Control' });
   fireKd({ key: ' ' });                                 // 对照组：无 target（既有测试形制）照旧推进
-  assert.strictEqual(s.slot, 2, '无 target 的 Space 仍推进（守卫不误伤）');
+  assert.strictEqual(s.slot, 3, '无 target 的 Space 仍推进（守卫不误伤）');
   assert.strictEqual(s.rngCounter, rc, '接线走查全程零抽样');
 });
 
@@ -1870,6 +1870,50 @@ test('P3k-T5 接线：Ctrl 起停共享 pacer 计时器、被调回调即 tick�
   assert.strictEqual(liAfter ? liAfter.lineIndex : -1, liBefore, '空转 tick 不推进台词（消除自动放行隐患）');
   assert.strictEqual(JSON.stringify(s), snapState, '空转 tick：state 逐字节不变');
   assert.strictEqual(s.rngCounter, snapRng, '空转 tick 零抽样');
+});
+
+// 二修钉（审查第二轮 Critical）：本局是点击驱动游戏——玩家先点「推进本段」钮，焦点即停在
+// BUTTON 上；此后 onKey 顶部的 blanket e.target 守卫把 Ctrl/H/Esc 一并吞掉 ⇒ 鼠标党快进
+// 永远空转（496 绿全用无 target 事件，从未暴露）。裁定：守卫只许挡 Space/Enter 两键，
+// Escape/H/Control 为全局命令，BUTTON 焦点下必须可达。
+test('P3k-T5 二修：e.target 守卫只挡 Space/Enter——BUTTON 焦点下 Ctrl 照常调度 pacer、H/Esc 可达', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  c.Game.scenes.pick = function () { return null; };   // 隔离：推进只走无事件段
+  s.week = 2; s.day = 1; s.slot = 0; s.location = 'dorm'; s.courses = []; api.render();
+  // mount 之后才 stub 计时器（假 DOM 本无 setInterval，startPacer 原为 no-op）
+  let scheduled = 0, cleared = 0;
+  c.setInterval = function (fn) { scheduled++; c.__pacerFn = fn; return 999; };
+  c.clearInterval = function () { cleared++; };
+  const kd = c.document.listeners.keydown, ku = c.document.listeners.keyup;
+  const fireKd = (o) => kd[kd.length - 1](Object.assign({ type: 'keydown', preventDefault() {} }, o));
+  const fireKu = (o) => ku[ku.length - 1](Object.assign({ type: 'keyup' }, o));
+  const BTN = { tagName: 'BUTTON' };
+  const rc = s.rngCounter;
+  // ① 鼠标党主场景：焦点在推进钮上按住 Ctrl ⇒ 快进必须挂上、pacer 必须被调度。
+  fireKd({ key: 'Control', target: BTN });
+  assert.strictEqual(scheduled, 1, 'BUTTON 焦点下 Ctrl keydown 应调度 pacer（守卫不挡快进）');
+  assert.strictEqual(c.__pacerFn, api.__test.tick, '被调度回调即 tick 本身');
+  // ② 同一 BUTTON 焦点下 Space/Enter：守卫仍须拦下（防原生 click + 调度器双发）。
+  const slot0 = s.slot;
+  fireKd({ key: ' ', target: BTN });
+  fireKd({ key: 'Enter', target: BTN });
+  assert.strictEqual(s.slot, slot0, 'BUTTON 焦点下 Space/Enter 被守卫拦下（防双驱动）');
+  api.__test.tick();                                    // 快进态直调 tick：应推进一段
+  assert.strictEqual(s.slot, slot0 + 1, 'Ctrl 已挂上快进态（skipHeld 未被 e.target 阻断）');
+  fireKu({ key: 'Control', target: BTN });
+  assert.strictEqual(cleared, 1, 'keyup Ctrl 撤表（keyup 面无守卫）');
+  // ③ BUTTON 焦点下 H：隐 UI 全局开关必须可达。
+  fireKd({ key: 'h', target: BTN });
+  assert.strictEqual(api.__test.isUiHidden(), true, 'BUTTON 焦点下 H 仍可隐藏 UI');
+  fireKd({ key: 'h', target: BTN });
+  assert.strictEqual(api.__test.isUiHidden(), false, '再按 H 复原');
+  // ④ BUTTON 焦点下 Esc：浮层开着必须能关（D2 钉的无 target 形制另走原口径）。
+  dom.findButton(ui, '我的课表').click();
+  assert.strictEqual(api.__test.isOverlayOpen(), true, '前置：浮层已开');
+  fireKd({ key: 'Escape', target: BTN });
+  assert.strictEqual(api.__test.isOverlayOpen(), false, 'BUTTON 焦点下 Esc 仍可关浮层');
+  assert.strictEqual(s.rngCounter, rc, '二修走查全程零抽样');
 });
 
 // 导出 UI_FILES 与 mountUI 供其他测试文件复用（P3e-final I-2：audio.test.js 的「生产装载
