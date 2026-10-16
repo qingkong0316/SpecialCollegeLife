@@ -497,3 +497,34 @@ button.advice-go { flex: 0 0 auto; min-height: 40px; background: var(--accent);
   .scene-portrait:not(.off), .timetable:not(.off), .notebook:not(.off),
   .map-avatar.moving { animation: none; }
 }
+
+/* ---- P3j-W3 睡前手机·每日结算（仿夜间锁屏通知流）---- */
+/* 机身面刻意走固定深底 + 浅字，不取 --panel/--fg：手机锁屏是「夜里低头看设备」的装置隐喻，
+   与 App 明暗主题解耦才成立；浅字压在深底上对比恒高（约 #eef2f4 on #0d151d ≈ 15:1），
+   比反相到主题色更稳。参照 .loc-card-name(#fff) 既有的「浮层/装置面用固定色」先例。 */
+.phone { position: fixed; inset: 0; z-index: var(--z-modal); display: flex; align-items: center;
+  justify-content: center; padding: 18px; background: rgba(10, 15, 24, .74); }
+@media (hover: hover) and (pointer: fine) { .phone { backdrop-filter: blur(4px); } }
+.phone-screen { width: min(360px, 94vw); max-height: 88vh; overflow-y: auto; padding: 14px 14px 16px;
+  border-radius: 26px; color: #eef2f4;
+  background: linear-gradient(180deg, #16202b 0%, #0d151d 100%);
+  box-shadow: 0 24px 60px rgba(6, 10, 16, .6), inset 0 0 0 1px rgba(255, 255, 255, .08);
+  animation: overlay-in .24s ease-out; }
+.phone-status { font-size: .74rem; letter-spacing: .04em; color: rgba(238, 242, 244, .55);
+  text-align: center; margin-bottom: 4px; }
+.phone-title { font-size: 1.06rem; font-weight: 700; text-align: center; margin: 2px 0 12px; color: #f3f6f8; }
+.phone-notifs { display: flex; flex-direction: column; gap: 8px; }
+.notif-card { display: grid; grid-template-columns: auto 1fr auto;
+  grid-template-areas: 'app title time' 'body body body'; gap: 2px 8px;
+  padding: 9px 11px; border-radius: 14px; background: rgba(255, 255, 255, .09);
+  animation: notif-in .3s ease-out; }
+.notif-app { grid-area: app; align-self: center; font-size: .68rem; font-weight: 700; color: #9fd0c4; }
+.notif-time { grid-area: time; align-self: center; font-size: .68rem; color: rgba(238, 242, 244, .5); }
+.notif-title { grid-area: title; margin: 0; font-size: .86rem; font-weight: 600; color: #f3f6f8; }
+.notif-body { grid-area: body; margin: 3px 0 0; font-size: .82rem; line-height: 1.45; color: rgba(238, 242, 244, .82); }
+.phone-summary { margin: 14px 2px 12px; padding-top: 10px; font-size: .82rem; text-align: center;
+  color: rgba(238, 242, 244, .72); border-top: 1px solid rgba(255, 255, 255, .12); }
+button.phone-close { width: 100%; min-height: 44px; border: none; border-radius: 14px;
+  background: #eef2f4; color: #101820; font-weight: 700; font-size: .92rem; }
+@keyframes notif-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .phone-screen, .notif-card { animation: none; } }

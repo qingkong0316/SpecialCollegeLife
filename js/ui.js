@@ -95,6 +95,7 @@
     var conflictMsg = ''; // V2c 撞时段显式提示（applyBet 每次重算：点名哪两门、同一时段）
     var settleFlash = null;   // P3d W3：段结算差分浮条（一次性，plan 相渲染即清）
     var settleTitle = null;   // P3j-W2：结算卡标题（如「在图书馆主馆 · 自习」）；null=无标题行
+    var phoneRecap = null;    // P3j-W3：日终「睡前手机」结算浮层数据 {week,day,notifs:[{app,title,body,time}],summary}；null=关
     // Fix-Ring R1：数据缺 category 的 dev 面板告警缓冲——render() 头部清空、renderEnroll
     // 分组时经 categoryOf 重新灌入（每轮全量渲染自净，不跨 phase 残留）。
     var devWarns = [];
@@ -153,6 +154,7 @@
     var tableOverlay = el('div', 'timetable off');   // V2 独立课表浮层（fixed，同 tutBox 形制）
     var locModal = el('div', 'loc-modal off');       // W-A 地点详情弹窗（fixed 遮罩+卡片）
     var noteOverlay = el('div', 'notebook off');     // W-E 笔记本浮层（fixed，同课表形制）
+    var phoneBox = el('div', 'phone off');           // P3j-W3 睡前手机日结算浮层（fixed 全屏，仿锁屏通知）
     // P3e-final I-7：舞台装配抽成 mount 域幂等函数 ensureStage()。
     // 缺陷面：renderEnded() 的 clear(panelScene) 把 7 个舞台子节点整批摘走（假 DOM 里
     // 置 child.parent=null，真 DOM 里同 removeChild），而 devJump 只把 state.ended 置回
@@ -197,7 +199,7 @@
     // 是宽屏魔数，窄屏时间头换行即压脸）——外层一次 sticky，内层随流，永不互叠。
     var hud = el('div', 'hud');
     hud.appendChild(statusbar); hud.appendChild(tierBox);   // P3j-W1：去冗余 .stats 三条 bar，状态统一由 .tiers 卡片承载
-    [hud, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox, tableOverlay, locModal, noteOverlay]
+    [hud, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox, tableOverlay, locModal, noteOverlay, phoneBox]
       .forEach(function (n) { app.appendChild(n); });
 
     // ---- 打字机 ----
@@ -356,12 +358,76 @@
     }
     function doStep(withLocCard) {
       var report = {};
+      var wBefore = state.week, dBefore = state.day;
       G.main.step(state, report);
       // P3j-W2：仅「无事件的行动/上课段」造地点结算卡；事件段由 choose()→buildFlash 出结算，
       // 不在此覆写（否则同段既行动又事件时事件差分被吞）。
       if (report.settleLog) { devEntries.push(report.settleLog); if (withLocCard) buildLocSettle(report.settleLog); }
+      // P3j-W3：一天四段走完（day/week 游标跨界）→ 弹「睡前手机」日结算浮层（只读 history，零 rng/state 写）。
+      if (state.week !== wBefore || state.day !== dBefore) phoneRecap = buildDayRecap(wBefore, dBefore);
       phase = state.ended ? 'ended' : 'plan';
       render();
+    }
+
+    // ---- P3j-W3 睡前手机日结算（通知流）----
+    // 只读 state.history 当天记录 + 当前资源，确定性生成（氛围通知按 周×日 取模，绝不走 rng）；
+    // 零写 state、零碰 rngCounter → 同种子复放逐字节不变。day/week 跨界时由 doStep 置 phoneRecap。
+    var FLAVOR = [
+      { app: '表白墙', title: '今日墙贴', body: '有人捡到你的校园卡,放学速领。' },
+      { app: '社团群', title: '社长 @你', body: '这周的活动,谁来搭把手?' },
+      { app: '天气', title: '明日天气', body: '夜里降温,记得添件外套。' },
+      { app: '家里', title: '妈妈发来消息', body: '钱够花吗?别老熬夜。' },
+      { app: '校园卡', title: '消费提醒', body: '今天在三食堂刷了两次卡。' },
+      { app: '教务', title: '通知', body: '下周有课调整,留意课表。' },
+      { app: '室友', title: '带份夜宵回来', body: '求求了,你最好。' }
+    ];
+    function dayFlavor(week, day) {
+      var idx = (week * 7 + day) % FLAVOR.length, out = [];
+      for (var i = 0; i < 3; i++) {
+        var f = FLAVOR[(idx + i) % FLAVOR.length];
+        out.push({ app: f.app, title: f.title, body: f.body, time: '夜间' });
+      }
+      return out;
+    }
+    function buildDayRecap(week, day) {
+      var notifs = [], acts = 0, classes = 0;
+      state.history.forEach(function (h) {
+        if (h.w !== week || h.d !== day) return;
+        var slotCn = SLOT_CN[h.s] || '';
+        if (h.category === 'class') {
+          classes++;
+          notifs.push({ app: '课程表', title: '去上了课', body: slotCn + '的课,按时出勤了。', time: slotCn });
+        } else if (h.activityId) {
+          var a = G.activities.byId(h.activityId); acts++;
+          notifs.push({ app: '日程', title: a ? a.name : '做了件事', body: slotCn + ' · 完成了一项安排。', time: slotCn });
+        }
+      });
+      dayFlavor(week, day).forEach(function (f) { notifs.push(f); });
+      var r = state.resources;
+      var summary = '今天上了 ' + classes + ' 节课、做了 ' + acts + ' 件事 · 睡前精力 ' +
+        Math.round(r.energy) + ' / 钱包 ¥' + Math.round(r.money);
+      return { week: week, day: day, notifs: notifs, summary: summary };
+    }
+    function renderPhone() {
+      clear(phoneBox);
+      if (!phoneRecap) { phoneBox.className = 'phone off'; return; }
+      phoneBox.className = 'phone';
+      var scr = el('div', 'phone-screen');
+      scr.appendChild(el('div', 'phone-status', '第' + phoneRecap.week + '周 · ' + dayCn(phoneRecap.day) + ' · 23:30'));
+      scr.appendChild(el('div', 'phone-title', '睡前刷手机'));
+      var list = el('div', 'phone-notifs');
+      phoneRecap.notifs.forEach(function (n) {
+        var card = el('div', 'notif-card');
+        card.appendChild(el('span', 'notif-app', n.app));
+        card.appendChild(el('span', 'notif-time', n.time || ''));
+        card.appendChild(el('p', 'notif-title', n.title));
+        card.appendChild(el('p', 'notif-body', n.body));
+        list.appendChild(card);
+      });
+      scr.appendChild(list);
+      scr.appendChild(el('p', 'phone-summary', phoneRecap.summary));
+      scr.appendChild(btn('phone-close', '睡了,晚安', function () { phoneRecap = null; render(); }));
+      phoneBox.appendChild(scr);
     }
 
     // ---- P3f-W3 抵达旁白 ----
@@ -1204,6 +1270,7 @@
       renderTimetable();   // V2 独立课表浮层（tableOpen 关或 enroll 相即自隐，零布局位移）
       renderLocModal();    // W-A 地点详情弹窗（locModalId 空或非 plan 相即自隐）
       renderNotebook();    // W-E 笔记本浮层（noteOpen 关即自隐）
+      renderPhone();       // P3j-W3 睡前手机日结算浮层（phoneRecap 为 null 即自隐）
       // 地图随段换光（§12.5）：lit-<段> 类挂地图容器，CSS filter/遮罩实现，不重画底图
       var lit = ' lit-' + slotName();
       // P3e-D2（Issue 02）：暗角层只在 scene 相点亮，其余相（enroll/plan/ended）一律 off。
@@ -1279,6 +1346,7 @@
     // 测试注入口（假 DOM 走查专用）：直落一个场景的选项渲染终态。
     // （P3d：D1 时代的 enrollStep/setEnrollStep 步序注口随三步向导一并废止。）
     G.ui.__test = { getPhase: function () { return phase; },
+      getPhone: function () { return phoneRecap; },
       arriveAt: function (id) { arriveAt(id); },
       renderSceneFor: function (ev) {
       phase = 'scene'; render(); clear(boxChoices);

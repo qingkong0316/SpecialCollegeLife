@@ -1145,6 +1145,46 @@ test('P3j-W2 地点结算卡：上课段推进弹带标题卡 + 精力差分；�
   assert.ok(!ui.descendants().some(n => /(^|\s)settle-title(\s|$)/.test(n.className)), '结算卡只活一屏');
 });
 
+// P3j-W3 睡前手机·每日结算：一天四段走完（day 游标跨界）→ 弹仿锁屏通知流浮层。
+// 只读 state.history 当天记录 + 确定性氛围（按 周×日 取模），呈现层零写 state/零碰 rng。
+test('P3j-W3 睡前手机·日结算：跨日弹通知流（上课/活动+氛围+总结），睡了关闭，呈现层零 rng/零写 state', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  c.Game.scenes.pick = function () { return null; };     // 隔离事件：推进恒走无事件段（doStep→跨日判定）
+  s.week = 2; s.day = 1; s.slot = 3; s.location = 'dorm'; // 停在夜间段，下一次推进即跨入次日
+  s.history = [
+    { w: 2, d: 1, s: 'morning', category: 'class', activityId: null },
+    { w: 2, d: 1, s: 'midday', category: 'study', activityId: 'study' }
+  ];
+  api.render();
+  assert.ok(!api.__test.getPhone(), '未跨日不应有日结算');
+  assert.ok(!ui.descendants().some(n => n.className === 'phone'), '未跨日手机浮层应关（无裸 .phone）');
+  const rc = s.rngCounter;
+  dom.findButton(ui, '推进本段').click();                 // 夜间 settle + advance 跨界 → buildDayRecap
+  const recap = api.__test.getPhone();
+  assert.ok(recap, '跨日后应生成日结算');
+  assert.strictEqual(recap.week, 2); assert.strictEqual(recap.day, 1, '结算归属刚走完那天');
+  const cards = ui.descendants().filter(n => /(^|\s)notif-card(\s|$)/.test(n.className));
+  assert.strictEqual(cards.length, 5, '2 条 history 通知 + 3 条氛围 = 5 张，实得 ' + cards.length);
+  const apps = cards.map(n => (n.children.find(x => /notif-app/.test(x.className)) || {})._text);
+  assert.ok(apps.indexOf('课程表') >= 0, '上课段应进「课程表」通知');
+  assert.ok(apps.indexOf('日程') >= 0, '活动段应进「日程」通知');
+  assert.ok(ui.descendants().some(n => /(^|\s)notif-title(\s|$)/.test(n.className) && /自习/.test(n._text)),
+    '活动通知标题取行动名「自习」（byId 解析）');
+  assert.ok(ui.descendants().some(n => /(^|\s)notif-body(\s|$)/.test(n.className) && /上午/.test(n._text)),
+    'morning 通知正文含时段名「上午」（SLOT_CN[h.s] 直取）');
+  assert.ok(ui.descendants().some(n => /(^|\s)phone-summary(\s|$)/.test(n.className) && /上了 1 节课/.test(n._text)),
+    '总结应统计到 1 节课');
+  assert.strictEqual(s.rngCounter, rc, '日结算弹层呈现零抽样（复放不破）');
+  // 「睡了」关闭：纯呈现——零写 state、零 rng，浮层回 off
+  const snapState = JSON.stringify(s);
+  dom.findButton(ui, '睡了').click();
+  assert.ok(!api.__test.getPhone(), '点「睡了」日结算应清空');
+  assert.ok(ui.descendants().some(n => n.className === 'phone off'), '关闭后手机浮层回 off');
+  assert.strictEqual(JSON.stringify(s), snapState, '关闭手机零写 state');
+  assert.strictEqual(s.rngCounter, rc, '关闭手机零抽样');
+});
+
 test('V2c 撞时段显式提示：投两门同一时段的课，点名两门+共同时段并说明已退豆', () => {
   for (let seed = 0; seed < 40; seed++) {
     const { c, doc: ui, api } = mountUI({ seed });
