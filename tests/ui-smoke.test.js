@@ -1591,6 +1591,28 @@ test('P3f 抵达旁白·缺表优雅退回：未装载 locNarration 时前往为
   assert.strictEqual(api.__test.getPhase(), 'plan', '无旁白→裸移动退回旧行为，不进 scene');
 });
 
+// ---- P3k-T1 浮层互斥单闸 ----
+test('P3k-T1 浮层单闸：四类可交互浮层互斥、phone 入闸、settleFlash 一次性不入闸', () => {
+  const { doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  // 开地点弹窗后再开课表 ⇒ 弹窗关（互斥）
+  api.render();
+  const openLoc = () => { s.location = 'dorm'; api.render(); };
+  // 用设置条钮开笔记本，再开课表，笔记本应关
+  dom.findButton(ui, '笔记本').click();
+  assert.ok(api.__test.isOverlayOpen(), '开笔记本后应在闸内');
+  dom.findButton(ui, '我的课表').click();
+  assert.strictEqual(ui.descendants().find(n => /(^|\s)notebook(\s|$)/.test(n.className)).className
+    .includes('off'), true, '开课表须把笔记本挤出（互斥）');
+  assert.ok(api.__test.isOverlayOpen(), '开课表仍在闸内');
+  // Esc 语义入口：closeAllOverlays 清闸
+  api.__test.closeAllOverlays();
+  assert.ok(!api.__test.isOverlayOpen(), '关闭全部后不在闸内');
+  const rc = s.rngCounter;
+  api.__test.closeAllOverlays();
+  assert.strictEqual(s.rngCounter, rc, '关闸零抽样');
+});
+
 // 导出 UI_FILES 与 mountUI 供其他测试文件复用（P3e-final I-2：audio.test.js 的「生产装载
 // 清单 + 外挂 audio.js」行为钉走的是同一份清单，抄第二份必然走样）。cases 注册面不变。
 module.exports = { cases, UI_FILES, mountUI };

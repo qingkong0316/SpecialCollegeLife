@@ -88,6 +88,16 @@
       noteOpen = (kind === 'note');
       locModalId = (kind === 'loc') ? id : null;
     }
+    // P3k-T1 浮层互斥单闸：可交互浮层（课表/笔记本/地点弹窗/睡前手机）收敛成一把闸；
+    // 开任一即冻结推进/键盘（见 Task2）。settleFlash 是一次性差分浮条（下一 render 即清），
+    // 不拦推进，故不入闸——这解决了 P3j W2/W3 结算卡与手机浮层可与彼此、与地点弹窗叠加的口径缺陷。
+    function isOverlayOpen() {
+      return tableOpen || noteOpen || locModalId !== null || phoneRecap !== null;
+    }
+    function closeAllOverlays() {
+      openOverlay(null);          // 清 tableOpen/noteOpen/locModalId
+      phoneRecap = null;          // 睡前手机也在闸内（它是全屏阻塞式结算）
+    }
     // P3b Task2 抽屉态（mount 闭包域，每局重挂自然重置）：组头默认全展开（undefined=开）。
     var drawers = {};
     var timer = null, afterPlay = null, devEntries = [], devOpen = false, backlogOpen = false, devMsg = '';
@@ -364,7 +374,8 @@
       // 不在此覆写（否则同段既行动又事件时事件差分被吞）。
       if (report.settleLog) { devEntries.push(report.settleLog); if (withLocCard) buildLocSettle(report.settleLog); }
       // P3j-W3：一天四段走完（day/week 游标跨界）→ 弹「睡前手机」日结算浮层（只读 history，零 rng/state 写）。
-      if (state.week !== wBefore || state.day !== dBefore) phoneRecap = buildDayRecap(wBefore, dBefore);
+      // P3k-T1：开手机即先 openOverlay(null) 挤掉其它浮层（课表/笔记本/地点弹窗），维持单闸互斥。
+      if (state.week !== wBefore || state.day !== dBefore) { openOverlay(null); phoneRecap = buildDayRecap(wBefore, dBefore); }
       phase = state.ended ? 'ended' : 'plan';
       render();
     }
@@ -1347,6 +1358,7 @@
     // （P3d：D1 时代的 enrollStep/setEnrollStep 步序注口随三步向导一并废止。）
     G.ui.__test = { getPhase: function () { return phase; },
       getPhone: function () { return phoneRecap; },
+      isOverlayOpen: isOverlayOpen, closeAllOverlays: closeAllOverlays,
       arriveAt: function (id) { arriveAt(id); },
       renderSceneFor: function (ev) {
       phase = 'scene'; render(); clear(boxChoices);
