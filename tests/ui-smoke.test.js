@@ -1984,8 +1984,10 @@ test('P3k-T6 自动：选项永不被机器点——演完台词抵达选项墙�
 // 接线钉（设计裁定的可验形制）：自动必须用自己的计时器跑可读节拍 cfg.AUTOPLAY_MS，
 // 绝不复用 T5 的 33ms 快进表（否则 33ms 一拍，没人读得完）。假 DOM 无计时器 ⇒ 以源码级
 // 字面钉守（同 E1 字形钉形制）：句柄独立、间隔取 AUTOPLAY_MS、双起幂等守卫、Ctrl 松开
-// 只撤快进表（`if (!autoOn) stopPacer()`）不动自动表。
-test('P3k-T6 接线：独立 autoTimer 取 cfg.AUTOPLAY_MS，33ms 快进表不被改节拍，Ctrl 松开不误停自动', () => {
+// 无条件撤快进表（stopPacer()，永不触独立 autoTimer 句柄 ⇒ 自动表不被它误停）。
+// T6 修（审查关键项）：旧 `if (!autoOn)` 守卫已废——自动开着时按过 Ctrl，松开若跳停
+// 则 33ms pacer 继续跑 ⇒ 自动被拉到 ~30 段/秒糊屏，只能手动关自动才停。
+test('P3k-T6 接线：独立 autoTimer 取 cfg.AUTOPLAY_MS，33ms 快进表不被改节拍，Ctrl 松开无条件撤快进表', () => {
   const fs = require('fs');
   const path = require('path');
   const { c } = mountUI();
@@ -2003,10 +2005,40 @@ test('P3k-T6 接线：独立 autoTimer 取 cfg.AUTOPLAY_MS，33ms 快进表不�
     '自动表绝不吃 33ms 快进间隔');
   assert.ok(/pacerTimer\s*=\s*root\.setInterval\(\s*tick\s*,\s*cfg\.TEXT_TICK_MS\s*\)/.test(src),
     'T5 快进表仍走 cfg.TEXT_TICK_MS（本波不得改节拍）');
-  assert.ok(/skipHeld = false; if \(!autoOn\) stopPacer\(\)/.test(src),
-    'T5 keyup 守卫原样保留（本波不动）：stopPacer 只清 pacerTimer，autoTimer 句柄独立⇒自动表永不被它撤');
+  assert.ok(/skipHeld = false; stopPacer\(\);/.test(src),
+    'T6 修：Ctrl keyup 必须无条件 stopPacer()（清 33ms 快进表）');
+  assert.ok(!/skipHeld\s*=\s*false;\s*if\s*\(!autoOn\)\s*stopPacer/.test(src),
+    '旧 `if (!autoOn)` 守卫必须已废除：自动开着时松开 Ctrl 若跳停 ⇒ pacer  runaway 把自动拉飞');
+  assert.ok(!/function stopPacer\([^)]*\)\s*\{[^}]*autoTimer/.test(src) && !/stopPacer\s*=\s*function[^}]*autoTimer/.test(src),
+    'stopPacer 从不触碰 autoTimer（句柄独立不变量）：900ms 自动表绝不被 Ctrl 松开撤掉');
   assert.ok(css.indexOf('button.auto.on') >= 0, 'CSS 缺自动钮激活态 button.auto.on');
   assert.ok(/\.kf-hint\s*\{/.test(css), 'CSS 缺快进/自动提示条 .kf-hint（T5 deferred 本波落地）');
+});
+
+// T6 修行为钉（审查关键项·玩家可触交互 bug）：自动开着时短暂按住 Ctrl（startPacer
+// 挂上 33ms 表），松开 keyup 必须无条件撤表——旧 `if (!autoOn)` 守卫会跳停 ⇒ pacer 续跑，
+// 自动以 ~30 段/秒被拉飞。假 DOM 本无 setInterval ⇒ 按 T5 接线钉形制 mount 后 stub
+// c.setInterval/c.clearInterval，以 pacerTimer 句柄（stub 返回 999）被 clearInterval
+// 记录实参为证；autoTimer 句柄独立（setAuto 只置旗标不起表），900ms 自动不受影响。
+test('P3k-T6 修复：自动开着时松开 Ctrl 仍无条件 clearInterval 撤 33ms pacer（句柄 999）', () => {
+  const { c, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  c.Game.scenes.pick = function () { return null; };
+  s.week = 2; s.day = 1; s.slot = 0; s.location = 'dorm'; s.courses = []; api.render();
+  // mount 之后才 stub 计时器（同 T5 接线钉形制：假 DOM 本无 setInterval，startPacer 原 no-op）
+  let scheduled = 0, cleared = 0, clearedArg = null;
+  c.setInterval = function (fn, ms) { scheduled++; return 999; };   // pacerTimer 句柄 = 999
+  c.clearInterval = function (h) { cleared++; clearedArg = h; };
+  const kd = c.document.listeners.keydown, ku = c.document.listeners.keyup;
+  const rc = s.rngCounter;
+  api.__test.setAuto(true);                                          // 复现前置：自动开着
+  kd[kd.length - 1]({ type: 'keydown', key: 'Control', preventDefault() {} });   // 短暂按住 Ctrl
+  assert.strictEqual(scheduled, 1, '前置：Ctrl 按下应调度快进 pacer');
+  ku[ku.length - 1]({ type: 'keyup', key: 'Control' });               // 松开
+  assert.strictEqual(cleared, 1, '自动开着时松开 Ctrl 也必须 clearInterval（无条件 stopPacer）');
+  assert.strictEqual(clearedArg, 999, '撤的正是 pacerTimer 句柄（autoTimer 独立句柄不在此缝）');
+  assert.strictEqual(s.rngCounter, rc, '走查全程零抽样');
+  api.__test.setAuto(false);
 });
 
 // 导出 UI_FILES 与 mountUI 供其他测试文件复用（P3e-final I-2：audio.test.js 的「生产装载

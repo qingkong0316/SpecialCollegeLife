@@ -1525,12 +1525,13 @@
         }
       });
       // P3k-T5：Ctrl 是「按住」态——keyup 摘快进并撤 pacer（无计时器面同口径：测试直调 keyup 监听）。
-      // `if (!autoOn)` 守卫按 T5 原样保留（本波裁定不动这行）。P3k-T6 自动另有自己的 autoTimer
-      // 句柄（startAutoTimer/stopAutoTimer），stopPacer 从不触碰它 ⇒ 自动表与这行互不相干。
-      // 已知交互（记入终检，非本波改动面）：自动开着时按过 Ctrl，松开后快进表仍会以
-      // TEXT_TICK_MS 继续跑（tick 的 autoOn 分支照旧放行），要停只能再点「自动」关掉。
+      // P3k-T6 修（审查关键项）：keyup 必须无条件 stopPacer()。旧 `if (!autoOn)` 守卫按 T5 原样
+      // 保留过，但自动另有独立 autoTimer 句柄（startAutoTimer/stopAutoTimer 专属），stopPacer
+      // 从不触碰它——守卫既无「停自动表」语义，反而让自动开着时松开 Ctrl 后 33ms 快进表
+      // 续跑（tick 的 autoOn 分支照旧放行 ⇒ 自动被拉到 ~30 段/秒糊屏，只能手动关自动才停）。
+      // 故守卫整体废除：松开即撤快进表，900ms 自动表不受该行影响。
       doc.addEventListener('keyup', function (e) {
-        if (e && e.key === 'Control') { skipHeld = false; if (!autoOn) stopPacer(); }
+        if (e && e.key === 'Control') { skipHeld = false; stopPacer(); }
       });
     }
     render();
