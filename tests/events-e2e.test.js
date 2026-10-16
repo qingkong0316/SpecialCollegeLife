@@ -26,6 +26,8 @@ loadGame().Game.data.scripted.forEach(function (proto) {
     test('e2e ' + proto.id + ' 选项' + idx + ': 场景→reply→结算→消费', () => {
       const c = loadGame();
       c.Game.data.scripted = [proto];                 // 隔离该条
+      c.Game.data.ambient = [];                       // P3i-B：隔离氛围桶——本测试只验单条 scripted 生命周期，
+                                                       // 氛围池扩张后「消费后复抽」会落到 ambient，不应耦合进本钉
       const s = c.Game.state.createInitialState(1);
       s.location = proto.where.location;
       s.week = Math.max(proto.where.week[0], Math.min(proto.where.week[1], 3));
