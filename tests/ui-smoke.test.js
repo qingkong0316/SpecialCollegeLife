@@ -2113,34 +2113,69 @@ test('P3k-终检 A：window blur 撤快进旗标与 pacer，但绝不动 autoTim
 // Space/Enter 与快进/自动的 tick 会在气泡底下把底层段/场景翻掉，讲的与看的两屏分家。
 //  tutStep 一并入冻结闸；Escape 分支在闸之前早退（D2 那两条「Esc 弃导」钉口径不破），
 //  H/Control 亦不受影响。Space 驱动「点击任意处继续」是后续 nicety，本波明确不越界。
-test('P3k-终检 B：引导步在场时键盘推进与 tick 一律冻结，Esc 弃导解闸后照旧推进', () => {
+// 二修（窄化）：上闸的判据**不是** tutStep 非空，而是「气泡真在场」（tutVisible()，与
+// renderTutorial 的显示分支同源同判据）。tutStep 非空但步相≠当前相＝潜伏步（如 plan 相按完
+// 步 6 落步 7 的 scene 锚点），renderTutorial 此时写的是 tutBox.className='tutorial off'——
+// 玩家看不见气泡、也没有「Esc 弃导」的可见提示，若照旧冻结就成了 Space/skip/auto 全静默死掉
+// 的「按了没反应」缺陷面（正是本 feature set 不许有的东西）。故本钉两幕：可见步必须冻结，
+// 潜伏步必须照旧推进。
+test('P3k-终检 B：仅「气泡可见」的引导步冻结推进；潜伏步（不可见）绝不死键盘；Esc 弃导解闸后照旧推进', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], tut: 'fresh' });
   const s = api.state;
   const key = (k) => {
     const kd = c.document.listeners.keydown || [];
     kd[kd.length - 1](Object.assign({ type: 'keydown', key: k, preventDefault() {} }));
   };
-  assert.ok(dom.hasClass(ui, 'tut-bubble'), '前置：引导气泡在场（tutStep 非空）');
+  assert.ok(dom.hasClass(ui, 'tut-bubble'), '前置：引导气泡可见（步 4 属 plan 相＝当前相）');
   assert.strictEqual(c.localStorage._dump['ucls:tutorial'], '4', '前置：plan 相补位落步 4');
   const slot0 = s.slot, rc = s.rngCounter;
   key(' ');
   key('Enter');
-  assert.strictEqual(s.slot, slot0, 'B：引导在场时 Space/Enter 不得翻底层段');
+  assert.strictEqual(s.slot, slot0, 'B：气泡可见时 Space/Enter 不得翻底层段');
   api.__test.setSkip(true);
   api.__test.tick();
-  assert.strictEqual(s.slot, slot0, 'B：引导在场时快进 tick 亦冻结');
+  assert.strictEqual(s.slot, slot0, 'B：气泡可见时快进 tick 亦冻结');
   api.__test.setSkip(false);
   api.__test.setAuto(true);
   api.__test.tick();
-  assert.strictEqual(s.slot, slot0, 'B：引导在场时自动 tick 亦冻结');
+  assert.strictEqual(s.slot, slot0, 'B：气泡可见时自动 tick 亦冻结');
   api.__test.setAuto(false);
   assert.strictEqual(s.rngCounter, rc, 'B：冻结走查零抽样');
-  // 解闸面（本钉的后半）：Esc 仍可达 ⇒ 弃导后推进键立刻恢复，冻结只随引导在场
+  // 解闸面（本钉的后半）：Esc 仍可达 ⇒ 弃导后推进键立刻恢复，冻结只随气泡在场，不是一刀切禁键
   key('Escape');
   assert.strictEqual(c.localStorage._dump['ucls:tutorial'], 'off', 'B：Esc→tutQuit 路径不得被新闸吞掉');
   assert.ok(!dom.hasClass(ui, 'tut-bubble'), 'B：弃导后气泡撤除');
   key(' ');
   assert.strictEqual(s.slot, slot0 + 1, 'B：解闸后 Space 照旧推进一段');
+
+  // 第二幕（二修本体）：潜伏步＝tutStep 非空而气泡 off ⇒ 键盘/tick **不得**冻结。
+  // 另起一份 ctx（同 D2「off 后重开」那钉的形制），不干扰第一幕的 off 落盘。
+  const { c: c2, doc: ui2, api: api2 } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], tut: 'fresh' });
+  const s2 = api2.state;
+  const key2 = (k) => {
+    const kd = c2.document.listeners.keydown || [];
+    kd[kd.length - 1](Object.assign({ type: 'keydown', key: k, preventDefault() {} }));
+  };
+  c2.Game.scenes.pick = function () { return null; };   // 无事件段：推进恒为纯段推进，不落 scene 相
+  s2.week = 2; s2.day = 1; s2.slot = 0; s2.location = 'dorm'; s2.courses = [];
+  api2.render();
+  assert.ok(dom.hasClass(ui2, 'tut-bubble'), '前置②：步 4 气泡可见');
+  for (let i = 0; i < 3; i++) {                          // 4→5→6→7（步 7 锚点在 scene 相）
+    const b = dom.findButton(ui2, '继续');
+    assert.ok(b, '前置②：可见步应有「继续」钮（第 ' + (i + 1) + ' 击）');
+    b.click();
+  }
+  assert.strictEqual(c2.localStorage._dump['ucls:tutorial'], '7', '前置②：末次点击把步号推到 7');
+  assert.ok(!dom.hasClass(ui2, 'tut-bubble'), '前置②：步 7 在 plan 相只潜伏——renderTutorial 写的是 tutorial off');
+  assert.strictEqual(api2.__test.getPhase(), 'plan', '前置②：潜伏幕全程留在 plan 相（判据成立的前提）');
+  const slot2 = s2.slot;
+  key2(' ');
+  assert.strictEqual(s2.slot, slot2 + 1,
+    'B二修：潜伏步（无可见气泡）时 Space 必须照常推进段——旧 `tutStep != null` 判据过宽＝死键盘');
+  api2.__test.setSkip(true);
+  api2.__test.tick();
+  assert.strictEqual(s2.slot, slot2 + 2, 'B二修：潜伏步时快进 tick 亦照常推进（不被隐形遮罩冻死）');
+  api2.__test.setSkip(false);
 });
 
 // 复审小修 F：读档（tryLoadSave）须连同快进/自动的 mount 闭包态与两把计时器一并复位——

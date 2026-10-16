@@ -307,11 +307,13 @@
     // P3k-T5/T6 推进节律单拍（浏览器 setInterval 调；测试经 __test.tick 直调绕开假 DOM 无计时器）。
     // 纪律：每拍至多做一个小动作；选项永不由机器点（守玩家能动性）；遇未读在快进下停。零 rng。
     // 冻结闸口径与键盘调度器一致（isOverlayOpen/ended/enroll）：闸内 tick 一律 no-op。
-    // P3k 终检 B（复审 Imp#2）：引导步 tutStep 同闸（与上面调度器同一套判据）——旧形制下快进/
+    // P3k 终检 B（复审 Imp#2）：引导遮罩同闸（与下面键盘调度器同一套判据）——旧形制下快进/
     // 自动会隔着引导遮罩把底层段/场景翻掉，气泡讲的是上一屏的事。
+    // 二修（窄化）：判据是 tutVisible()（气泡真在场，与 renderTutorial 同源），**不是** tutStep
+    // 非空——潜伏步（步相≠当前相、气泡 off）没有任何可见提示，此时冻结＝隐形死键。
     // 快进只在 skipHeld（Ctrl 按住）时介入场景相；未读 ⇒ 停，绝不代替玩家补打字。
     function tick() {
-      if (isOverlayOpen() || state.ended || phase === 'enroll' || tutStep != null) return;
+      if (isOverlayOpen() || state.ended || phase === 'enroll' || tutVisible()) return;
       if (!autoOn && !skipHeld) return;                        // P3k-T5 修复：空转守卫——非快进非自动 ⇒ tick 完全 no-op（消除 scene 打字中 fall-through 到 tapLine 的隐性自动放行）
       if (phase === 'scene') {
         if (boxChoices.children.length) return;                 // 有选项：等人点
@@ -1348,13 +1350,25 @@
       tutStep = null;
       render();
     }
+    // P3k 终检二修（窄化 B）：「引导气泡真在场」的唯一判据——步存在且步相＝当前呈现相。
+    // 这正是 renderTutorial 自己走显示分支的那个条件，抽成一个函数供三处共用（呈现 + tick
+    // 顶闸 + 键盘调度器闸），杜绝「渲染与冻结各说各话」。为什么不能只看 tutStep 非空：
+    // 相别不符＝潜伏步（如 plan 相按完步 6 落步 7 的 scene 锚点），renderTutorial 此时写
+    // 'tutorial off'——玩家看不见气泡，也就没有「Esc 跳过」这条可见出口；若照旧冻结，
+    // Space/skip/auto 全静默死掉，正是本 feature set 不许有的「按了没反应」缺陷面。
+    // 纯读取：零写 state、零碰 rng；步号仍在 tutStep（不跳号、不落盘）。
+    function tutVisible() {
+      if (!TUT || tutStep == null) return false;
+      var t = G.tutorial.step(tutStep);
+      return !!(t && t.phase === phase);
+    }
     function renderTutorial() {
       if (!TUT) return;
       if (tutHi) { tutHi.className = tutHi.className.replace(' tut-hi', ''); tutHi = null; }
       clear(tutBox);
-      var t = tutStep != null ? G.tutorial.step(tutStep) : null;
       // 相别不符＝本步还没轮到（如 enroll 步 3 按完，步 4 等 plan 相开）：静默潜伏，不跳号。
-      if (!t || t.phase !== phase) { tutBox.className = 'tutorial off'; return; }
+      if (!tutVisible()) { tutBox.className = 'tutorial off'; return; }
+      var t = G.tutorial.step(tutStep);
       tutBox.className = 'tutorial';
       var target = findByClass(app, t.targetClass);
       if (target) { target.className += ' tut-hi'; tutHi = target; }
@@ -1518,10 +1532,12 @@
         }
         if (k === 'Control') { skipHeld = true; startPacer(); return; }   // P3k-T5：Ctrl 按下上快进并起共享 pacer（闸内亦可挂/摘，
         // 但 tick 与推进键同被闸冻结，快进只在 plan/scene 生效——松开走下面 keyup；重复按下由 startPacer 的 pacerTimer 判据幂等挡下）。
-        // P3k 终检 B（复审 Imp#2）：引导步（tutStep）一并纳入本闸。引导遮罩只挡鼠标，旧形制漏了
-        // 它 ⇒ Space/Enter 会在气泡底下把段/场景偷偷翻掉。Escape/H/Control 分支仍在上面早退，
-        // 「Esc 弃导」那两条 D2 钉口径不受影响（故 tutStep 绝不写进 isOverlayOpen/closeAllOverlays）。
-        if (isOverlayOpen() || phase === 'enroll' || state.ended || tutStep != null) return;   // 模态/选课/终局/引导冻结推进键
+        // P3k 终检 B（复审 Imp#2）：引导遮罩一并纳入本闸。遮罩只挡鼠标，旧形制漏了它 ⇒
+        // Space/Enter 会在气泡底下把段/场景偷偷翻掉。Escape/H/Control 分支仍在上面早退，
+        // 「Esc 弃导」那两条 D2 钉口径不受影响（故引导态绝不写进 isOverlayOpen/closeAllOverlays）。
+        // 二修（窄化）：判据 tutVisible() 而非 tutStep 非空——潜伏步（renderTutorial 写 'tutorial off'
+        // 的那种）玩家看不见任何东西也没有可见的 Esc 出口，冻结它就等于「按了没反应」。
+        if (isOverlayOpen() || phase === 'enroll' || state.ended || tutVisible()) return;   // 模态/选课/终局/可见引导气泡冻结推进键
         if (k === ' ' || k === 'Enter') {
           // P3k-T5 二修（裁定收口）：e.target 守卫只作用于 Space/Enter 这两条推进键——
           // 防「焦点按钮 + Space：原生 click 与调度器 onAdvance 双发」。

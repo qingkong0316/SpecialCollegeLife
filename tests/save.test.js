@@ -281,5 +281,23 @@ test('P3k-T4 修复环：MIGRATIONS upgrader 抛错→load 永不抛，拒读 ba
   assert.strictEqual(c.Game.save.loadWithStatus().reason, 'bad-migration');
   assert.strictEqual(c.Game.save.load(), null);
 });
+// P3k 终检 C（复审 Imp#3）的行为钉（上一波想加而 save.test.js 未在授权清单内，故留下一波）。
+// 缺陷面：旧形制 try 只包 upgrader 调用本身，「obj.version = v + 1」在 try 之外 ⇒ upgrader 返回
+// **真值非对象**（`M[v](obj) || obj` 里的 `|| obj` 只兜 falsy，字符串/数字照单全收）时，给原始
+// 值挂 .version 即抛 TypeError 并直逸出 sanitize → load 抛穿，破本文件头条「load 永不抛」契约。
+// 契约注释（js/save.js:8、:120-121）已把这条写明，本钉是它唯一的常设守卫（MIGRATIONS 今日为空，
+// 属未来发版的防御面，正是必须钉住的那类「今天不可达、改天静默炸」）。
+test('P3k-终检 C 行为钉：MIGRATIONS upgrader 返回真值非对象→load 永不抛，整单拒读 bad-migration', () => {
+  const c = loadSv();
+  const base = c.Game.state.createInitialState(8);
+  c.Game.data.config.SAVE_VERSION = 3;                  // 抬版本让 v2 档进链（同上一钉）
+  c.Game.save.MIGRATIONS[2] = function () { return 'nope'; };   // 真值、非对象：旧形制在此炸 TypeError
+  putRaw(c, { version: 2, state: base });
+  assert.doesNotThrow(() => c.Game.save.loadWithStatus(),
+    'C：upgrader 返真值非对象也不得逸出 loadWithStatus（obj.version=v+1 须在 try 内）');
+  assert.doesNotThrow(() => c.Game.save.load(), 'C：load 永不抛是 js/save.js 头条契约');
+  assert.strictEqual(c.Game.save.loadWithStatus().reason, 'bad-migration');
+  assert.strictEqual(c.Game.save.load(), null, 'C：奇形 upgrader 的档整单拒读，不返回半成品状态');
+});
 
 module.exports = { cases };
