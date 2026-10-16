@@ -28,25 +28,27 @@
 .clock.now { color: var(--gold); border-color: var(--gold); }
 .clock-count { font-size: .78rem; color: var(--muted); }
 
-/* 属性条:数值静默,只有宽度动画 */
-.stats { display: flex; gap: 8px; }
-.bar { flex: 1; height: 8px; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
-.bar .fill { display: block; height: 100%; width: 0; transition: width .35s ease; }
-.bar-energy .fill { background: var(--energy); }
-.bar-stress .fill { background: var(--stress); }
-.bar-money .fill { background: var(--money); }
-
-/* P3c D3+E1 状态档位（§12.5「状态可读、数值藏」）：CSS 画形 glyph + 四格 .cell，禁数字零文本；变化微动画一次 */
-.tiers { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.tier { display: inline-flex; align-items: center; gap: 5px; color: var(--fg);
+/* P3j-W1 状态卡：一排 4 张玻璃卡，每卡 = 图标 + 名称 + 渐变填充进度条 + 精确读数。
+   填充条宽=值/上限（inline style），.35s 补间；低/警戒态换警示色。无外链、禁 innerHTML。 */
+.tiers { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+.stat-card { flex: 1 1 130px; min-width: 120px; display: flex; flex-direction: column; gap: 6px;
+  padding: 8px 10px; border-radius: 12px; color: var(--fg);
+  background: var(--panel); box-shadow: var(--sh-1), inset 0 0 0 1px rgba(43, 60, 74, .10);
   animation: tier-pulse .45s ease; }
-.tier-fatigue.warn, .tier-stress.warn { color: var(--stress); }
-.tier-energy.low { color: var(--stress); }
-.tier-glyph { display: inline-block; position: relative; flex: none; }
-/* 四格档位条：填充位 .on 走 currentColor，空格淡描边（不用 fill 词根，避与属性条 fill token 撞名） */
-.cell { width: 4px; height: 14px; border-radius: 1px; background: transparent;
-  border: 1px solid var(--muted); }
-.cell.on { background: currentColor; border-color: currentColor; }
+.stat-top { display: flex; align-items: center; gap: 6px; }
+.stat-glyph { display: inline-block; position: relative; flex: none; color: inherit; }
+.stat-label { font-size: .72rem; color: var(--muted); letter-spacing: .04em; }
+.stat-num { margin-left: auto; font-variant-numeric: tabular-nums; font-size: .82rem; font-weight: 700; }
+.stat-bar { height: 8px; border-radius: 5px; background: var(--panel-2); overflow: hidden; }
+.stat-fill { display: block; height: 100%; width: 0; border-radius: 5px; transition: width .35s ease;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .10)); }
+.stat-energy .stat-fill { background-color: var(--energy); }
+.stat-money .stat-fill { background-color: var(--money); }
+.stat-fatigue .stat-fill { background-color: var(--accent); }
+.stat-stress .stat-fill { background-color: var(--stress); }
+.stat-money .stat-num { color: var(--money); }
+.stat-energy.low, .stat-fatigue.warn, .stat-stress.warn { color: var(--stress); }
+.stat-energy.low .stat-fill, .stat-fatigue.warn .stat-fill, .stat-stress.warn .stat-fill { background-color: var(--stress); }
 /* 电池（精力）：横框 + 右端小帽 */
 .g-energy { width: 18px; height: 10px; border: 1.5px solid currentColor; border-radius: 2px; }
 .g-energy::after { content: ''; position: absolute; right: -4px; top: 2px; width: 3px;
@@ -72,8 +74,8 @@
 .g-face.face-3::after { border-top: 2px solid currentColor; height: 0; }
 @keyframes tier-pulse { from { opacity: .35; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .tier { animation: none; }
-  .bar .fill { transition: none; }
+  .stat-card { animation: none; }
+  .stat-fill { transition: none; }
 }
 
 /* 对话区:占屏主体,点击推进 */

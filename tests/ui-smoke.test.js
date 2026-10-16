@@ -83,10 +83,10 @@ function drainScene(c, ui) {              // 把当前 node 台词点到放完
 test('ui: 挂载生成完整骨架(状态栏/三条属性条/地图/行动/推进/设置)', () => {
   const { doc: ui, api } = mountUI();
   assert.ok(api.state, 'Game.ui.state 应暴露(P-d)');
-  ['statusbar', 'stats', 'map-grid', 'actions', 'advance'].forEach(
+  ['statusbar', 'tiers', 'map-grid', 'actions', 'advance'].forEach(
     cls => assert.ok(dom.hasClass(ui, cls), '缺容器 ' + cls));
-  assert.strictEqual(ui.descendants().filter(n => n.tag === 'span' &&
-    (' ' + n.className + ' ').indexOf(' fill') >= 0).length, 3);
+  assert.strictEqual(ui.descendants().filter(n => /(^|\s)stat-card(\s|$)/.test(n.className)).length, 4,
+    'P3j-W1：HUD 四张状态卡（精力/金钱/疲劳/压力）');
 });
 
 test('ui: 空闲段——选地点→选行动→推进→history 更新', () => {
@@ -438,14 +438,14 @@ test('P3d 保底课不进选课列表：无「教务代选」行无投豆控件�
 
 test('P3d 卡面信息瘦身（V1 表格列）：课程/学分/热度/教师/时间/教室列在场，复习/点名/给分上限/硬度/精力与「详见」全撤', () => {
   const { c, doc: ui } = mountUI({ seed: 3 });
-  const texts = [];
-  (function walk(n) { (n.children || []).forEach(k => { texts.push(k.textContent || ''); walk(k); }); })(ui);
-  const joined = texts.join('\n');
-  ['点名', '复习', '给分上限', '硬度', '精力'].forEach(w =>
-    assert.ok(joined.indexOf(w) < 0, 'P3d 信息瘦身：面上一律不暴露收纳字段: ' + w));
-  assert.ok(!dom.findButton(ui, '详见'), '「详见」收纳层废止');
   const rows = ui.descendants().filter(n => /(^|\s)enroll-row(\s|$)/.test(n.className));
   assert.ok(rows.length > 0, '课程行在场');
+  const texts = [];
+  rows.forEach(r => (function walk(n) { (n.children || []).forEach(k => { texts.push(k.textContent || ''); walk(k); }); })(r));
+  const joined = texts.join('\n');   // P3j-W1：只扫课程行（HUD 状态卡有「精力」标签，不应误伤本瘦身钉）
+  ['点名', '复习', '给分上限', '硬度', '精力'].forEach(w =>
+    assert.ok(joined.indexOf(w) < 0, 'P3d 信息瘦身：课程行面上不暴露收纳字段: ' + w));
+  assert.ok(!dom.findButton(ui, '详见'), '「详见」收纳层废止');
   const pops = ['冷门', '普通', '热门', '爆款'];
   rows.forEach(r => {
     const pop = r.descendants().find(n => /(^|\s)c-pop(\s|$)/.test(n.className));
@@ -530,9 +530,13 @@ test('P3d 修复环沿袭：出窗校验行标 bad 且确认钮仍可点——�
 function clockNodes(ui) {
   return ui.descendants().filter(n => n.tag === 'span' && /(^|\s)clock(\s|$)/.test(n.className));
 }
-function tierNodes(ui) {
-  return ui.descendants().filter(n => n.className.indexOf('tier ') === 0 ||
-    /(^|\s)tier(\s|$)/.test(n.className));
+function statCards(ui) {
+  return ui.descendants().filter(n => /(^|\s)stat-card(\s|$)/.test(n.className));
+}
+function tierNodes(ui) { return statCards(ui); }   // P3j-W1：档位→状态卡，别名保旧调用点
+function fillPct(card) {
+  const f = card.descendants().find(n => /(^|\s)stat-fill(\s|$)/.test(n.className));
+  return f ? parseFloat(f.style.width || '0') : NaN;
 }
 
 test('D3 时间头：第X周·周Y·段名 + 一排 4 个时钟图标（已过灰/当前亮/未至淡）', () => {
@@ -555,14 +559,13 @@ test('D3 时间头：第X周·周Y·段名 + 一排 4 个时钟图标（已过�
     '段类 clock-<slot> 是 CSS 指针角度的挂载位：' + n.className));
 });
 
-// E1 格符结构计数：.cell ×4，填充数=.cell.on 数（替旧文本格 ▮▯ 断言，替换面见报告 E1 行）
-function cellCounts(tierNode) {
-  const cells = tierNode.descendants().filter(n => /(^|\s)cell(\s|$)/.test(n.className));
-  return { total: cells.length,
-           filled: cells.filter(n => /(^|\s)on(\s|$)/.test(n.className)).length };
+// P3j-W1：连续填充条折算回「4 档」语义（ceil，0 值给 0），复验旧档位/零值/金钱分母断言。
+function cellCounts(card) {
+  const p = fillPct(card);
+  return { total: 4, filled: (p <= 0 ? 0 : Math.ceil(p / 25)) };
 }
-function glyphOf(tierNode) {
-  const g = tierNode.descendants().filter(n => /(^|\s)tier-glyph(\s|$)/.test(n.className));
+function glyphOf(card) {
+  const g = card.descendants().filter(n => /(^|\s)stat-glyph(\s|$)/.test(n.className));
   return g.length === 1 ? g[0].className : 'x'.repeat(g.length);
 }
 
@@ -572,13 +575,13 @@ test('E1 档位格符 + U4 数值可见：四资源各 1 枚 CSS 字形+4 格+�
   s.resources.energy = 40; s.resources.fatigue = 60; s.attrs.stress = 90;
   api.render();
   const tiers = tierNodes(ui);
-  assert.strictEqual(tiers.length, 4, '精力/金钱/疲劳/压力四枚档位');
+  assert.strictEqual(tiers.length, 4, '精力/金钱/疲劳/压力四张状态卡');
   ['energy', 'money', 'fatigue', 'stress'].forEach(k =>
-    assert.ok(tiers.some(n => n.className.indexOf('tier-' + k) >= 0), '缺档位 ' + k));
-  // U4 口径反转（总纲 §12.5「数值要藏」作废）：档位必须显示精确数字读数。
+    assert.ok(tiers.some(n => n.className.indexOf('stat-' + k) >= 0), '缺状态卡 ' + k));
+  // U4 口径反转（总纲 §12.5「数值要藏」作废）：状态卡必须显示精确数字读数。
   function num(k) {
-    const t = tiers.find(n => n.className.indexOf('tier-' + k) >= 0);
-    const numEl = t.descendants().find(n => /(^|\s)tier-num(\s|$)/.test(n.className));
+    const t = tiers.find(n => n.className.indexOf('stat-' + k) >= 0);
+    const numEl = t.descendants().find(n => /(^|\s)stat-num(\s|$)/.test(n.className));
     return numEl ? numEl.textContent : null;
   }
   assert.strictEqual(num('energy'), '40/100', '精力数字读数：' + num('energy'));
@@ -652,7 +655,7 @@ test('E1 字形零字体依赖：ui.js/ui.css 源码扫描无 emoji 与 ▮▯ �
   assert.ok(uiSrc.indexOf('▮') < 0 && uiSrc.indexOf('▯') < 0, 'ui.js 应零格符字面');
   assert.ok(!EMOJI.test(cssSrc), 'ui.css 源码应零 emoji 字面');
   assert.ok(cssSrc.indexOf('▮') < 0 && cssSrc.indexOf('▯') < 0, 'ui.css 应零格符字面');
-  ['.clock::after', '.cell.on', '.g-energy', '.g-money', '.g-fatigue',
+  ['.clock::after', '.stat-fill', '.g-energy', '.g-money', '.g-fatigue',
    '.g-face::after', '.face-2'].forEach(sel =>
     assert.ok(cssSrc.indexOf(sel) >= 0, 'CSS 画形规则缺失：' + sel));
   assert.ok(!/@import/.test(cssSrc), '零 @import（file:// 契约）');
@@ -1022,15 +1025,18 @@ test('P3d W5b 设置面正式引导入口：重看即弹步 4、不再看写 off
   assert.ok(!dom.hasClass(ui, 'tut-bubble'), '再渲染永不再弹');
 });
 
-test('P3d W5b 金钱双轨统一：状态栏金钱条分母=ALLOWANCE×2（2000⇒50%、500⇒12.5%，与 tier-money 同轨）', () => {
+test('P3j-W1 金钱进度条分母=ALLOWANCE×2（2000⇒50%、500⇒12.5%）', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
   const s = api.state;
+  const moneyFill = () => {
+    const card = statCards(ui).find(n => /(^|\s)stat-money(\s|$)/.test(n.className));
+    const f = card.descendants().find(n => /(^|\s)stat-fill(\s|$)/.test(n.className));
+    return f.style.width;
+  };
   s.resources.money = 2000; api.render();
-  const bar = ui.descendants().find(n => /(^|\s)bar-money(\s|$)/.test(n.className));
-  const fill = bar.descendants().find(n => /(^|\s)fill(\s|$)/.test(n.className));
-  assert.strictEqual(fill.style.width, '50%');
+  assert.strictEqual(moneyFill(), '50%');
   s.resources.money = 500; api.render();
-  assert.strictEqual(fill.style.width, '12.5%');
+  assert.strictEqual(moneyFill(), '12.5%');
 });
 
 test('P3d W5b CSS：气泡提示 3 秒淡出动画与 reduced-motion 降级在场（假 DOM 无计时器，源面锁）', () => {
@@ -1249,21 +1255,21 @@ test('ui: 相位切换挂一次性 x-fade 淡入类(Issue 03 去硬切)——首
 // ---- P3e 表现层重构 B3：档位数值变化 punch-scale 到账弹跳（Issue 04）----
 // 行为钉：prevTier 差分是纯 class 差分（值文本变了才挂类），假 DOM 里可逐字节测；
 // 同时钉住呈现类三铁律——首挂不误弹、同值重渲不常驻、零写 state/零烧 rng（复放不破）。
-test('ui: 档位数值变化时 .tier-num 挂 punch 弹跳类(Issue 04)——首挂不带、同值重渲即洗、零写 state', () => {
+test('ui: 状态卡数值变化时 .stat-num 挂 punch 弹跳类(Issue 04)——首挂不带、同值重渲即洗、零写 state', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
   const s = api.state;
   const nums = () => ui.descendants().filter(n => n.tag === 'span' &&
-    /(^|\s)tier-num(\s|$)/.test(n.className));
+    /(^|\s)stat-num(\s|$)/.test(n.className));
   const marks = () => nums().filter(n => /(^|\s)punch(\s|$)/.test(n.className))
-    .map(n => (n.parent ? n.parent.className : '') + '=' + n._text);
-  assert.ok(nums().length >= 4, '四枚档位读数应在场，实得 ' + nums().length);
+    .map(n => { let p = n; while (p && !/(^|\s)stat-card(\s|$)/.test(p.className)) p = p.parent; return (p ? p.className : '') + '=' + n._text; });
+  assert.ok(nums().length >= 4, '四枚状态卡读数应在场，实得 ' + nums().length);
   assert.strictEqual(marks().length, 0,
     '首挂 prevTier 为空、值谈不上「变化」，不应有 punch，实得：' + marks().join(','));
   s.resources.money = 1234;                          // 只动一枚，差分面可精确点名
   const rc = s.rngCounter, before = JSON.stringify(s);
   api.render();
-  assert.deepStrictEqual(marks(), ['tier tier-money=¥1234'],
-    '仅 money 读数变化：只有 tier-money 的 .tier-num 应挂 punch');
+  assert.deepStrictEqual(marks(), ['stat-card stat-money=¥1234'],
+    '仅 money 读数变化：只有 money 卡的 .stat-num 应挂 punch');
   api.render();
   assert.strictEqual(marks().length, 0,
     '同值重渲（clear+重建但值未变）不得残留 punch，实得：' + marks().join(','));

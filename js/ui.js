@@ -124,7 +124,6 @@
     var app = doc.getElementById('app');
     clear(app);
     var statusbar = el('header', 'statusbar');
-    var barStats = el('section', 'stats');
     var tierBox = el('div', 'tiers');
     var panelMap = el('section', 'map-grid');
     var panelActs = el('section', 'actions');
@@ -196,15 +195,9 @@
     // U1 重叠修复：statusbar + 档位条合并进单个 .hud sticky 容器（旧 .tiers sticky top:56px
     // 是宽屏魔数，窄屏时间头换行即压脸）——外层一次 sticky，内层随流，永不互叠。
     var hud = el('div', 'hud');
-    hud.appendChild(statusbar); hud.appendChild(barStats); hud.appendChild(tierBox);
+    hud.appendChild(statusbar); hud.appendChild(tierBox);   // P3j-W1：去冗余 .stats 三条 bar，状态统一由 .tiers 卡片承载
     [hud, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox, tableOverlay, locModal, noteOverlay]
       .forEach(function (n) { app.appendChild(n); });
-    var bars = {};
-    ['energy', 'stress', 'money'].forEach(function (k) {
-      var wrap = el('div', 'bar bar-' + k);
-      var fill = el('span', 'fill');
-      wrap.appendChild(fill); barStats.appendChild(wrap); bars[k] = fill;
-    });
 
     // ---- 打字机 ----
     function chars() { return cfg.TEXT_SPEED[state.flags.ui.speed || cfg.DEFAULT_TEXT_SPEED]; }
@@ -397,34 +390,39 @@
     // 呈现类不落 state、不入存档、不烧 rngCounter（复放面零扰动，同 B2 lastPhase 形制）；
     // 初始为空 ⇒ 首挂 prevTier[key]===undefined 不误弹，只有「值真的变了」那一轮挂 punch。
     var prevTier = {};
-    function tierNode(key, glyphCls, n, stateCls, valText) {
-      var t = el('span', 'tier tier-' + key + stateCls);
-      t.appendChild(el('span', 'tier-glyph ' + glyphCls));
-      for (var i = 1; i <= 4; i++) t.appendChild(el('span', 'cell' + (i <= n ? ' on' : '')));
+    // P3j-W1：HUD 状态由「3 条 bar + 4 格档位」两套合并为一排渐变进度条卡片。
+    // 每卡 = 图标 + 名称 + 渐变填充条（宽=值/上限，CSS .35s 补间）+ 精确读数；
+    // 值变了才挂 punch（沿用 prevTier 差分，纯呈现态、零写 state、零碰 rng）。
+    function statCard(key, glyphCls, label, ratio, valText, stateCls) {
+      var card = el('div', 'stat-card stat-' + key + stateCls);
+      var top = el('div', 'stat-top');
+      top.appendChild(el('span', 'stat-glyph ' + glyphCls));
+      top.appendChild(el('span', 'stat-label', label));
       var changed = (prevTier[key] !== undefined && prevTier[key] !== valText);
       prevTier[key] = valText;
-      t.appendChild(el('span', 'tier-num' + (changed ? ' punch' : ''), valText));
-      return t;
+      top.appendChild(el('span', 'stat-num' + (changed ? ' punch' : ''), valText));
+      card.appendChild(top);
+      var bar = el('div', 'stat-bar');
+      var fill = el('span', 'stat-fill');
+      fill.style.width = Math.max(0, Math.min(100, ratio * 100)) + '%';
+      bar.appendChild(fill);
+      card.appendChild(bar);
+      return card;
     }
     function renderTiers() {
       clear(tierBox);
       var E = state.resources.energy, M = state.resources.money,
           F = state.resources.fatigue, S = state.attrs.stress;
-      var e = tierOf(E, cfg.ENERGY_BASE);
-      // D3 修复环（审查 #3）：金钱分母从 ALLOWANCE 改 ×2——原口径下计划收支余额
-      // 1690–3700 恒 ≥3/4 格，「钱包鼓瘪」失去表意；×2 后全学期落 2–4 格、破防掉格。
-      var m = tierOf(M, cfg.ALLOWANCE * 2);
-      var f = tierOf(F, cfg.FATIGUE_CAP);
-      var s = tierOf(S, 100);
-      // 压力脸下标：1..4 档→face-0..3，0 档钳 face-0（审查 #6 连带，E1 后仍是差分位）。
-      var faceIdx = Math.max(0, Math.min(3, s - 1));
-      tierBox.appendChild(tierNode('energy', 'g-energy', e, e <= 1 ? ' low' : '',
-        Math.round(E) + '/' + cfg.ENERGY_BASE));
-      tierBox.appendChild(tierNode('money', 'g-money', m, '', '¥' + Math.round(M)));
-      tierBox.appendChild(tierNode('fatigue', 'g-fatigue', f, f >= 3 ? ' warn' : '',
-        Math.round(F) + '/' + cfg.FATIGUE_CAP));
-      tierBox.appendChild(tierNode('stress', 'g-face face-' + faceIdx, s, s >= 3 ? ' warn' : '',
-        Math.round(S) + '/100'));
+      var eR = E / cfg.ENERGY_BASE, fR = F / cfg.FATIGUE_CAP, sR = S / 100;
+      var mR = M / (cfg.ALLOWANCE * 2);   // 金钱分母 ×2（沿用 D3 口径，钱包鼓瘪有表意）
+      var faceIdx = Math.max(0, Math.min(3, Math.ceil(sR * 4) - 1));
+      tierBox.appendChild(statCard('energy', 'g-energy', '精力', eR,
+        Math.round(E) + '/' + cfg.ENERGY_BASE, eR <= 0.25 ? ' low' : ''));
+      tierBox.appendChild(statCard('money', 'g-money', '金钱', mR, '¥' + Math.round(M), ''));
+      tierBox.appendChild(statCard('fatigue', 'g-fatigue', '疲劳', fR,
+        Math.round(F) + '/' + cfg.FATIGUE_CAP, fR >= 0.75 ? ' warn' : ''));
+      tierBox.appendChild(statCard('stress', 'g-face face-' + faceIdx, '压力', sR,
+        Math.round(S) + '/100', sR >= 0.75 ? ' warn' : ''));
     }
     // D3 配色基调：奶油白底 + 墨青主色 + 金色强调（日间段），夜间段（晚上/夜间）自动切深。
     // W-C：删手动配色钮后，深浅纯由时段驱动（slot>=2 → 深色），不写 state（复放铁律）。
@@ -435,13 +433,7 @@
       if (doc.body) doc.body.className = 'theme-' + mode + ' seg-' + slotName();
     }
     function pct(v, max) { return Math.max(0, Math.min(100, (v / max) * 100)); }
-    function renderStats() {
-      bars.energy.style.width = pct(state.resources.energy, cfg.ENERGY_BASE) + '%';
-      bars.stress.style.width = pct(state.attrs.stress, 100) + '%';
-      // P3d W5b 金钱双轨统一（D2 审后遗留 #5）：状态栏条与档位条同分母 ALLOWANCE×2，
-      // ≥2000 不再恒满格，钱包压力可视化与 tier-money 口径一致。
-      bars.money.style.width = pct(state.resources.money, cfg.ALLOWANCE * 2) + '%';
-    }
+
     // P3d W3 大地图（修复环后形制）：.map-grid 作滚动壳，.map-canvas 常驻内壳
     // （min-width 660 保节点间距，小屏横滚不重叠——审后严重#3）；装饰/分区/头像一次
     // 装配，loc 节点每轮重建。头像=同一 DOM 节点改 left/top ⇒ transition 真移动
@@ -1182,7 +1174,7 @@
 
     function render() {
       devWarns.length = 0;
-      renderStatus(); renderStats(); renderTiers(); renderSettings(); renderTheme();
+      renderStatus(); renderTiers(); renderSettings(); renderTheme();
       renderTimetable();   // V2 独立课表浮层（tableOpen 关或 enroll 相即自隐，零布局位移）
       renderLocModal();    // W-A 地点详情弹窗（locModalId 空或非 plan 相即自隐）
       renderNotebook();    // W-E 笔记本浮层（noteOpen 关即自隐）
