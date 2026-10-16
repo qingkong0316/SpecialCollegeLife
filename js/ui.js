@@ -111,6 +111,7 @@
     var drawers = {};
     var timer = null, afterPlay = null, devEntries = [], devOpen = false, backlogOpen = false, devMsg = '';
     var autoOn = false, skipHeld = false, sceneEv = null;   // P3k-T5/T6 推进节律态（纯呈现，不入 state）
+    var pacerTimer = null;                                  // P3k-T5 修复：共享 pacer 计时器句柄（mount 闭包，零写 state；起停见 startPacer/stopPacer）
     var enrollErr = '';   // 终审修复波 #4：选课拒绝文案的 mount 域副本（enroll-err 带渲染只认它）
     var conflictMsg = ''; // V2c 撞时段显式提示（applyBet 每次重算：点名哪两门、同一时段）
     var settleFlash = null;   // P3d W3：段结算差分浮条（一次性，plan 相渲染即清）
@@ -301,6 +302,7 @@
     // 快进只在 skipHeld（Ctrl 按住）时介入场景相；未读 ⇒ 停，绝不代替玩家补打字。
     function tick() {
       if (isOverlayOpen() || state.ended || phase === 'enroll') return;
+      if (!autoOn && !skipHeld) return;                        // P3k-T5 修复：空转守卫——非快进非自动 ⇒ tick 完全 no-op（消除 scene 打字中 fall-through 到 tapLine 的隐性自动放行）
       if (phase === 'scene') {
         if (boxChoices.children.length) return;                 // 有选项：等人点
         if (!G.dialogue.done()) {
@@ -314,6 +316,11 @@
       if (phase === 'plan') { if (autoOn || skipHeld) onAdvance(); }
     }
     function setSkip(on) { skipHeld = !!on; }
+    // P3k-T5 修复（审查关键项：真浏览器里 tick 从未被任何计时器调用 ⇒ Ctrl 快进空转）。
+    // 共享一把 pacer 计时器，由 skipHeld/autoOn 起停：起于 Ctrl/自动，停于二者皆退。
+    // 双起安全靠 `if (pacerTimer) return`；游离拍的隐患由 tick 头部空转守卫（#1）消解。
+    function startPacer() { if (pacerTimer || !root.setInterval) return; pacerTimer = root.setInterval(tick, cfg.TEXT_TICK_MS); }
+    function stopPacer() { if (pacerTimer && root.clearInterval) root.clearInterval(pacerTimer); pacerTimer = null; }
 
     // ---- 段循环 ----
     function slotName() { return G.clock.slotName(state); }
@@ -503,6 +510,7 @@
       mapView = locView(G.map.byId(locId));
       var lines = arrivalLines(locId, slotName());
       if (!lines || !lines.length) { render(); return; }
+      sceneEv = null;                        // P3k-T5 修复：抵达旁白是非事件段——复位，免 currentNodeRead 读到陈旧事件的已读态而误放行
       phase = 'scene'; render(); clear(boxChoices);
       paintStage(null);
       playNode(lines, false, function () { phase = 'plan'; render(); });
@@ -1181,6 +1189,7 @@
       // 不清会把已弃流程继续跑完造成双结算):停表、断回调、phase 回 plan、清选项、清明细。
       stopTimer();
       afterPlay = null;
+      sceneEv = null;                        // P3k-T5 修复：读档复位当前事件引用，currentNodeRead 不读上一场景遗留节点的已读态
       devEntries.length = 0;
       clear(boxChoices);
       phase = state.ended ? 'ended' : 'plan';
@@ -1458,8 +1467,8 @@
           else if (tutStep != null) tutQuit();
           return;
         }
-        if (k === 'Control') { skipHeld = true; return; }      // P3k-T5：Ctrl 按下上快进（闸内亦可挂/摘，
-        // 但 tick 与推进键同被闸冻结，快进只在 plan/scene 生效——松开走下面 keyup）。
+        if (k === 'Control') { skipHeld = true; startPacer(); return; }   // P3k-T5：Ctrl 按下上快进并起共享 pacer（闸内亦可挂/摘，
+        // 但 tick 与推进键同被闸冻结，快进只在 plan/scene 生效——松开走下面 keyup；重复按下由 startPacer 的 pacerTimer 判据幂等挡下）。
         if (k === 'h' || k === 'H') {                          // I1：H 自有早闸，终局亦可摘 ui-hidden
           if (isOverlayOpen() || phase === 'enroll') return;
           uiHidden = !uiHidden; render();
@@ -1471,9 +1480,10 @@
           if (phase === 'scene') tapLine(); else onAdvance();
         }
       });
-      // P3k-T5：Ctrl 是「按住」态——keyup 摘快进（无计时器面同口径：测试直调 keyup 监听）。
+      // P3k-T5：Ctrl 是「按住」态——keyup 摘快进并撤 pacer（无计时器面同口径：测试直调 keyup 监听）。
+      // 仅在 autoOn 也退时才停表：留待 Task6 自动播放复用同一节拍器（autoOn 在场则计时器续跑）。
       doc.addEventListener('keyup', function (e) {
-        if (e && e.key === 'Control') skipHeld = false;
+        if (e && e.key === 'Control') { skipHeld = false; if (!autoOn) stopPacer(); }
       });
     }
     render();

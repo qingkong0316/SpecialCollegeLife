@@ -1814,6 +1814,64 @@ test('P3k-T5 Ctrl 接线：keydown 挂快进、keyup 摘除，e.target 守卫防
   assert.strictEqual(s.rngCounter, rc, '接线走查全程零抽样');
 });
 
+// 接线钉（审查关键防线）：pacer 必须真的挂上浏览器 setInterval——495 绿只直调 tick，
+// 从未验过「谁去点这根节拍器」，故真浏览器里 Ctrl 快进空转无人察觉。此钉 stub
+// setInterval/clearInterval 后按 Ctrl：断言被调度的回调就是 tick 本身、且能驱动已读场景
+// 推进；松 Ctrl 撤表；并以空转守卫令两态皆假时 tick 完全 no-op（消除 fall-through 自动放行隐患）。
+test('P3k-T5 接线：Ctrl 起停共享 pacer 计时器、被调回调即 tick，空转守卫令手动 tick 全 no-op', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  // 先进一个「已读」场景（readNodes 命中）：read 场景 playNode 不挂打字机计时器（见 ui.js
+  // 的 `!read` 判据），故随后 stub setInterval 不会被 playNode 劫持——stub 必须晚于 mount 同理。
+  s.courses = []; s.location = 'dorm'; s.week = 2; s.day = 7; s.slot = 3;  // golden 命中 sc-001
+  s.readNodes['sc-001'] = true;
+  s.flags.ui.speed = 'off';
+  api.render();
+  dom.findButton(ui, '推进本段').click();               // onAdvance 记 sceneEv=sc-001 → scene 相
+  assert.strictEqual(api.__test.getPhase(), 'scene', '前置：应已进入已读场景相');
+  const cur0 = c.Game.dialogue.current();
+  assert.ok(cur0 && !c.Game.dialogue.done(), '前置：已读场景台词未放完（可被快进驱动）');
+
+  // mount 之后才 stub 计时器（避免劫持 playNode 打字机；本已读场景本就无打字机）。
+  let scheduled = 0, cleared = 0;
+  c.setInterval = function (fn, ms) { scheduled++; c.__pacerFn = fn; c.__pacerMs = ms; return 999; };
+  c.clearInterval = function () { cleared++; c.__cleared = true; };
+
+  const kd = c.document.listeners.keydown, ku = c.document.listeners.keyup;
+  assert.ok(kd && kd.length, '假 DOM 应存到 keydown 监听');
+  assert.ok(ku && ku.length, '假 DOM 应存到 keyup 监听（Ctrl 松开面）');
+
+  // ① 按下 Ctrl → 接线应调度共享 pacer（无接线则 __pacerFn 恒 undefined ⇒ RED）。
+  kd[kd.length - 1]({ type: 'keydown', key: 'Control', preventDefault() {} });
+  assert.strictEqual(scheduled, 1, 'Ctrl 应恰好起一次 pacer 计时器');
+  assert.strictEqual(typeof c.__pacerFn, 'function', '被 setInterval 调度的应是函数');
+  assert.strictEqual(c.__pacerMs, c.Game.data.config.TEXT_TICK_MS, '节拍间隔取 cfg.TEXT_TICK_MS');
+  // 被调度的函数身份即 tick 本身（识破任何误挂打字机/别函数的接线）。
+  assert.strictEqual(c.__pacerFn, api.__test.tick, '调度的回调必须就是 tick 本身');
+
+  // ② 快进态（Ctrl 仍按住）下调用被调度回调 → 应驱动已读场景推进（skip 整句 + 进下一句）。
+  c.__pacerFn();
+  const cur1 = c.Game.dialogue.current();
+  assert.ok(c.Game.dialogue.done() || (cur1 && cur1.lineIndex > cur0.lineIndex),
+    '调用被调度回调应推进已读场景（lineIndex 递增或放完）');
+
+  // ③ 松开 Ctrl（autoOn/skipHeld 皆假）→ stopPacer 撤表。
+  ku[ku.length - 1]({ type: 'keyup', key: 'Control' });
+  assert.strictEqual(cleared, 1, 'Ctrl 松开且无 autoOn：应 clearInterval 停 pacer');
+  assert.strictEqual(c.__cleared, true, 'clearInterval 确被调用');
+
+  // ④ 空转守卫：两态皆假时 idle tick 必须完全 no-op（既不动台词、也不动 state）。
+  const liNow = c.Game.dialogue.current();
+  const liBefore = liNow ? liNow.lineIndex : -1;
+  const snapState = JSON.stringify(s);
+  const snapRng = s.rngCounter;
+  for (let i = 0; i < 5; i++) api.__test.tick();
+  const liAfter = c.Game.dialogue.current();
+  assert.strictEqual(liAfter ? liAfter.lineIndex : -1, liBefore, '空转 tick 不推进台词（消除自动放行隐患）');
+  assert.strictEqual(JSON.stringify(s), snapState, '空转 tick：state 逐字节不变');
+  assert.strictEqual(s.rngCounter, snapRng, '空转 tick 零抽样');
+});
+
 // 导出 UI_FILES 与 mountUI 供其他测试文件复用（P3e-final I-2：audio.test.js 的「生产装载
 // 清单 + 外挂 audio.js」行为钉走的是同一份清单，抄第二份必然走样）。cases 注册面不变。
 module.exports = { cases, UI_FILES, mountUI };
