@@ -1613,6 +1613,34 @@ test('P3k-T1 浮层单闸：四类可交互浮层互斥、phone 入闸、settleF
   assert.strictEqual(s.rngCounter, rc, '关闸零抽样');
 });
 
+// ---- P3k-T2 全局键盘推进 + 隐藏 UI 截图模式 ----
+test('P3k-T2 键盘：Space 推进/H 隐 UI/Esc 关浮层，闸内冻结，纯呈现零 rng 零写 state', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  const key = (k) => (c.document.listeners.keydown || []).forEach(fn => fn({ key: k, preventDefault() {} }));
+  s.week = 2; s.day = 1; s.slot = 0; s.location = 'dorm'; api.render(); // 周一上午 math 出勤段
+  const rc = s.rngCounter; const shapeBefore = JSON.stringify(s);
+  // 1) Space 触发一次推进（isClass→doStep(true)→跨界前不弹手机）
+  key(' ');
+  assert.strictEqual(s.slot, 1, 'Space 应推进一段（到下午）');
+  // 2) H 切隐藏 UI：body 挂 ui-hidden
+  key('h');
+  assert.ok(c.document.body.className.indexOf('ui-hidden') >= 0, 'H 应挂 ui-hidden');
+  assert.ok(api.__test.isUiHidden(), '__test.isUiHidden 应真');
+  key('h');
+  assert.ok(c.document.body.className.indexOf('ui-hidden') < 0, '再按 H 应撤销');
+  // 3) 开浮层→闸内→Space 冻结；Esc 关闸
+  dom.findButton(ui, '我的课表').click();
+  const slotNow = s.slot;
+  key(' ');
+  assert.strictEqual(s.slot, slotNow, '闸内 Space 不得推进');
+  key('Escape');
+  assert.ok(!api.__test.isOverlayOpen(), 'Esc 应关闭浮层');
+  // 键盘面零抽样、不写 state（除合法推进段本身）
+  assert.strictEqual(s.rngCounter, rc, '键盘推进零烧 rng（推进段不新增抽样）');
+  assert.notStrictEqual(JSON.stringify(s), shapeBefore); // 推进确实改了游标（非呈现层偷写）
+});
+
 // 导出 UI_FILES 与 mountUI 供其他测试文件复用（P3e-final I-2：audio.test.js 的「生产装载
 // 清单 + 外挂 audio.js」行为钉走的是同一份清单，抄第二份必然走样）。cases 注册面不变。
 module.exports = { cases, UI_FILES, mountUI };

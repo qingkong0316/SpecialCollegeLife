@@ -528,3 +528,11 @@ button.phone-close { width: 100%; min-height: 44px; border: none; border-radius:
   background: #eef2f4; color: #101820; font-weight: 700; font-size: .92rem; }
 @keyframes notif-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .phone-screen, .notif-card { animation: none; } }
+
+/* ---- P3k-T2 隐藏 UI 截图模式（H 键；拆解报告 §6 行3）---- */
+/* 只隐外围（HUD/地图/行动/设置/推进/结算/回看），保留 scene 舞台底+立绘+台词+名牌：
+   截图/沉浸时画面仍在、仍可 Space/Enter 推进（隐藏≠暂停，报告 §7 P1-6 定为保留推进能力）。 */
+body.ui-hidden .hud, body.ui-hidden .map-grid, body.ui-hidden .actions,
+body.ui-hidden .settings, body.ui-hidden .advance, body.ui-hidden .dev,
+body.ui-hidden .backlog { visibility: hidden; }
+body.ui-hidden #app { padding-bottom: 0; }

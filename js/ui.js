@@ -106,6 +106,9 @@
     var settleFlash = null;   // P3d W3：段结算差分浮条（一次性，plan 相渲染即清）
     var settleTitle = null;   // P3j-W2：结算卡标题（如「在图书馆主馆 · 自习」）；null=无标题行
     var phoneRecap = null;    // P3j-W3：日终「睡前手机」结算浮层数据 {week,day,notifs:[{app,title,body,time}],summary}；null=关
+    // P3k-T2 隐藏 UI 截图模式（H 键）：纯 mount 闭包呈现态，零写 state/存档、零碰 rngCounter
+    // （复放铁律）。可见性只经 renderTheme 那一行拼接挂 body.ui-hidden，别处不得直写 body.className。
+    var uiHidden = false;
     // Fix-Ring R1：数据缺 category 的 dev 面板告警缓冲——render() 头部清空、renderEnroll
     // 分组时经 categoryOf 重新灌入（每轮全量渲染自净，不跨 phase 残留）。
     var devWarns = [];
@@ -533,7 +536,8 @@
     // classList，后续波次要挂 body 的类（D2/P4）必须经本行拼接注册或改挂 #app，不得直写。
     function renderTheme() {
       var mode = state.slot >= 2 ? 'dark' : 'light';     // evening_class / golden → 深色
-      if (doc.body) doc.body.className = 'theme-' + mode + ' seg-' + slotName();
+      // P3k-T2：ui-hidden 只能在本行拼接挂出（body.className 由本函数专有整体覆写，D3 铁约）。
+      if (doc.body) doc.body.className = 'theme-' + mode + ' seg-' + slotName() + (uiHidden ? ' ui-hidden' : '');
     }
     function pct(v, max) { return Math.max(0, Math.min(100, (v / max) * 100)); }
 
@@ -1359,6 +1363,7 @@
     G.ui.__test = { getPhase: function () { return phase; },
       getPhone: function () { return phoneRecap; },
       isOverlayOpen: isOverlayOpen, closeAllOverlays: closeAllOverlays,
+      isUiHidden: function () { return uiHidden; },
       arriveAt: function (id) { arriveAt(id); },
       renderSceneFor: function (ev) {
       phase = 'scene'; render(); clear(boxChoices);
@@ -1384,10 +1389,25 @@
         }
       }
     }
-    // Esc 弃导（B2 §4）：唯一新增全局按键；tutStep 空时零动作，不影响任何其他键位面。
-    if (TUT && doc.addEventListener) {
+    // P3k-T2 全局键盘分派（拆解报告 §6 行1/3、§7 P0-1）：Space/Enter 推进、H 隐 UI、
+    // Esc 先关浮层再弃导。闸内（isOverlayOpen）冻结推进键——杜绝「点了没反应还偷偷翻页」。
+    // 纯呈现：handler 只调既有 tapLine/onAdvance/render 与切 uiHidden，零写 state、零碰 rngCounter。
+    if (doc.addEventListener) {
       doc.addEventListener('keydown', function (e) {
-        if (tutStep != null && e && e.key === 'Escape') tutQuit();
+        if (!e || !e.key) return;
+        var k = e.key;
+        if (k === 'Escape') {
+          if (isOverlayOpen()) { closeAllOverlays(); render(); }
+          else if (tutStep != null) tutQuit();
+          return;
+        }
+        if (isOverlayOpen() || phase === 'enroll' || state.ended) return;   // 模态/选课/终局冻结推进键
+        if (k === ' ' || k === 'Enter') {
+          if (e.preventDefault) e.preventDefault();
+          if (phase === 'scene') tapLine(); else onAdvance();
+        } else if (k === 'h' || k === 'H') {
+          uiHidden = !uiHidden; render();
+        }
       });
     }
     render();
