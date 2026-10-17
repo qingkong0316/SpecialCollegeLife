@@ -60,3 +60,9 @@
 7. **FRAMEWORK_GUIDE.md** — 目标点名最终交付物，收尾生成。
 
 > 下一动作：实施清单 #1 状态效果系统（数据驱动垂直切片 + TDD）。
+
+## 进度（滚动更新）
+- ✅ #1 状态效果系统 **已交付且接入演算**（commits `aacfe97`+`ee4b18b`）：effects addStatus/cureStatus 原子 + config.STATUSES 数据表 + 跨日 tickStatuses + HUD chips + energyCap 消费 mods + golden 自习挂「熬夜脱水」(次日 -10、dur1 自愈)；`tests/status.test.js` 8 钉；默认无人挂状态时复放逐字节不变。
+- ✅ #2 数值浮动飘字 **已交付**（commit `1950330`）：statCard 数值差分→卡上飘 +/− 差额，极性判色(精力/金钱↑=good 绿；疲劳/压力↑=bad 红)，@keyframes 只 transform/opacity，reduced-motion 不飘，零 rng/零写 state。
+- 真浏览器 console error-free + 新 CSS/DOM 规则在场已探针确认（`node tests/run.js` 516 全绿）。
+- ⏭ 下一波：#3 Quick Save/Load 独立槽 → §2 立绘呼吸/场景 cubic-bezier → §1 期望度双向拉扯(先 mini-spec 定口径)→ 技能树(与五维/绩点统筹，防冗余)→ 更多状态经事件产出 → 收尾 FRAMEWORK_GUIDE.md。§6 回看分页维持 deferred→P3l。
