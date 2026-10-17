@@ -71,6 +71,12 @@
       }
       // Task 8 / D-P2-12：成功结算后记夜归时刻(初值 -1 由 state.js 预置;锁门结算链属 P3)
       state.lastReturnHour = a.returnHour;
+      // polish-loop 熬夜脱水：夜间段(golden)做学业类行动 → 挂 1 段 debuff，隔天精力上限 -10、
+      // 次日跨界即自愈(dur1)。约束可违反带代价（守玩家能动性：夜自习照做，只是隔天恢复打折）。
+      // effects 缺席守卫同其余挂点；非 golden / 非学业类不触发。
+      if (a.category === 'study' && slotName === 'golden' && G.effects && G.effects.apply) {
+        G.effects.apply(state, [{ addStatus: 'st_late' }]);
+      }
       return { ok: true, category: a.category };
     }
     G.activities = { byId: byId, canDo: canDo, resolve: resolve };

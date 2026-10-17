@@ -87,4 +87,27 @@ test('status: 默认无人挂状态 ⇒ 同种子复放逐字节不变（机制�
     '默认路径不产出状态');
 });
 
+test('status: energyCap 叠加激活状态 mods.energyCap（空表恒等 ⇒ 默认经济逐字节不变）', () => {
+  const c = loadSt();
+  const s = c.Game.state.createInitialState(5);
+  const base = c.Game.fatigue.energyCap(s);          // 无状态：ENERGY_BASE - fatigue/2
+  c.Game.effects.apply(s, [{ addStatus: 'st_late' }]); // mods.energyCap -10
+  assert.strictEqual(c.Game.fatigue.energyCap(s), base - 10, '熬夜脱水应把精力上限压 10');
+  c.Game.effects.apply(s, [{ cureStatus: 'st_late' }]);
+  assert.strictEqual(c.Game.fatigue.energyCap(s), base, '摘除后回落到基线');
+});
+
+test('status: golden 段自习触发 st_late；非 golden 不触发（夜自习带代价）', () => {
+  const c = loadSt();
+  const s = c.Game.state.createInitialState(6);
+  // golden 段自习：若该地点夜间可达则应挂 st_late
+  c.Game.activities.resolve(s, 'study', s.day, 'golden');
+  assert.strictEqual(s.statuses.st_late, 1, 'golden 自习应挂熬夜脱水');
+  // morning 段自习：不挂
+  const s2 = c.Game.state.createInitialState(6);
+  c.Game.activities.resolve(s2, 'study', s2.day, 'morning');
+  assert.strictEqual(s2.statuses.st_late, undefined, '非 golden 自习不应挂');
+});
+
 module.exports = { cases };
+

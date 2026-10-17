@@ -15,7 +15,15 @@
     }
     function energyCap(state) {
       var c = cfg();
-      return c.ENERGY_BASE - state.resources.fatigue / c.ENERGY_CAP_DIVISOR;
+      var cap = c.ENERGY_BASE - state.resources.fatigue / c.ENERGY_CAP_DIVISOR;
+      // polish-loop 状态效果：把当前激活 buff/debuff 的 mods.energyCap 叠加进精力上限。
+      // 空 statuses ⇒ 恒加 0 ⇒ 默认复放与既有经济数值逐字节不变（休眠安全）。
+      var st = state.statuses || {}, defs = c.STATUSES || {};
+      Object.keys(st).forEach(function (id) {
+        var m = defs[id] && defs[id].mods;
+        if (m && typeof m.energyCap === 'number') cap += m.energyCap;
+      });
+      return cap;
     }
     G.fatigue = { tickWeek: tickWeek, energyCap: energyCap };
   }
