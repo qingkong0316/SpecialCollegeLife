@@ -20,6 +20,9 @@
       // 归 effects.statusMods）。effects 缺席＝隔离载表（那边 statuses 恒空，addStatus
       // 只能由 effects 写）⇒ 加 0，与接入前逐字节同值 ⇒ 默认复放与既有经济数值不破。
       if (G.effects && G.effects.statusMods) cap += G.effects.statusMods(state, 'energyCap');
+      // polish-loop 技能树 mods.energyCap：已修习的体能类节点（sk_sport_*）把上限抬上去。
+      // 技能模块缺席（旧 vm 清单）或无人修习 ⇒ 加 0 ⇒ 与接入前逐字节同值。
+      if (G.skills && G.skills.mods) cap += G.skills.mods(state, 'energyCap');
       return cap;
     }
     G.fatigue = { tickWeek: tickWeek, energyCap: energyCap };

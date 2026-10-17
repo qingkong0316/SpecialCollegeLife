@@ -43,7 +43,11 @@
       droppedCourses: [],          // P3c A3 退课清单（窗口内退掉的课程 id，如实可查）
       statuses: {},                // polish-loop 状态效果：{statusId: 剩余段数}；默认空 ⇒ 复放逐字节不变（加字段不 bump 版本，走 sanitize 补默认）
       expectation: cfg.EXPECT_BASELINE,        // polish-loop 父母/导师期望水位 0–100（§1 双向拉扯）
-      expectAnchor: { fails: 0, academic: 0 }  // 期望漂移内部锚点（上周结算时的挂科数/学业维），只用于算「本周新增」，非呈现面
+      expectAnchor: { fails: 0, academic: 0 },  // 期望漂移内部锚点（上周结算时的挂科数/学业维），只用于算「本周新增」，非呈现面
+      // polish-loop 技能树（data/skills.js 四条线）：points=可花费技能点，taken={节点id:true}，
+      // anchor=上次周结算时五维属性快照（G.skills.award 只用来算「本周哪几维涨了」，非呈现面）。
+      // 默认三点皆空 ⇒ 新局零 mods、零解锁行动 ⇒ 同种子复放逐字节不变（加字段不 bump 版本，走 sanitize 补默认）。
+      skills: { points: 0, taken: {}, anchor: {} }
     };
   }
   root.Game = root.Game || {};

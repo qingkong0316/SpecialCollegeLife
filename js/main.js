@@ -68,6 +68,9 @@
           // 无激活状态 ⇒ +0 ⇒ 与接入前逐字节同值。
           var nrec = G.data.config.NIGHT_ENERGY_RECOVER +
             (G.effects && G.effects.statusMods ? G.effects.statusMods(state, 'energy') : 0);
+          // polish-loop 技能树 mods.energy：长跑心性等节点让每晚睡得更透（同守卫形制，
+          // 模块缺席/未修习 ⇒ +0 ⇒ 过夜恢复与基线复放逐字节同值）。
+          if (G.skills && G.skills.mods) nrec += G.skills.mods(state, 'energy');
           state.resources.energy = Math.min(ncap, state.resources.energy + nrec);
         } else {
           state.resources.energy = Math.min(G.data.config.ENERGY_BASE,
@@ -90,6 +93,10 @@
         if (G.events && G.events.onWeekEnd) G.events.onWeekEnd(state);
         // P3c A4 情报时效闸（同守卫风格；空 intel 恒等，基线零扰动）。
         if (G.intel && G.intel.onWeekEnd) G.intel.onWeekEnd(state);
+        // polish-loop 技能树发点闸（同守卫风格：模块缺席＝旧 vm 清单 ⇒ 零副作用，基线逐字节不变）：
+        // 每周结算发一次点，判据「本周涨过属性的维度数」见 js/skills.js award（纯确定性、零 rng）。
+        // 落点在自动存档之前 ⇒ 新到的 points/anchor 随本周账一起落盘，读档不重复发点。
+        if (G.skills && G.skills.award) G.skills.award(state);
         // ---- P3c 早定局触发接线：ed-early-credits（data/endings.js:51 cond.endReason
         // ='credits_early'）此前全仓无生产者，本挂点即那个生产者。----
         // 判据：Σ已选课学分 ≥ cfg.CREDITS_WINDOW[1]（学分窗上限＝选课面能修满的顶格）
