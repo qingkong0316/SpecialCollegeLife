@@ -4,8 +4,9 @@
 结论是：绝大多数情况下你只需要改 `data/` 下的表，不需要动 `js/` 一行代码。
 
 - 运行方式：直接用浏览器打开仓库根目录的 `index.html`（零构建、零依赖、零服务器）。
-- 回归方式：`node tests/run.js`（当前 546 钉全绿）。
+- 回归方式：`node tests/run.js`（当前 565 钉全绿）。
 - 静态查表方式：浏览器打开 `tools/checker.html`（数据体检台），`node tools/coverage.js`（事件可达性覆盖率）。
+- **想抄现成的**：`data/samples/ext-content-sample.js` 是一份**真数据**的扩能范例——2 个示范角色（沈语/周姨）+ 3 个示范大学地点（蔷薇园/天文台/老巷糖水铺），含立绘差分绑定、专属剧情（带选项+逐句演出+配音键）、氛围碎片、4 段抵达旁白。它不在 `index.html` 的装载链里（`tests/sample-content.test.js` 有"不得偷偷上线"钉），但每个形状都被测试并进真引擎跑过 checker + 假 DOM 渲染 + 同种子复放，所以抄它不会抄到烂模板。文件头写了三种用法（抄 / 玩 / 测）。
 
 ---
 
@@ -211,6 +212,8 @@ root.Game.data.npcAssets = {
 | `scene.voices` / `choices[].reply.voices` | 配音键字符串（须先在 `config.AUDIO.voice` 登记）或 `''`/缺项 | 该句**换上来那一刻**播一次；设置条上的「重播本句」钮复的是**屏幕上这一句**的键，当前句没配音时钮隐藏（`.off`）。 |
 
 两张表不填 ⇒ 画面与音频行为与接入前逐字一致（`tests/stage-cue.test.js` 有默认中性钉）。
+写坏了会被 `tools/checker.html` 静态拦下（`js/checker.js` 廿三码里的两条）：`bad-cam-value`（`cams` 取值只认 `'in'`/`'out'`，拼错=静默不推拉）、`unregistered-voice`（`voices` 的键没在 `config.AUDIO.voice` 登记=静默丢声）。两者都是"运行期什么都不报"的静默洞，所以闸口放在体检台而不是浏览器。
+**只有事件/选项的 `scene` 与 `reply` 认这两张表**：抵达旁白（`data/locNarration.js`）走同一台打字机但不带演出表，写了也不消费。
 配音素材路径填在 `data/config.js`：
 
 ```js
@@ -252,6 +255,7 @@ root.Game.data.locAssets.rooftop = { bg: 'bg-rooftop', x: 44, y: 66 };
 **⑤（可选）日常事件**：见 §6。
 
 > 提醒：新增地点后 `tools/checker.html` 会查 `bad-location`（事件里引用了不存在的地点），这条能顺带验证你①②两格是否写全。
+> 想直接抄：`data/samples/ext-content-sample.js` 里就写好了同一条顺序的真数据（地点定义 + `locAssets` + 抵达旁白 + 氛围碎片，含 `campus:'out'` 的校外地点示范）。
 
 ## 6. 给一个地点加专属日常事件（氛围碎片）
 
@@ -326,6 +330,8 @@ node tools/coverage.js [--json]  # 事件可达性
 | 期望度 / 经济拉扯 | `expectation.test.js`、`economy.test.js`、`main.test.js`（末账）、`personas.test.js` |
 | `js/save.js` / 版本 | `save.test.js` |
 | 呈现与交互 | `ui-smoke.test.js`、`ui-main-inject.test.js`、`audio.test.js`、`styles.test.js` |
+| 逐句演出表（`cams`/`voices`） | `stage-cue.test.js`（含缓动钉、读档排干钉、默认中性钉）、`checker.test.js` + `sample-content.test.js`（两码红样钉） |
+| 范例文件本身 | `sample-content.test.js`（不上线钉 + 形制 + checker 零错 + when 可满足 + 真渲染 + 复放不破） |
 | 引擎总线 | `main.test.js`、`p2-integration.test.js`、`p3a-integration.test.js`、`replay` 相关钉 |
 
 ---

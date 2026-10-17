@@ -76,3 +76,11 @@
 - ⏭ 仍缺（下轮候选）：配音**素材本身**（mp3 得你投，缝已就绪）、§6 回看分页（deferred→P3l，用户从未勾选）。
 - 裁定：目标 §2 原文是「摄像机微弱视差**或**立绘镜头推拉」，按"或"取后一支（数据驱动的逐句推拉）。**鼠标视差不做**——它是无条件的全局视觉位移，属"凭审美改现网"，且本环境截图面 0×0 我无法自证；要做须你点头并配特效档位开关。
 - 验证基线：`node tests/run.js` **554 passed / 0 failed**（波前 518 → 期望 533 → 状态接线 539 → 填表缝 546 → 演出缝 554）。真浏览器复核：console errors=0，`.scene-bg` 计算样式 `scale:none` + `transition: scale .3s cubic-bezier(.65,0,.35,1)`。
+- ✅ **审后修复波**（独立评审：需修·0 Critical·3 Important，全采纳）：
+  - 重要#1 `styles/ui.css`：`.scene-portrait` 的 transition 列表补 `scale`（此前 cam 推拉对立绘是**瞬跳**，0.25~0.35s 缓动根本没生效），缩放原点改 `bottom right`（立绘锚 right/bottom ⇒ 脚不离地、右边缘不出框）；reduced-motion 段的 `transition: none` **删掉**——它会连带灭掉既有让位/淡入过渡（非中性），只留 `scale:1` 归位。
+  - 重要#2 `js/ui.js`：`resetCue` 此前零咬合（删掉调用 554 仍全绿）。现改成**演出态单源排干**：`render()` 里凡 `phase !== 'scene'` 一律复位 ⇒ 一切离开场景的路径（演完/读档/devJump/终局）共用一条闸；新增幽灵配音回归钉（场景中途快存→快读后：镜头类摘、重播钮回 off、点它不起音）。
+  - 重要#3 `js/checker.js`：廿一码 → **廿三码**，新增 `bad-cam-value`（`cams` 只认 in/out）与 `unregistered-voice`（`voices` 键须在 `config.AUDIO.voice` 登记），scene 与 reply 两面同闸；`config.AUDIO` 缺席走 P3a 兼容裁定跳过（旧 vm 清单零破坏）。
+  - 小修四条：`.scene-bg` 不再挂永不生效的 `cam-out` 哑类（全幅底图缩小会露角，`cam-out` 只推远人物）；`audio.test.js` 源面正则去掉早已删掉的 `replayVoice`；补「voice 键已登记但值为空串/null/非字符串」静默支路钉（填表占位常态）；文档写明抵达旁白不消费演出表。
+  - **变异证据**（各删一处 → 恰 1 红，无连带）：删 render 的 `resetCue()` / 删 `.scene-portrait` transition 的 `scale` / 令 `unregistered-voice` 闸恒不命中 / 背景重新挂 `cam-out` ⇒ 均 564 passed 1 failed。
+- ✅ **Phase 4 收口：目标点名要的「Mock 2 个示范角色 + 3 个示范大学地点」已落成可验证真数据** `data/samples/ext-content-sample.js`（2 角色：沈语/周姨；3 地点：蔷薇园/天文台/老巷糖水铺；含 `locAssets`/`npcAssets` 视觉绑定、1 条带选项+逐句演出+配音键的专属剧情、1 条一次性里程碑、2 条氛围碎片、3×4 段抵达旁白、`install()` 一键并入）。它**不在 index.html 装载链**，但被 `tests/sample-content.test.js` 8 钉并进真引擎跑：不上线钉 / 自身形制 / checker 零 error 零 warning / `when` 真可满足 / 大地图长出 3 枚新药丸且贴图坐标全走表 / 新 NPC 名牌+立绘差分 / 同种子整局逐字节复放且末账 1684 不动 / 演出表写坏被两码拦下。理由：**文档里的伪代码会烂掉，被测试钉住的数据才不会**。
+- 验证基线：`node tests/run.js` **565 passed / 0 failed**（+11：范例 8 + 缓动/幽灵配音 2 + audio 空串 1）。
