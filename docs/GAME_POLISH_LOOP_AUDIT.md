@@ -1,0 +1,62 @@
+# 游戏打磨循环 · 基准锚定与缺口审计（Game Polish Loop）
+
+> 分支 `feature/game-polish-loop`，安全底线 commit `61f4433`（含 P3e/P3f/P3g/P3h/P3i/P3j/P3k 全部已交付波）。本文件是目标工作流「环境与基准锚定」的交付物，逐条比对目标 Design Spec 与**当前代码事实**，标注 已做/部分/缺失，防止重复劳动，并排出后续 Phase 的真实增量。
+> 证据出处均为仓库现状（`node tests/run.js` 基线 507 全绿）。
+
+## 技术栈事实（勿臆改）
+- 纯前端 ES5 IIFE 挂 `globalThis.Game`；无构建、无框架、无 DOM 库。
+- 铁律：同种子逐字节复放；`rngCounter` 仅 4 合法入口；呈现层零写 state（例外 `flags.ui` 偏好）；测试基线只增；`js/` 禁 ES6/innerHTML；CSS `@keyframes` 只动 transform/opacity；`--energy-inv/--stress-inv` 对比 ≥4.5。
+- 存档已具备 **MIGRATIONS 逐级迁移缝**（P3k-T4）+「加字段不 bump 版本」约定 ⇒ 新增 state 字段是安全的（走 sanitize 补默认）。这是后续扩养成系统的技术地基。
+- 数据驱动现状：`data/config.js`、`data/courses.js`、`data/locations.js`（41 地点）、`data/activities.js`、`data/npcs.js`（4 NPC）、`data/events/scripted.js`+`data/events/ambient.js`（47+ 氛围）、`data/locNarration.js`、`data/endings.js`。加 NPC/地点=追加配置，核心渲染/逻辑不碰（目标 Phase 4 的主体已成立，唯数据是 JS 字典而非 JSON，语义等价）。
+
+## 逐 Phase 对账
+
+### §1 核心养成机制（参考中国式家长）
+| 目标条目 | 现状 | 证据 | 结论 |
+| --- | --- | --- | --- |
+| 日程切片（清晨/上午/下午/晚/夜） | 4 段：morning/midday/evening_class/golden × 7 天 × 18 周 | `js/clock.js`、`data/config.js` | **已做**（命名不同，机制等价，勿重造） |
+| 每段耗行动力/精力产属性 | 行动消耗 energy/fatigue、产出五维 + stress + 金钱 | `js/main.js` settle、`js/effects.js` | **已做** |
+| 属性维度 | 五维 academic/network/experience/self/selfreliance（学业/关系/体验/自我/自立）+ stress | `js/effects.js:12`、`data/config.js DIM_KEYS` | **已做**，但与目标文案「智力/情商/体质/魅力」词汇不同 → 目标属性名**不落地改名**（会砸结局/事件 when 判定），保留五维 |
+| 可解锁技能树（学习/代码/运动/艺术） | 无独立技能树；有 courseGrades 绩点 + 选课 + 五维 | 全仓无 skillTree | **缺失**（与五维+课程绩点部分重叠；需谨慎设计避免冗余） |
+| 即时正/负面状态（突击期/恋爱脑/熬夜脱水） | 仅「突击期」是计算窗口(CRAM)，非可叠加状态栈；无 buff/debuff 原子 | `js/effects.js` 无 status 原子 | **缺失**（目标核心养成手感） |
+| 压力值 | 有（0-100，addStress，peakStress 记账） | `js/effects.js:33`、`js/exams.js` | **已做** |
+| 父母/导师期望度双向拉扯 + 期望过低断资源 | 无 expectation 状态；经济 allowance 固定周期发 | `data/config.js`、无 expectation | **缺失** |
+| 压力爆表触发心理应激事件 | 无阈值事件 | events 无 stress-gate 应激 | **部分**（可经 status/event when 补） |
+
+### §2 Galgame 交互手感（参考凛祢乌托邦）
+| 目标条目 | 现状 | 结论 |
+| --- | --- | --- |
+| 平滑打字机 + 标点智能停顿 | 有（dialogue tick + PAUSE 句读停顿一拍） | **已做** |
+| 点击即时跳过整句 | 有（tapLine→advance 补全整句） | **已做** |
+| 长按 Ctrl/Tab 快进 | Ctrl 快进**刚交付**（P3k-T5，只跳已读、遇未读停） | **已做**（Tab 别名未加，可补） |
+| Backlog 历史回顾 | 有（backlogBtn + dialogue.backlog，200 上限 shift） | **已做**（分页/滚动锚定 deferred→P3l） |
+| Auto 自动播放 | **刚交付**（P3k-T6，独立 AUTOPLAY_MS，永不代点选项） | **已做** |
+| 隐藏 UI 纯享 | **刚交付**（P3k-T2，H 键，隐外围留舞台） | **已做** |
+| 单句配音/音效重播钩子 | audio.js 缝存在但 sfx 键全空、无重播钩子 | **部分**（依赖音频素材，deferred） |
+| 即时存读档 Quick Save/Load | dev 抽屉有存/读档按钮（单键 autosave `ucls:save:v1`），无独立 quick 槽 | **部分**（缺「独立快存快读槽」） |
+| 立绘说话呼吸微浮动/非发言压暗 | 舞台为**单立绘**（无多角色同台），说话者有名牌（P3k-T3），无多角色压暗 | **N/A→可做呼吸/推拉** |
+| 场景切/立绘 EaseInOutCubic 0.25-0.35s | 有 transition + @keyframes（panel-fade/overlay-in/portrait-in/avatar-bob），缓动多为 ease/ease-out | **部分**（可统一 cubic-bezier） |
+| 摄像机视差 / 立绘 zoom 推拉 | 无 | **缺失**（纯呈现，低风险） |
+
+### §3 UI 视觉包装（参考勇者请别攻略队友）
+| 目标条目 | 现状 | 结论 |
+| --- | --- | --- |
+| 扁平高对比日系 + 校园清爽 | P3g 改中性冷灰写实调；token 体系成熟 | **已做**（风格已定稿，用户多轮眼验，勿回炉重写） |
+| 毛玻璃+1px 亮描边弹窗底板 | 有 backdrop-filter（hover 媒体查询内）+ inset 描边阴影 | **已做** |
+| 按钮四态 Normal/Hover/Pressed/Disabled | 有（P3e-B1 focus-visible/hover/active/disabled） | **已做**（微悬停缩放可加，属润色） |
+| 数值变动浮动飘字 + 跳动 | stat-num punch 跳动有；无「飘字」 | **部分**（Floating Text 缺失） |
+| 状态包装成手机 APP/手账 | 睡前手机通知流(P3j-W3)+课表浮层+笔记本 | **已做** |
+
+### §4 数据驱动
+- 主体**已做**（见上）。缺口：目标要求 Mock 2 示范角色 / 3 示范地点 —— 现 4 NPC / 41 地点已远超，无需 mock，但应在 **FRAMEWORK_GUIDE.md** 里给「如何追加一条 NPC/地点/事件」的配置模板说明（**最终交付物，尚未生成**）。
+
+## 真实增量清单（去重后，按 风险/价值/自包含 排序）
+1. **状态效果系统（buff/debuff 卡）** — 缺失、命名核心、数据驱动、可复用现有 effects/when/HUD、经 MIGRATIONS 加字段安全。★首个垂直切片。
+2. **数值浮动飘字（Floating Text）** — 缺失、纯呈现零 rng 零 state、低风险高手感。
+3. **Quick Save/Load 独立槽** — 部分缺、自包含、save.js 就绪、无设计风险。
+4. **立绘呼吸微浮动 + 场景切统一 cubic-bezier + 可选 zoom** — 纯呈现 @keyframes 合规、增强 game feel。
+5. **期望度双向拉扯 + 压力爆表应激事件** — 缺失但**设计/平衡敏感**，先写 mini-spec 交口径再建（保护玩家能动性记忆）。
+6. **技能树** — 缺失但与五维+绩点重叠度高，**冗余风险大**，建议并入期望/状态波统筹，勿单立。
+7. **FRAMEWORK_GUIDE.md** — 目标点名最终交付物，收尾生成。
+
+> 下一动作：实施清单 #1 状态效果系统（数据驱动垂直切片 + TDD）。
