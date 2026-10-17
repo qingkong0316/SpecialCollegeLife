@@ -300,4 +300,21 @@ test('P3k-终检 C 行为钉：MIGRATIONS upgrader 返回真值非对象→load 
   assert.strictEqual(c.Game.save.load(), null, 'C：奇形 upgrader 的档整单拒读，不返回半成品状态');
 });
 
+test('polish-loop quick save：独立 quick 槽往返，不覆写主存档键（byte-stable 同守）', () => {
+  const c = loadSv(); c.localStorage = fakeStore();
+  const s = c.Game.state.createInitialState(7);
+  s.resources.money = 4321;
+  c.Game.save.save(s);
+  c.Game.save.quickSave(s);
+  const dump = c.localStorage._dump;
+  assert.ok(dump['ucls:save:v1'] && dump['ucls:save:v1:quick'], '主档与快存两键独立共存');
+  assert.strictEqual(c.Game.save.quickLoad().resources.money, 4321, '快存往返保数值');
+  assert.ok(dump['ucls:save:v1:quick'].indexOf('"savedAt"') < 0, 'quick 档也无时钟字段');
+  s.resources.money = 999; c.Game.save.save(s);        // 更新主档
+  assert.strictEqual(c.Game.save.quickLoad().resources.money, 4321, '主存更新不动 quick 槽');
+  c.Game.save.quickClear();
+  assert.strictEqual(c.Game.save.quickHas(), false, 'quickClear 后无快存');
+  assert.strictEqual(c.Game.save.has(), true, 'quickClear 绝不碰主档');
+});
+
 module.exports = { cases };

@@ -18,16 +18,18 @@
   function boot() {
     var G = root.Game;
     function key() { return G.data.config.SAVE_KEY; }
+    function quickKey() { return G.data.config.SAVE_KEY + ':quick'; }   // polish-loop 即时存读档独立槽
     function store() { return root.localStorage || null; }
-    function save(state) {
+    function saveTo(k, state) {
       try {
         var s = store();
         if (!s) return false;
-        s.setItem(key(), JSON.stringify({ version: G.data.config.SAVE_VERSION,
-                                         state: state }));
+        s.setItem(k, JSON.stringify({ version: G.data.config.SAVE_VERSION,
+                                     state: state }));
         return true;
       } catch (e) { return false; }
     }
+    function save(state) { return saveTo(key(), state); }
     function shapeOf(v) {
       if (Array.isArray(v)) return 'array';
       if (v === null) return 'null';
@@ -93,12 +95,12 @@
       return { ok: true, state: st, reason: '' };
     }
     // loadWithStatus:拒绝原因的可审计面(测试/dev 面板用;load 是其 null 投影)。
-    function loadWithStatus() {
+    function readFrom(k) {
       var raw;
       try {
         var s = store();
         if (!s) return { ok: false, reason: 'no-store', state: null };
-        raw = s.getItem(key());
+        raw = s.getItem(k);
       } catch (e) { return { ok: false, reason: 'read-error', state: null }; }
       if (!raw) return { ok: false, reason: 'empty', state: null };
       var obj;
@@ -107,6 +109,7 @@
       if (r.ok) return { ok: true, reason: '', state: r.state };
       return { ok: false, reason: r.reason, state: null };
     }
+    function loadWithStatus() { return readFrom(key()); }
     function load() { return loadWithStatus().state; }
     function has() {
       try { var s = store(); return !!(s && s.getItem(key())); } catch (e) { return false; }
@@ -114,13 +117,26 @@
     function clear() {
       try { var s = store(); if (s) s.removeItem(key()); } catch (e) { /* noop */ }
     }
+    // polish-loop 即时存读档:独立 quickKey 槽,复用同一 {version,state} 信封 + sanitize 读档防御。
+    // 与主存档(autoSave)互不覆写;byte-stable 契约同守(不写时钟)。全软失败,永不抛。
+    function quickSave(state) { return saveTo(quickKey(), state); }
+    function quickLoad() { return readFrom(quickKey()).state; }
+    function quickLoadWithStatus() { return readFrom(quickKey()); }
+    function quickHas() {
+      try { var s = store(); return !!(s && s.getItem(quickKey())); } catch (e) { return false; }
+    }
+    function quickClear() {
+      try { var s = store(); if (s) s.removeItem(quickKey()); } catch (e) { /* noop */ }
+    }
     // MIGRATIONS:逐级升版扩展表 {fromVersion: 迁移函数(obj) 返回升级后的 obj}
     // (sanitize 里在 seed/形状/补默认之前跑)。当前空=没有语义变更;登记时机只在 bump
     // SAVE_VERSION 时,一条管 fromVersion→fromVersion+1。纯函数:零时钟零 rng;可整体替换
     // obj,但须留 obj.state 为纯对象(否则拒读 reason=no-state);upgrader 抛错**或返回真值非对象**
     // 都不逸出 load——链上 try 包整段循环体(P3k 终检 C),整单拒读 reason=bad-migration。
     G.save = { save: save, load: load, loadWithStatus: loadWithStatus,
-               has: has, clear: clear, auto: save, MIGRATIONS: {} };
+               has: has, clear: clear, auto: save, MIGRATIONS: {},
+               quickSave: quickSave, quickLoad: quickLoad,
+               quickLoadWithStatus: quickLoadWithStatus, quickHas: quickHas, quickClear: quickClear };
   }
   root.Game = root.Game || {};
   boot();

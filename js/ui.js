@@ -212,6 +212,18 @@
     ensureStage();   // 首挂装配（旧形制是一串 panelScene.appendChild(...)，语义逐位等价）
     settingsBar.appendChild(speedBtn);
     settingsBar.appendChild(devBtn); settingsBar.appendChild(backlogBtn);
+    // polish-loop Quick Menu：即时存读档走独立 quick 槽，与 autoSave 互不覆写；软失败不抛。
+    settingsBar.appendChild(btn('quick-save', '快存', function () {
+      if (!G.save || !G.save.quickSave) return;
+      devMsg = G.save.quickSave(state) ? '已快存' : '快存失败（存储不可用）';
+      render();
+    }));
+    settingsBar.appendChild(btn('quick-load', '快读', function () {
+      if (!G.save || !G.save.quickLoad) return;
+      if (G.save.quickHas && !G.save.quickHas()) { devMsg = '暂无快存'; render(); return; }
+      tryLoadSave(G.save.quickLoad);   // 复用主读档的引用保持换态（同一 state 对象，P2 集成不变）
+      render();
+    }));
     // P3k-T6 自动播放开关：文案/激活类由 renderSettings 回显（autoOn 是 mount 闭包态，不入 state）。
     // toggleAuto 是 mount 域函数声明（提升），装配处可前向引用，同 tutReplay 形制。
     var autoBtn = btn('auto', '自动：关', function () { toggleAuto(); });
@@ -1224,9 +1236,10 @@
     }
     // D2 标题屏「继续存档」与 dev 读档共用：原 toggle-load 按钮内联体原样抽名函数，
     // 行为面一字未改，仅新增 mount 尾部 opts.loadFirst 调用位。
-    function tryLoadSave() {
-      var s = G.save && G.save.load();
+    function tryLoadSave(loadFn) {
+      var s = loadFn ? loadFn() : (G.save && G.save.load());
       if (!s) {
+        if (loadFn) return;   // 快读无快存：静默（按钮侧已禁用，兜底不报主档文案）
         // D-P3a-15 不迁移：save.load 版本闸拒读即旧档；防御式直读原始 JSON 报文案。
         // save.js 零改动——版本判定只走 SAVE_VERSION 字段一条路。
         try {

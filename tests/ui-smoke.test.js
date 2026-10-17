@@ -2243,6 +2243,23 @@ test('polish-loop 浮动飘字：数值变动 stat-card 内飘带符号差额（
   assert.strictEqual(s.rngCounter, rc, '浮动飘字零抽样（呈现层铁律）');
 });
 
+test('polish-loop Quick Menu：快存落独立 quick 键、快读同引用换态、全程零 rng', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  const st = api.state; const rc = st.rngCounter;
+  assert.ok(dom.findButton(ui, '快存') && dom.findButton(ui, '快读'), '设置条应有「快存」「快读」钮');
+  dom.findButton(ui, '快存').click();
+  assert.ok(c.localStorage._dump['ucls:save:v1:quick'], '快存须写独立 quick 键');
+  assert.strictEqual(st.rngCounter, rc, '快存零抽样');
+  st.resources.money = 12345;                          // 存后改活体
+  dom.findButton(ui, '快读').click();
+  assert.strictEqual(api.state, st, '快读后 state 仍同一引用（P2 集成不变式）');
+  assert.strictEqual(st.resources.money,
+    JSON.parse(c.localStorage._dump['ucls:save:v1:quick']).state.resources.money,
+    '快读把活体 money 回滚到快存快照值（非 12345）');
+  assert.notStrictEqual(st.resources.money, 12345, '确已回滚，活体改动被快读覆盖');
+  assert.strictEqual(st.rngCounter, rc, '快读零抽样');
+});
+
 // 导出 UI_FILES 与 mountUI 供其他测试文件复用（P3e-final I-2：audio.test.js 的「生产装载
 // 清单 + 外挂 audio.js」行为钉走的是同一份清单，抄第二份必然走样）。cases 注册面不变。
 module.exports = { cases, UI_FILES, mountUI };
