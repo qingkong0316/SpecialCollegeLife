@@ -64,8 +64,11 @@
         // rest 从唯一回复面降为补充面——旧经济 drain≫recovery，全策略第 2 周精力见底）。
         if (G.fatigue && G.fatigue.energyCap) {
           var ncap = G.fatigue.energyCap(state);
-          state.resources.energy = Math.min(ncap,
-            state.resources.energy + G.data.config.NIGHT_ENERGY_RECOVER);
+          // polish-loop 状态 mods.energy：过夜恢复量 ±（咖啡因/恋爱脑多回一点，倦怠少回）；
+          // 无激活状态 ⇒ +0 ⇒ 与接入前逐字节同值。
+          var nrec = G.data.config.NIGHT_ENERGY_RECOVER +
+            (G.effects && G.effects.statusMods ? G.effects.statusMods(state, 'energy') : 0);
+          state.resources.energy = Math.min(ncap, state.resources.energy + nrec);
         } else {
           state.resources.energy = Math.min(G.data.config.ENERGY_BASE,
             state.resources.energy + G.data.config.NIGHT_ENERGY_RECOVER);

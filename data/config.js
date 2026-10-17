@@ -78,8 +78,12 @@
       st_late:    { name: '熬夜脱水', kind: 'debuff', dur: 1, mods: { energyCap: -10 } },
       st_coffee:  { name: '咖啡因上头', kind: 'buff',   dur: 1, mods: { energy: 8 } },
       st_sprint:  { name: '考前冲刺', kind: 'buff',   dur: 3, mods: { prepBonus: 10 } },
+      st_love:    { name: '恋爱脑', kind: 'buff',   dur: 3, mods: { energy: 6, prepBonus: -8 } },
       st_burnout: { name: '心理应激·倦怠', kind: 'debuff', dur: 2, mods: { energyCap: -8 } }
     },
+    // 恋爱脑触发门槛：做社交行动时若任一 NPC 阶段 ≥ 此值（3=暧昧 / 4=在一起）即挂 st_love。
+    // 阶段判定单源归 G.social.stageOf（好感阈值在 data/npcs.js stageThresholds，不在此重复）。
+    LOVE_STAGE_GATE: 3,
     // ---- polish-loop 期望度双向拉扯（默认中性：基线落中性带 ⇒ 生活费乘子=1.0 ⇒ 经济/复放不破）----
     EXPECT_BASELINE: 60,           // 初始父母/导师期望（0–100）
     EXPECT_MID: 45, EXPECT_LOW: 30,   // 阈值带：<LOW 强削减 / [LOW,MID) 轻削减 / ≥MID 满供给

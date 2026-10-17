@@ -100,8 +100,20 @@
         if (left <= 0) delete st[ids[i]]; else st[ids[i]] = left;
       }
     }
+    // polish-loop：mods 词汇表唯一消费口。把当前激活状态的 `mods[key]` 求和。
+    // 新状态想要新效应＝在 config.STATUSES 的 mods 里写键 + 在对应演算点取键值，
+    // 核心逻辑不再为单个状态写特判（数据驱动扩展面）。无激活状态 ⇒ 恒 0（休眠安全）。
+    function statusMods(state, key) {
+      var st = (state && state.statuses) || {}, defs = cfg().STATUSES || {}, sum = 0;
+      Object.keys(st).forEach(function (id) {
+        var m = defs[id] && defs[id].mods;
+        if (m && typeof m[key] === 'number') sum += m[key];
+      });
+      return sum;
+    }
     // ATTR_KEYS 随面导出(Task10 附加式,值不动):checker.js 单源消费,避免白名单二次复制
-    G.effects = { apply: apply, ATTR_KEYS: ATTR_KEYS, RES_KEYS: RES_KEYS, tickStatuses: tickStatuses };
+    G.effects = { apply: apply, ATTR_KEYS: ATTR_KEYS, RES_KEYS: RES_KEYS,
+                  tickStatuses: tickStatuses, statusMods: statusMods };
   }
   root.Game = root.Game || {};
   boot();

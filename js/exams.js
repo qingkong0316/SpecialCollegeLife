@@ -79,7 +79,10 @@
       var pct = Math.min(100, Math.round((state.prep[cid] || 0) * 100 / (need || 1)));
       var attend = Math.min(cfg().ATTEND_BONUS_MAX,
         Math.round((state.attendance[cid] || 0) * cfg().ATTEND_BONUS_PER_SEG));
-      var base = pct * cfg().EXAM_BASE_WEIGHT + attend + (g.bonus || 0);
+      // polish-loop 状态 mods.prepBonus：即时状态卡的分数修饰位（「考前冲刺」+、「恋爱脑」−）。
+      // 无激活状态 ⇒ +0 ⇒ 既有出分钉逐字节不变；零抽样，jitter 仍只烧 1。
+      var sm = (G.effects && G.effects.statusMods) ? G.effects.statusMods(state, 'prepBonus') : 0;
+      var base = pct * cfg().EXAM_BASE_WEIGHT + attend + (g.bonus || 0) + sm;
       var r = G.rng.create((state.seed + state.rngCounter) >>> 0).next();
       state.rngCounter++;
       var jitter = Math.round(r * 2 * cfg().EXAM_JITTER) - cfg().EXAM_JITTER;

@@ -16,13 +16,10 @@
     function energyCap(state) {
       var c = cfg();
       var cap = c.ENERGY_BASE - state.resources.fatigue / c.ENERGY_CAP_DIVISOR;
-      // polish-loop 状态效果：把当前激活 buff/debuff 的 mods.energyCap 叠加进精力上限。
-      // 空 statuses ⇒ 恒加 0 ⇒ 默认复放与既有经济数值逐字节不变（休眠安全）。
-      var st = state.statuses || {}, defs = c.STATUSES || {};
-      Object.keys(st).forEach(function (id) {
-        var m = defs[id] && defs[id].mods;
-        if (m && typeof m.energyCap === 'number') cap += m.energyCap;
-      });
+      // polish-loop 状态效果：激活 buff/debuff 的 mods.energyCap 叠加进精力上限（求和单源
+      // 归 effects.statusMods）。effects 缺席＝隔离载表（那边 statuses 恒空，addStatus
+      // 只能由 effects 写）⇒ 加 0，与接入前逐字节同值 ⇒ 默认复放与既有经济数值不破。
+      if (G.effects && G.effects.statusMods) cap += G.effects.statusMods(state, 'energyCap');
       return cap;
     }
     G.fatigue = { tickWeek: tickWeek, energyCap: energyCap };

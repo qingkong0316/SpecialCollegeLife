@@ -64,9 +64,14 @@
           }
           state.prep[state.pendingTarget] = Math.min(pCap,
             (state.prep[state.pendingTarget] || 0) + cfg().STUDY_PREP_UNIT);
-          if (ci2.cramming)
+          if (ci2.cramming) {
             state.attrs.stress = Math.min(100,
               state.attrs.stress + cfg().CRAM_STRESS_PER_UNIT);
+            // polish-loop 考前冲刺：突击窗口内对着目标课用功即挂 3 段 buff（出分 prepBonus +10）。
+            // 代价已经付过了——上面的 stress 记账 + prep 封顶 80%，不是白拿，是「熬得住就多赚」。
+            // effects 缺席守卫同 st_late 挂点；personas 的隔离载表里不触发 ⇒ 既有账目不破。
+            if (G.effects && G.effects.apply) G.effects.apply(state, [{ addStatus: 'st_sprint' }]);
+          }
         }
       }
       // Task 8 / D-P2-12：成功结算后记夜归时刻(初值 -1 由 state.js 预置;锁门结算链属 P3)
@@ -76,6 +81,19 @@
       // effects 缺席守卫同其余挂点；非 golden / 非学业类不触发。
       if (a.category === 'study' && slotName === 'golden' && G.effects && G.effects.apply) {
         G.effects.apply(state, [{ addStatus: 'st_late' }]);
+      }
+      // polish-loop 恋爱脑：做社交行动时若已有「暧昧及以上」的 ta ⇒ 挂 3 段（隔天多回精力、
+      // 出分 prepBonus 打折）。甜与分心是同一枚卡的两面，引擎不拦玩家谈恋爱（惩罚配对回报）。
+      // 阶段判定单源 G.social.stageOf；social/effects 缺席（隔离载表）⇒ 恒不触发 ⇒ 账目不破。
+      if (a.category === 'social' && G.effects && G.effects.apply &&
+          G.social && G.social.stageOf) {
+        var relIds = Object.keys(state.npcRelations);
+        for (var i = 0; i < relIds.length; i++) {
+          if (G.social.stageOf(state, relIds[i]) >= cfg().LOVE_STAGE_GATE) {
+            G.effects.apply(state, [{ addStatus: 'st_love' }]);
+            break;
+          }
+        }
       }
       return { ok: true, category: a.category };
     }
