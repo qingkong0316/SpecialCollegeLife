@@ -18,9 +18,9 @@ function fakeStore() {
 // D2 引导环境：opts.tut='fresh'=留空键（首启面）；opts.tut=<值>=预置；
 // opts.noStore=无 localStorage 环境；缺省=老玩家 done（既有一切钉零引导 DOM 扰动）。
 const UI_FILES = ['data/config.js','data/courses.js','data/locations.js','data/activities.js',
-  'data/events/scripted.js','data/npcs.js','data/tutorial.js','js/state.js','js/rng.js','js/clock.js','js/content.js',
+  'data/events/scripted.js','data/npcs.js','data/skills.js','data/tutorial.js','js/state.js','js/rng.js','js/clock.js','js/content.js',
   'js/schedule.js','js/map.js','js/economy.js','js/fatigue.js','js/activities.js',
-  'js/dialogue.js','js/rules.js','js/effects.js','js/events.js','js/scenes.js',
+  'js/dialogue.js','js/rules.js','js/effects.js','js/skills.js','js/events.js','js/scenes.js',
   'js/enrollment.js','js/exams.js','js/intel.js','js/save.js','js/tutorial.js','js/main.js','js/ui.js'];
 function mountUI(opts) {
   opts = opts || {};
@@ -1634,13 +1634,26 @@ test('P3f 抵达旁白·缺表优雅退回：未装载 locNarration 时前往为
 test('P3k-T1 浮层单闸：四类可交互浮层互斥、phone 入闸、settleFlash 一次性不入闸', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
   const s = api.state;
+  const clsOf = (re) => ui.descendants().find(n => re.test(n.className)).className;
   // 开笔记本后再开课表 ⇒ 笔记本关（互斥）
   dom.findButton(ui, '笔记本').click();
   assert.ok(api.__test.isOverlayOpen(), '开笔记本后应在闸内');
   dom.findButton(ui, '我的课表').click();
-  assert.strictEqual(ui.descendants().find(n => /(^|\s)notebook(\s|$)/.test(n.className)).className
-    .includes('off'), true, '开课表须把笔记本挤出（互斥）');
+  assert.ok(clsOf(/(^|\s)notebook(\s|$)/).includes('off'), '开课表须把笔记本挤出（互斥）');
   assert.ok(api.__test.isOverlayOpen(), '开课表仍在闸内');
+  // polish-loop 技能树＝第五类可交互浮层：开它须挤掉课表、自身入闸；反之开课表也须挤掉它。
+  // 摘掉 openOverlay 里 `skillOpen = (kind === 'skill')` 那一行，或摘掉 isOverlayOpen 里的
+  // `|| skillOpen`，本钉即红（前者技能浮层与课表同屏，后者技能浮层不再冻结推进）。
+  dom.findButton(ui, '技能').click();
+  assert.ok(clsOf(/(^|\s)notebook(\s|$)/).includes('off'), '笔记本此刻仍须是关的');
+  assert.ok(clsOf(/(^|\s)timetable(\s|$)/).includes('off'), '开技能须把课表挤出（互斥）');
+  assert.ok(!clsOf(/(^|\s)skill-tree(\s|$)/).includes('off'), '技能浮层应可见');
+  assert.ok(api.__test.isOverlayOpen(), '开技能后应在闸内');
+  const slotGated = s.slot;
+  api.__test.setSkip(true); api.__test.tick(); api.__test.setSkip(false);
+  assert.strictEqual(s.slot, slotGated, '技能闸内 tick 冻游标（不得隔着技能树推进段）');
+  dom.findButton(ui, '我的课表').click();
+  assert.ok(clsOf(/(^|\s)skill-tree(\s|$)/).includes('off'), '开课表须把技能浮层挤出（互斥）');
   // Esc 语义入口：closeAllOverlays 清闸
   api.__test.closeAllOverlays();
   assert.ok(!api.__test.isOverlayOpen(), '关闭全部后不在闸内');

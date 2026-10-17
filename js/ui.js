@@ -88,23 +88,27 @@
     var locModalId = null;
     // W-E 笔记本（用户 2026-10-13 审计批指令：收集到的有用信息归纳到一个新窗口）。纯呈现态开关。
     var noteOpen = false;
+    // polish-loop 技能树浮层（总纲「课程学习与课外实践抽象为可解锁技能树」的呈现面）：
+    // 纯呈现态开关，零写 state；唯一写点是用户显式点「修习」→ G.skills.take（那是玩家动作，不是渲染）。
+    var skillOpen = false;
     // P3e-D1 三浮层互斥缝（表现层大重构任务 D）：同时只开一个浮层——开课表即关笔记本/弹窗，
-    // 反之亦然。kind:'table'|'note'|'loc'|null(关全部)；只翻这三个 mount 闭包呈现变量，
+    // 反之亦然。kind:'table'|'note'|'loc'|'skill'|null(关全部)；只翻这四个 mount 闭包呈现变量，
     // 绝不写 state/碰 rngCounter（复放逐位一致不破）。可见性仍由 renderTimetable/renderLocModal/
-    // renderNotebook 依三变量决定，class 契约一字不改。
+    // renderNotebook/renderSkills 依四变量决定，class 契约一字不改。
     function openOverlay(kind, id) {
       tableOpen = (kind === 'table');
       noteOpen = (kind === 'note');
+      skillOpen = (kind === 'skill');
       locModalId = (kind === 'loc') ? id : null;
     }
-    // P3k-T1 浮层互斥单闸：可交互浮层（课表/笔记本/地点弹窗/睡前手机）收敛成一把闸；
+    // P3k-T1 浮层互斥单闸：可交互浮层（课表/笔记本/地点弹窗/睡前手机/技能树）收敛成一把闸；
     // 开任一即冻结推进/键盘（见 Task2）。settleFlash 是一次性差分浮条（下一 render 即清），
     // 不拦推进，故不入闸——这解决了 P3j W2/W3 结算卡与手机浮层可与彼此、与地点弹窗叠加的口径缺陷。
     function isOverlayOpen() {
-      return tableOpen || noteOpen || locModalId !== null || phoneRecap !== null;
+      return tableOpen || noteOpen || locModalId !== null || phoneRecap !== null || skillOpen;
     }
     function closeAllOverlays() {
-      openOverlay(null);          // 清 tableOpen/noteOpen/locModalId
+      openOverlay(null);          // 清 tableOpen/noteOpen/skillOpen/locModalId
       phoneRecap = null;          // 睡前手机也在闸内（它是全屏阻塞式结算）
     }
     // P3b Task2 抽屉态（mount 闭包域，每局重挂自然重置）：组头默认全展开（undefined=开）。
@@ -181,6 +185,7 @@
     var tableOverlay = el('div', 'timetable off');   // V2 独立课表浮层（fixed，同 tutBox 形制）
     var locModal = el('div', 'loc-modal off');       // W-A 地点详情弹窗（fixed 遮罩+卡片）
     var noteOverlay = el('div', 'notebook off');     // W-E 笔记本浮层（fixed，同课表形制）
+    var skillOverlay = el('div', 'skill-tree off');  // polish-loop 技能树浮层（fixed，同笔记本形制）
     var phoneBox = el('div', 'phone off');           // P3j-W3 睡前手机日结算浮层（fixed 全屏，仿锁屏通知）
     // P3k-T6 快进/自动提示条（T5 deferred 一并落地）：常驻 mount 闭包节点，依 skipHeld||autoOn
     // 挂/摘进设置条（renderKfHint）。纯呈现，零写 state、零碰 rngCounter（复放面零扰动）。
@@ -242,6 +247,10 @@
     settingsBar.appendChild(btn('toggle-notebook', '笔记本', function () {
       openOverlay(noteOpen ? null : 'note'); render();
     }));
+    // polish-loop：技能树浮层开关（第五类可交互浮层，走同一把 openOverlay 互斥单闸）
+    settingsBar.appendChild(btn('toggle-skills', '技能', function () {
+      openOverlay(skillOpen ? null : 'skill'); render();
+    }));
     // P3d W5b（用户指令 #2·D2 收尾）：引导管理升为正式设置面入口（dev 抽屉按钮保留并
     // 改名让位）。「不再看引导」写 off=永久静默；「重看引导」reset 回首启按当前相补位。
     if (TUT) {
@@ -254,7 +263,7 @@
     // 是宽屏魔数，窄屏时间头换行即压脸）——外层一次 sticky，内层随流，永不互叠。
     var hud = el('div', 'hud');
     hud.appendChild(statusbar); hud.appendChild(tierBox); hud.appendChild(statusBox);   // P3j-W1：去冗余 .stats 三条 bar，状态统一由 .tiers 卡片承载；polish-loop 状态 chips 紧随其后
-    [hud, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox, tableOverlay, locModal, noteOverlay, phoneBox]
+    [hud, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox, tableOverlay, locModal, noteOverlay, skillOverlay, phoneBox]
       .forEach(function (n) { app.appendChild(n); });
 
     // ---- 打字机 ----
@@ -863,7 +872,7 @@
       body.appendChild(el('p', 'loc-card-region',
         (loc.region || '校内') + ' · ' + (loc.campus === 'out' ? '校外' : '校内') +
         (loc.travelSegmentsFromDorm ? ' · 距宿舍往返约 ' + loc.travelSegmentsFromDorm + ' 段' : '')));
-      var acts = G.map.actionsAt(loc).map(function (id) {
+      var acts = G.map.actionsAt(loc, state).map(function (id) {
         var a = G.activities.byId(id); return a ? a.name : null;
       }).filter(Boolean);
       body.appendChild(el('p', 'loc-card-sec', '可以干什么'));
@@ -954,7 +963,7 @@
         hint += '（往返约 ' + loc.travelSegmentsFromDorm + ' 段，暂不扣）';
       }
       panelActs.appendChild(el('p', 'hint', hint));
-      var ids = G.map.actionsAt(loc), any = false;
+      var ids = G.map.actionsAt(loc, state), any = false;
       ids.forEach(function (id) {
         var a = G.activities.byId(id);
         if (!a || !G.activities.canDo(state, id, state.day, slotName())) return;
@@ -1037,6 +1046,83 @@
         });
         noteOverlay.appendChild(sec);
       });
+    }
+    // polish-loop 技能树浮层（仿手机 App 的「成长/天赋」页）：四条线分组 × 节点卡。
+    // 只读 G.data.skills + G.skills.canTake；唯一的写点是玩家显式点「修习」→ G.skills.take
+    // （那是玩家动作，同「前往这里」arriveAt 写 state.location 一个量级），渲染本身零写 state、
+    // 零碰 rngCounter ⇒ 同种子复放逐字节不变。
+    // 门槛**判定**单源归 G.skills.canTake（其内走 G.rules.evalWhen）；本层只把 req 的比较符
+    // 字符串与不满足的 reason 换成中文文案，不参与任何裁决。data/skills.js 的 req 只允许
+    // rules.evalWhen 认得的 when 子集，由 tests/skills.test.js 的字段白名单钉守。
+    var SK_MOD_CN = { energyCap: '精力上限', energy: '过夜恢复', prepBonus: '卷面加成' };
+    // js/rules.js 的 attrs 不满足 reason 形如 'attrs.academic=2 !>=5'；技能浮层是给玩家看的，
+    // 故就地把它译回中文（判据仍归引擎，本函数只做文案换皮，认不得的一律原样透出——
+    // 同 P3e-D4 结算浮条「就地读 t 字符串上色」的既有形制，不参与任何裁决）。
+    function skWhyCn(r) {
+      var m = /^attrs\.(\w+)=(-?[\d.]+) !(>=|<=|<|>|==)(-?[\d.]+)$/.exec(r);
+      if (!m) return r;
+      var op = m[3].replace('>=', '≥').replace('<=', '≤');
+      return '需' + (DIM_CN[m[1]] || m[1]) + op + m[4] + '，现在 ' + m[2];
+    }
+    function skReqCn(req) {
+      var out = [];
+      if (req && req.attrs) Object.keys(req.attrs).forEach(function (k) {
+        var m = /^(>=|<=|<|>|==)(-?\d+)$/.exec(req.attrs[k]);
+        out.push((DIM_CN[k] || k) + (m ? m[1].replace('>=', '≥').replace('<=', '≤') : '') +
+          (m ? m[2] : req.attrs[k]));
+      });
+      return out.length ? out.join(' · ') : '无门槛';
+    }
+    function renderSkills() {
+      clear(skillOverlay);
+      if (!skillOpen) { skillOverlay.className = 'skill-tree off'; return; }
+      skillOverlay.className = 'skill-tree';
+      var data = G.data.skills || { lines: [], nodes: [] };
+      var sk = state.skills || { points: 0, taken: {} };
+      var head = el('div', 'sk-head');
+      head.appendChild(el('h2', 'sk-title', '技能树'));
+      head.appendChild(el('p', 'sk-points', '技能点 ' + sk.points +
+        '（每周结算按「本周有成长的属性维度数」发放，最多 5 点）'));
+      head.appendChild(btn('sk-close', '关闭', function () { openOverlay(null); render(); }));
+      skillOverlay.appendChild(head);
+      data.lines.forEach(function (line) {
+        var sec = el('div', 'sk-line');
+        sec.appendChild(el('h3', 'sk-line-name', line.name));
+        sec.appendChild(el('p', 'sk-line-note', line.note));
+        data.nodes.filter(function (n) { return n.line === line.id; })
+          .sort(function (a, b) { return a.tier - b.tier; })
+          .forEach(function (n) { sec.appendChild(skNodeCard(n, sk)); });
+        skillOverlay.appendChild(sec);
+      });
+    }
+    function skNodeCard(n, sk) {
+      var card = el('div', 'sk-node card' + (sk.taken[n.id] ? ' taken' : ''));
+      card.appendChild(el('h4', 'sk-node-name', n.name));
+      card.appendChild(el('p', 'sk-node-note', n.note));
+      card.appendChild(el('p', 'sk-node-cost', '花费 ' + n.cost + ' 点 · ' + skReqCn(n.req)));
+      var gain = [];
+      if (n.mods) Object.keys(n.mods).forEach(function (k) {
+        if (typeof n.mods[k] !== 'number') return;
+        gain.push((SK_MOD_CN[k] || k) + ' +' + n.mods[k]);
+      });
+      (n.unlockActions || []).forEach(function (id) {
+        var a = G.activities.byId(id);
+        gain.push('随处可做「' + (a ? a.name : id) + '」');
+      });
+      if (gain.length) card.appendChild(el('p', 'sk-node-gain', gain.join(' · ')));
+      if (sk.taken[n.id]) { card.appendChild(el('p', 'sk-node-done', '已修习')); return card; }
+      var gate = G.skills ? G.skills.canTake(state, n.id) : { ok: false, reasons: ['技能系统未就绪'] };
+      if (!gate.ok) {
+        card.appendChild(el('p', 'sk-node-why',
+          gate.reasons.map(skWhyCn).join(' · ') || '暂不可修习'));
+      }
+      var b = btn('sk-take', '修习', function () {
+        if (!G.skills || !G.skills.take(state, n.id)) return;
+        render();
+      });
+      b.disabled = !gate.ok;          // 不满足即禁用（假 DOM 点 disabled 钮会抛，tests 有钉）
+      card.appendChild(b);
+      return card;
     }
     // P3d 单页选课（用户 2026-10-13 指令 #5：D1 三步向导废止）——一屏=周网格（周一~周
     // 五）+类别过滤+课程行（课名/学分/热度/课次+投豆输入框）+总额与学分窗校验行+唯一
@@ -1505,6 +1591,7 @@
       renderTimetable();   // V2 独立课表浮层（tableOpen 关或 enroll 相即自隐，零布局位移）
       renderLocModal();    // W-A 地点详情弹窗（locModalId 空或非 plan 相即自隐）
       renderNotebook();    // W-E 笔记本浮层（noteOpen 关即自隐）
+      renderSkills();      // polish-loop 技能树浮层（skillOpen 关即自隐）
       renderPhone();       // P3j-W3 睡前手机日结算浮层（phoneRecap 为 null 即自隐）
       // 地图随段换光（§12.5）：lit-<段> 类挂地图容器，CSS filter/遮罩实现，不重画底图
       var lit = ' lit-' + slotName();

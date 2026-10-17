@@ -498,6 +498,41 @@ button.nb-close { flex: 0 0 auto; min-width: 44px; background: var(--panel);
 .nb-npc { margin: 0 0 6px; font-size: 1rem; color: var(--accent); }
 .nb-line { margin: 3px 0; font-size: .88rem; color: var(--fg); line-height: 1.5; }
 
+/* ---- polish-loop 技能树浮层（四条可解锁线 × 节点卡；形制抄 .notebook，不发明新语言）----
+   配色零新色、零新 hex。小字（.78–.8rem）一律避开 --accent 压在 --panel/--bg 上那对
+   （#2f5d6b on #f4f6f7 仅 3.9:1，不到 AA 4.5——既有 .nb-npc 是 1rem 行题才敢用）：
+   正文走 --fg、副标与门槛走 --muted（≥5.7:1）、增益与已修习走 --gold（浅 4.8 / 深 8.4:1）。
+   修习钮沿用全局主行动钮的 --accent/--on-accent 配对（同 button.advice-go，按钮形制不另立）。 */
+.skill-tree { position: fixed; inset: 0; z-index: var(--z-panel); overflow-y: auto;
+  background: var(--bg); color: var(--fg); padding: 12px 12px 28px; }
+.sk-head { display: flex; align-items: center; gap: 8px; max-width: 560px; margin: 0 auto 12px; }
+.sk-title { font-size: 1.25rem; margin: 0; flex: 0 0 auto; color: var(--fg); }
+.sk-points { flex: 1; margin: 0; font-size: .8rem; line-height: 1.4; color: var(--muted); }
+button.sk-close { flex: 0 0 auto; min-width: 44px; background: var(--panel);
+  border: 1.5px solid var(--muted); color: var(--fg); }
+.sk-line { max-width: 560px; margin: 0 auto 16px; }
+.sk-line-name { margin: 0 0 2px; font-size: 1rem; font-weight: 700; color: var(--fg); }
+.sk-line-note { margin: 0 0 8px; font-size: .8rem; line-height: 1.5; color: var(--muted); }
+/* 节点卡挂 .card 基类（圆角/阴影/底色走 token），此处只覆写卡间距与左描边相阶 */
+.sk-node { padding: 11px 13px; margin-bottom: 8px; border-left: 4px solid var(--off); }
+.sk-node-name { margin: 0 0 3px; font-size: .96rem; color: var(--fg); }
+.sk-node-note { margin: 0 0 5px; font-size: .84rem; line-height: 1.5; color: var(--fg); }
+.sk-node-cost, .sk-node-gain, .sk-node-why, .sk-node-done { margin: 2px 0; font-size: .78rem;
+  line-height: 1.45; }
+.sk-node-cost { color: var(--muted); }
+.sk-node-gain { color: var(--gold); }
+.sk-node-why { color: var(--muted); }
+.sk-node-done { color: var(--gold); font-weight: 600; }
+/* 已修习：只降不透明度（合成器友好），不动 transform；描边转 accent 表明「已到手」 */
+.sk-node.taken { border-left-color: var(--accent); opacity: .78; }
+button.sk-take { margin-top: 6px; min-height: 44px; background: var(--accent);
+  color: var(--on-accent); font-weight: 600; }
+button.sk-take:disabled { background: var(--panel-2); color: var(--muted);
+  border: 1px solid var(--off); cursor: not-allowed; transform: none; }
+/* transform:none 是对本文件全局 button:active{transform:translateY(1px) scale(.98)} 的
+   一行类型防——部分内核里 disabled 钮仍可落 :active，禁用态被按下会「弹一下」，
+   与「点了没反应」的语义相冲（skill 钮的 disabled 即「门槛未达」的可见承诺，tests/skills.test.js 钉）。 */
+
 /* ---- V2c 下一步建议横幅（有固定事推荐去干 / 没安排推荐探索·护玩家自主：提示非强制）---- */
 .advice { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
   padding: 10px 12px; margin-bottom: 4px; border-radius: 10px;
@@ -527,11 +562,11 @@ button.advice-go { flex: 0 0 auto; min-height: 40px; background: var(--accent);
 /* polish-loop 按钮微悬停缩放（目标明列「微悬停缩放效果」）；disabled/active 不吃——:active 按下回弹由既有规则负责，:not(:active) 防本行覆盖它 */
 button:hover:where(:not(:disabled)):not(:active) { transform: scale(1.03); }
 @media (prefers-reduced-motion: reduce) { button:hover:where(:not(:disabled)):not(:active) { transform: none; } }
-.timetable:not(.off), .notebook:not(.off) { animation: overlay-in .24s ease-out; }
+.timetable:not(.off), .notebook:not(.off), .skill-tree:not(.off) { animation: overlay-in .24s ease-out; }
 .map-avatar.moving { animation: avatar-bob .5s ease; }
 @media (prefers-reduced-motion: reduce) {
   .scene-portrait:not(.off), .timetable:not(.off), .notebook:not(.off),
-  .map-avatar.moving { animation: none; }
+  .skill-tree:not(.off), .map-avatar.moving { animation: none; }
 }
 
 /* ---- P3j-W3 睡前手机·每日结算（仿夜间锁屏通知流）---- */
