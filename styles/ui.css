@@ -552,6 +552,17 @@ button.phone-close { width: 100%; min-height: 44px; border: none; border-radius:
 .chip.status-buff { border-color: var(--energy); }
 .chip.status-debuff { border-color: var(--stress); }
 
+/* ---- polish-loop 数值浮动飘字（Phase3「必须有浮动飘字」；卡上飘 +/− 差额，纯呈现）---- */
+/* @keyframes 只动 transform/opacity（styles.test 合成器纪律）；good=涨且有益(绿)/bad=有害(红)，
+   极性由 ui.js higherIsGood 传入（疲劳/压力↑判 bad）。reduced-motion 直接不飘避免残留。 */
+.stat-card { position: relative; }
+.float-num { position: absolute; top: -2px; right: 8px; font-size: .72rem; font-weight: 700;
+  pointer-events: none; animation: float-up .75s ease-out forwards; }
+.float-num.good { color: var(--energy); }
+.float-num.bad { color: var(--stress); }
+@keyframes float-up { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-16px); } }
+@media (prefers-reduced-motion: reduce) { .float-num { display: none; } }
+
 /* ---- P3k-T2 隐藏 UI 截图模式（H 键；拆解报告 §6 行3）---- */
 /* 只隐外围（HUD/地图/行动/设置/推进/结算/回看 + 舞台上那颗「下一句/补全整句」键），
    保留 scene 舞台底+立绘+台词+名牌：截图/沉浸时画面仍在、仍可 Space/Enter 推进

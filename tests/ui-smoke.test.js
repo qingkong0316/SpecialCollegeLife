@@ -2222,6 +2222,27 @@ test('P3k-终检 F：读档复位快进/自动旗标与两把表；「下一句�
     'F：「下一句/补全整句」键须一并藏进截图模式（与 .advance 同为外围推进钮）');
 });
 
+test('polish-loop 浮动飘字：数值变动 stat-card 内飘带符号差额（能量降判 bad）·同值重渲不飘·零 rng', () => {
+  const { doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'] });
+  const s = api.state;
+  const floats = () => ui.descendants().filter(n => /(^|\s)float-num(\s|$)/.test(n.className));
+  const rc = s.rngCounter;
+  s.resources.energy = s.resources.energy - 30;      // 只动一枚，能量降属有害
+  api.render();
+  const f = floats();
+  assert.strictEqual(f.length, 1, '一次能量变动应只飘一条，实得 ' + f.length);
+  assert.ok(/(^|\s)bad(\s|$)/.test(f[0].className), '能量下降判 bad(红)：' + f[0].className);
+  assert.ok(f[0]._text.indexOf('−') >= 0 && /30/.test(f[0]._text), '负差额 −30：' + f[0]._text);
+  api.render();
+  assert.strictEqual(floats().length, 0, '值没变同值重渲不应再飘');
+  s.resources.money = s.resources.money + 200;       // 金钱涨属有益
+  api.render();
+  const g = floats();
+  assert.strictEqual(g.length, 1, '仅金钱变动飘一条');
+  assert.ok(/(^|\s)good(\s|$)/.test(g[0].className), '金钱上涨判 good(绿)：' + g[0].className);
+  assert.strictEqual(s.rngCounter, rc, '浮动飘字零抽样（呈现层铁律）');
+});
+
 // 导出 UI_FILES 与 mountUI 供其他测试文件复用（P3e-final I-2：audio.test.js 的「生产装载
 // 清单 + 外挂 audio.js」行为钉走的是同一份清单，抄第二份必然走样）。cases 注册面不变。
 module.exports = { cases, UI_FILES, mountUI };

@@ -587,17 +587,27 @@
     // 呈现类不落 state、不入存档、不烧 rngCounter（复放面零扰动，同 B2 lastPhase 形制）；
     // 初始为空 ⇒ 首挂 prevTier[key]===undefined 不误弹，只有「值真的变了」那一轮挂 punch。
     var prevTier = {};
+    var prevNum = {};   // polish-loop 浮动飘字：记上一轮数值原值，本轮变了就飘 +/− 差额（纯呈现、零 rng）
     // P3j-W1：HUD 状态由「3 条 bar + 4 格档位」两套合并为一排渐变进度条卡片。
     // 每卡 = 图标 + 名称 + 渐变填充条（宽=值/上限，CSS .35s 补间）+ 精确读数；
     // 值变了才挂 punch（沿用 prevTier 差分，纯呈现态、零写 state、零碰 rng）。
-    function statCard(key, glyphCls, label, ratio, valText, stateCls) {
+    // valNum/higherIsGood 供浮动飘字：变了就在读数上方飘一个带符号差额，涨是好(绿)还是坏(红)由极性定。
+    function statCard(key, glyphCls, label, ratio, valText, stateCls, valNum, higherIsGood) {
       var card = el('div', 'stat-card stat-' + key + stateCls);
       var top = el('div', 'stat-top');
       top.appendChild(el('span', 'stat-glyph ' + glyphCls));
       top.appendChild(el('span', 'stat-label', label));
       var changed = (prevTier[key] !== undefined && prevTier[key] !== valText);
+      var pNum = prevNum[key];
       prevTier[key] = valText;
+      prevNum[key] = valNum;
       top.appendChild(el('span', 'stat-num' + (changed ? ' punch' : ''), valText));
+      if (pNum !== undefined && valNum !== pNum) {
+        var delta = valNum - pNum;
+        var good = higherIsGood ? delta > 0 : delta < 0;
+        top.appendChild(el('span', 'float-num ' + (good ? 'good' : 'bad'),
+          (delta > 0 ? '+' : '−') + Math.abs(Math.round(delta))));
+      }
       card.appendChild(top);
       var bar = el('div', 'stat-bar');
       var fill = el('span', 'stat-fill');
@@ -628,12 +638,12 @@
       var mR = M / (cfg.ALLOWANCE * 2);   // 金钱分母 ×2（沿用 D3 口径，钱包鼓瘪有表意）
       var faceIdx = Math.max(0, Math.min(3, Math.ceil(sR * 4) - 1));
       tierBox.appendChild(statCard('energy', 'g-energy', '精力', eR,
-        Math.round(E) + '/' + cfg.ENERGY_BASE, eR <= 0.25 ? ' low' : ''));
-      tierBox.appendChild(statCard('money', 'g-money', '金钱', mR, '¥' + Math.round(M), ''));
+        Math.round(E) + '/' + cfg.ENERGY_BASE, eR <= 0.25 ? ' low' : '', E, true));
+      tierBox.appendChild(statCard('money', 'g-money', '金钱', mR, '¥' + Math.round(M), '', M, true));
       tierBox.appendChild(statCard('fatigue', 'g-fatigue', '疲劳', fR,
-        Math.round(F) + '/' + cfg.FATIGUE_CAP, fR >= 0.75 ? ' warn' : ''));
+        Math.round(F) + '/' + cfg.FATIGUE_CAP, fR >= 0.75 ? ' warn' : '', F, false));
       tierBox.appendChild(statCard('stress', 'g-face face-' + faceIdx, '压力', sR,
-        Math.round(S) + '/100', sR >= 0.75 ? ' warn' : ''));
+        Math.round(S) + '/100', sR >= 0.75 ? ' warn' : '', S, false));
     }
     // D3 配色基调：奶油白底 + 墨青主色 + 金色强调（日间段），夜间段（晚上/夜间）自动切深。
     // W-C：删手动配色钮后，深浅纯由时段驱动（slot>=2 → 深色），不写 state（复放铁律）。
