@@ -320,7 +320,9 @@
       cueIdx = cur.lineIndex;
       var cam = cueCams ? cueCams[cur.lineIndex] : null;
       var camCls = (cam === 'in' || cam === 'out') ? ' cam-' + cam : '';
-      sceneBg.className = 'scene-bg' + camCls;
+      // 背景只接 cam-in：全幅底图缩了会露四角，故 cam-out 不挂（CSS 侧亦无 .scene-bg.cam-out
+      // 规则——不写死类，免得留一条永不生效的哑类迷惑下一个读代码的人）。
+      sceneBg.className = 'scene-bg' + (cam === 'in' ? ' cam-in' : '');
       if (!/(^|\s)off(\s|$)/.test(scenePortrait.className)) {
         scenePortrait.className = 'scene-portrait' + camCls;   // 立绘不在场就不挂（避免 off 复位被破坏）
       }
@@ -1524,7 +1526,10 @@
       panelScene.className = 'scene' + (phase === 'scene' ? '' : ' off');
       btnNextLine.className = 'next-line' + (phase === 'scene' ? '' : ' off');
       btnAdvance.className = 'advance' + (phase === 'scene' || phase === 'enroll' ? ' off' : '');
-      if (phase !== 'scene') clear(boxChoices);   // render 头已重建 panelScene.className（丢 has-choices）
+      if (phase !== 'scene') { clear(boxChoices); resetCue(); }   // render 头已重建 panelScene.className（丢 has-choices）
+      // 审后重要#2：演出态单源复位——镜头类与「重播本句」钮的配音键都是场景内一次性态，
+      // 一切离开 scene 相的路径（演完/读档/devJump/终局）都要过 render，故闸口只在此一处：
+      // 跨相残留会出现「计划相点重播复出上一场景的音」这种幽灵配音。
       // P3e-B2（Issue 03）：相位「变化」的那一次给当相可见容器挂一次性淡入类。
       // 必须在上面整串 className 重设之后、任何内容渲染（含 enroll 早退分支）之前追加，
       // 否则会被重设洗掉；同相位（lastPhase 与 phase 相同）不加，故类只活一屏。

@@ -52,6 +52,21 @@ test('audio: config.AUDIO.voice 表接上素材即真发请求（填表即用面
   assert.deepStrictEqual(reqs, [], '未配键与静音态都不得发起请求');
 });
 
+// 审后 Minor：「键已登记但值留空」是填表工作流的**常态**（先占键名、素材后到），
+// 这条支路必须也静默不抛——否则玩家一登记空串就 new Audio('') 发一条废请求。
+test('audio: voice 键已登记但值为空串 ⇒ 静默不抛、不发请求（填表占位常态）', () => {
+  const c = H.makeContext();
+  H.load(c, 'data/config.js');
+  H.load(c, 'js/audio.js');
+  const reqs = [];
+  c.Audio = function (src) { this.play = function () { reqs.push(src); return { catch: function () {} }; }; };
+  c.Game.data.config.AUDIO.voice = { 'v-blank': '', 'v-null': null, 'v-num': 42 };
+  assert.doesNotThrow(() => c.Game.audio.voice('v-blank'));
+  assert.doesNotThrow(() => c.Game.audio.voice('v-null'));
+  assert.doesNotThrow(() => c.Game.audio.voice('v-num'));   // 非字符串值同样不得落到 new Audio
+  assert.deepStrictEqual(reqs, [], '空串/null/非字符串三形都不得发起请求');
+});
+
 // ---- C2：ui.js 音频钩子存在性守卫钉（源面静态锁，护假 DOM/byte-stable 复放全量既有钉）----
 // 关键事实：tests/ui-smoke.test.js 的 UI_FILES 与各复放测试的装载清单都不含 js/audio.js，
 // 即那些测试里 Game.audio 恒为 undefined。ui.js 每个调用点必须写成 if (G.audio) 才 no-op；
@@ -61,7 +76,7 @@ test('audio: ui.js 每个 Game.audio 调用点都被存在性守卫包裹(缺席
   const ui = fs.readFileSync(path.join(H.ROOT, 'js/ui.js'), 'utf8').split('\n');
   let found = 0;
   ui.forEach((ln, i) => {
-    if (/audio\.(sfx|bgm|bgs|mute|voice|replayVoice)\(/.test(ln)) {
+    if (/audio\.(sfx|bgm|bgs|mute|voice)\(/.test(ln)) {
       found++;
       const around = ui.slice(Math.max(0, i - 1), i + 1).join('\n');
       assert.ok(/if\s*\(\s*(G|root\.Game|Game)\.audio\s*\)/.test(around),

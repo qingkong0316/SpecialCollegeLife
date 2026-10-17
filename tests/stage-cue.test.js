@@ -34,7 +34,7 @@ function portrait(ui) {
 function voiceBtn(ui) { return dom.findButton(ui, '重播本句'); }
 function drainOne(ui) { (dom.findButton(ui, '下一句') || dom.findButton(ui, '补全整句')).click(); }
 
-test('演出: scene.cams 逐句挂 cam-in/cam-out，末句无键即摘（背景与立绘同源）', () => {
+test('演出: scene.cams 逐句推拉——背景只接 cam-in、立绘接两者，末句无键即摘', () => {
   const m = mountWithAudio(), c = m.c, ui = m.doc;
   const ev = mkEv({ cams: ['in', 'out'] });            // 第三句无键 ⇒ 回落原状
   c.Game.scenes.pick = function () { return ev; };
@@ -42,9 +42,10 @@ test('演出: scene.cams 逐句挂 cam-in/cam-out，末句无键即摘（背景�
   assert.strictEqual(bgClass(ui), 'scene-bg cam-in', '首句应推近');
   assert.ok(/cam-in/.test(portrait(ui).className), '立绘在场须跟着推近');
   drainOne(ui);
-  assert.strictEqual(bgClass(ui), 'scene-bg cam-out', '第二句应拉远');
+  assert.strictEqual(bgClass(ui), 'scene-bg',
+    '背景不挂 cam-out：全幅底图缩小会露四角，CSS 里也没有这条规则 ⇒ 不写哑类（审后 Minor）');
   assert.ok(/cam-out/.test(portrait(ui).className) && !/cam-in/.test(portrait(ui).className),
-    '立绘镜头态逐句替换不叠加');
+    '立绘镜头态逐句替换不叠加（cam-out 只推远人物）');
   drainOne(ui);
   assert.strictEqual(bgClass(ui), 'scene-bg', '表里没这一句 ⇒ 一律不挂（不残留上一句的推拉）');
   assert.strictEqual(portrait(ui).className, 'scene-portrait');
@@ -125,6 +126,40 @@ test('演出: CSS 侧镜头走独立 scale 且 reduced-motion 归位（不踩 tr
   });
   assert.ok(/\.scene-bg\.cam-in, \.scene-portrait\.cam-in, \.scene-portrait\.cam-out \{ scale: 1; \}/
     .test(css), 'reduced-motion 段须把三类镜头统一归位 scale:1');
+  assert.ok(!/\.scene-bg, \.scene-portrait \{ transition: none; \}/.test(css),
+    'reduced-motion 只许归位 scale：写 transition:none 会连带灭掉既有让位/淡入过渡（非中性）');
+});
+
+test('演出: 推拉真有缓动——两层 transition 列表都含 scale，立绘原点右下（审后重要#1 咬合钉）', () => {
+  // 变异证据：把 .scene-portrait 的 transition 里 scale 删掉 ⇒ 本钉红（cam 瞬跳，
+  // 目标口径 0.25~0.35s EaseInOutCubic 根本不生效）。删 .scene-bg 那条同理。
+  const fs = require('node:fs'), path = require('node:path');
+  const css = fs.readFileSync(path.join(require('./harness').ROOT, 'styles/ui.css'), 'utf8');
+  const bg = /\.scene-bg \{ transition: scale \.3s var\(--ease-cubic\); \}/.exec(css);
+  assert.ok(bg, '.scene-bg 的 transition 必须显式含 scale（否则推近是瞬跳）');
+  const por = /\.scene-portrait \{[^}]*transition:[^}]*\bscale \.3s var\(--ease-cubic\)/.exec(css);
+  assert.ok(por, '.scene-portrait 的 transition 列表必须含 scale');
+  assert.ok(/\.scene-portrait \{[^}]*transform-origin: bottom right/.test(css),
+    '立绘锚 right/bottom ⇒ 缩放原点须右下角，否则 cam-in 会把立绘顶出右边缘、脚离地');
+  const d = parseFloat(/\.scene-portrait \{[^}]*scale \.([3-9])s/.exec(css)[1]) / 10;
+  assert.ok(d >= 0.25 && d <= 0.35, '缓动时长须落目标口径 0.25~0.35s，实得 ' + d);
+});
+
+test('演出: 非场景相/读档都会排干演出态（审后重要#2 幽灵配音回归钉）', () => {
+  const m = mountWithAudio(), c = m.c, ui = m.doc;
+  const ev = mkEv({ cams: ['in'], voices: ['v-cue-a'] });
+  c.Game.scenes.pick = function () { return ev; };
+  dom.findButton(ui, '推进本段').click();
+  assert.strictEqual(bgClass(ui), 'scene-bg cam-in', '前置：场景内镜头已推近');
+  assert.ok(!/(^|\s)off(\s|$)/.test(voiceBtn(ui).className), '前置：重播钮亮着');
+  dom.findButton(ui, '快存').click();
+  dom.findButton(ui, '快读').click();          // 场景中途读档 ⇒ phase 回 plan
+  assert.strictEqual(bgClass(ui), 'scene-bg', '镜头类不得跨读档残留');
+  assert.strictEqual(portrait(ui).className, 'scene-portrait', '立绘镜头类同上');
+  assert.ok(/(^|\s)off(\s|$)/.test(voiceBtn(ui).className), '读档后重播钮须回 off');
+  m.calls.length = 0;
+  voiceBtn(ui).click();
+  assert.deepStrictEqual(m.calls, [], '陈旧配音键不得在读档后复播（幽灵配音）');
 });
 
 module.exports = { cases };

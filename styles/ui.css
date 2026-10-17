@@ -275,19 +275,25 @@ body.theme-dark .stage-vignette { box-shadow: inset 0 0 140px 40px rgba(6, 10, 1
 .scene-portrait { position: absolute; right: 10px; bottom: 0; z-index: 2;
   max-height: 82%; max-width: 38%; object-fit: contain;
   border-radius: 14px 14px 0 0; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .35));
-  transition: max-height .3s var(--ease-cubic), opacity .3s var(--ease-cubic), transform .3s var(--ease-cubic); }
+  /* 审后重要#1：scale 必须进过渡列表——否则 cam-in/cam-out 是瞬跳，目标口径要求的
+     EaseInOutCubic 0.25~0.35s 推拉根本不生效。原点取右下角：立绘锚 right/bottom，
+     从右下缩放 = 脚不离地、右边缘不出框。 */
+  transform-origin: bottom right;
+  transition: max-height .3s var(--ease-cubic), opacity .3s var(--ease-cubic),
+              transform .3s var(--ease-cubic), scale .3s var(--ease-cubic); }
 /* U1 重叠修复：选项出现时立绘缩小退后让位，不再与 choices 互压 */
 .scene.has-choices .scene-portrait { max-height: 46%; opacity: .82; transform: translateY(8px); }
 /* ---- polish-loop §2 逐句镜头推拉（scene.cams 数据驱动；无 cams 键 = 现状一字不变）----
    用独立 scale 属性而不是 transform：与立绘呼吸动画(translate)、选项让位(transform) 三者
-   正交叠加、互不覆写。缓动走 --ease-cubic、0.3s（目标口径 0.25~0.35s）。
-   cam-out 不缩背景（全幅底图缩了会露角），只把人物推远。reduced-motion 不推拉。 */
+   正交叠加、互不覆写。缓动走 --ease-cubic、0.3s（目标口径 0.25~0.35s），两侧 transition
+   列表里都必须有 scale（立绘那条在上面的基础规则里）。
+   cam-out 只推远人物、不缩背景（全幅底图缩了会露角，js/ui.js applyCue 亦只给背景挂 cam-in）。
+   reduced-motion 只归位 scale，绝不写 transition: none——那会连带灭掉既有让位/淡入过渡，非中性。 */
 .scene-bg { transition: scale .3s var(--ease-cubic); }
 .scene-bg.cam-in { scale: 1.04; }
 .scene-portrait.cam-in { scale: 1.05; }
 .scene-portrait.cam-out { scale: .95; }
 @media (prefers-reduced-motion: reduce) {
-  .scene-bg, .scene-portrait { transition: none; }
   .scene-bg.cam-in, .scene-portrait.cam-in, .scene-portrait.cam-out { scale: 1; }
 }
 .scene-lines { position: relative; z-index: 3; min-height: 3.2em;

@@ -1,6 +1,7 @@
 // js/checker.js — 内容静态校验(逻辑全在引擎侧,tools/checker.html 只是壳)
 // TODO(P3): 结局分布模拟器（D-P2-11）在此扩展
-// code 集共廿一种（P3c 人物建档追加一码 bad-schedule-row=出没表行候选<2；原二十种：
+// code 集共廿三种（P3c 人物建档追加一码 bad-schedule-row=出没表行候选<2；polish-loop §2
+// 演出缝追加两码 bad-cam-value/unregistered-voice=镜头取值非法/配音键未登记；原二十种：
 // P3a 六码：missing-course-field/bad-course-ref/bad-prep-expr/
 // bad-choice-when-field/bad-ending-cond/missing-ending-lines）：brief 固定八种(dup-id/bad-location/bad-slot/bad-source/missing-reply/
 // unknown-when-field/missing-event-ref/manifest-gap) + ledger Task2/5/6/7/9 累加五种
@@ -89,6 +90,32 @@
           if (!has(flagDefs, bare)) push('missing-flag-ref', label + fk);
         });
       }
+      // ---- polish-loop §2 演出表对账（审后重要#3）----
+      // cams/voices 与 scene.lines 同下标，写错了运行期是「静默不推拉/静默丢声」——
+      // 与 when.attrs 白名单同一类静默洞，必须静态拦。voice 表缺席（未载 data/config.js
+      // 的 vm 旧清单）走 P3a 兼容裁定跳过，零破坏既有钉。空串/null 位=「这一句不配音」，合法。
+      var CAMS = { in: 1, out: 1 };
+      function voiceReg() {
+        var cfg = G.data && G.data.config;
+        return cfg && cfg.AUDIO && cfg.AUDIO.voice ? cfg.AUDIO.voice : null;
+      }
+      function checkCue(cue, label, push) {
+        if (!cue || typeof cue !== 'object') return;
+        if (cue.cams !== undefined && !Array.isArray(cue.cams))
+          push('bad-cam-value', label + '.cams 必须是数组');
+        else (cue.cams || []).forEach(function (cv) {
+          if (cv === null || cv === undefined || CAMS[cv]) return;
+          push('bad-cam-value', label + '.cams:' + cv);
+        });
+        var reg = voiceReg();
+        if (!reg) return;
+        if (cue.voices !== undefined && !Array.isArray(cue.voices))
+          push('unregistered-voice', label + '.voices 必须是数组');
+        else (cue.voices || []).forEach(function (vk) {
+          if (!vk) return;
+          if (!has(reg, vk)) push('unregistered-voice', label + '.voices:' + vk);
+        });
+      }
       events.forEach(function (ev) {
         function err(code, msg) { errors.push({ code: code, id: ev.id, msg: msg }); }
         // 跨池 id 唯一:checkAll 以 events.pool()(scripted+main+ambient 合集)为输入,
@@ -150,6 +177,7 @@
             err('missing-reply', 'choice ' + i + ' 缺 reply 或行数越出 2–5');
           if (manifest && ch.reply && ch.reply.portrait && !manifest[ch.reply.portrait])
             err('manifest-gap', ch.reply.portrait);
+          checkCue(ch.reply, 'ch.reply', err);   // polish-loop §2：reply 面同款演出表对账
           // 终审 I-1：choice 侧 when.flags 引用对账（与 ev 面同闸同 code）。
           scanFlagRefs(ch.when && ch.when.flags, 'ch.when.flags:', err);
           (ch.effects || []).forEach(function (a) {
@@ -172,6 +200,7 @@
         // 裁定并入 manifest-gap）；null/缺席走真值闸跳过。
         if (manifest && ev.scene && ev.scene.portrait && !manifest[ev.scene.portrait])
           err('manifest-gap', ev.scene.portrait);
+        checkCue(ev.scene, 'scene', err);        // polish-loop §2：scene 面演出表对账
       });
       // ambient 池内至少一正权重(Task5 移交):全零/全非正的池抽样必退化。
       // 池级错误无归属事件,id 记 'ambient-pool'。
