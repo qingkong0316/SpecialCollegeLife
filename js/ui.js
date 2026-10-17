@@ -152,6 +152,7 @@
     clear(app);
     var statusbar = el('header', 'statusbar');
     var tierBox = el('div', 'tiers');
+    var statusBox = el('div', 'status-chips off');   // polish-loop 状态效果 chips（buff/debuff 卡；空表 off 自隐）
     var panelMap = el('section', 'map-grid');
     var panelActs = el('section', 'actions');
     var panelScene = el('section', 'scene');
@@ -234,7 +235,7 @@
     // U1 重叠修复：statusbar + 档位条合并进单个 .hud sticky 容器（旧 .tiers sticky top:56px
     // 是宽屏魔数，窄屏时间头换行即压脸）——外层一次 sticky，内层随流，永不互叠。
     var hud = el('div', 'hud');
-    hud.appendChild(statusbar); hud.appendChild(tierBox);   // P3j-W1：去冗余 .stats 三条 bar，状态统一由 .tiers 卡片承载
+    hud.appendChild(statusbar); hud.appendChild(tierBox); hud.appendChild(statusBox);   // P3j-W1：去冗余 .stats 三条 bar，状态统一由 .tiers 卡片承载；polish-loop 状态 chips 紧随其后
     [hud, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox, tableOverlay, locModal, noteOverlay, phoneBox]
       .forEach(function (n) { app.appendChild(n); });
 
@@ -604,6 +605,20 @@
       bar.appendChild(fill);
       card.appendChild(bar);
       return card;
+    }
+    function renderStatuses() {
+      // polish-loop 状态效果 chips：读 state.statuses + config.STATUSES 渲染 buff/debuff 卡。
+      // 纯呈现，零写 state、零碰 rngCounter；空表自隐（复放/呈现层铁律）。
+      clear(statusBox);
+      var ids = Object.keys(state.statuses || {});
+      if (!ids.length) { statusBox.className = 'status-chips off'; return; }
+      statusBox.className = 'status-chips';
+      ids.forEach(function (id) {
+        var d = (cfg.STATUSES || {})[id];
+        if (!d) return;
+        statusBox.appendChild(el('span', 'chip status-' + d.kind,
+          d.name + ' ×' + state.statuses[id]));
+      });
     }
     function renderTiers() {
       clear(tierBox);
@@ -1392,7 +1407,7 @@
 
     function render() {
       devWarns.length = 0;
-      renderStatus(); renderTiers(); renderSettings(); renderTheme();
+      renderStatus(); renderTiers(); renderStatuses(); renderSettings(); renderTheme();
       renderKfHint();   // P3k-T6 快进/自动提示条挂/摘（排在 enroll 早退分支之前 ⇒ 各相一致）
       renderTimetable();   // V2 独立课表浮层（tableOpen 关或 enroll 相即自隐，零布局位移）
       renderLocModal();    // W-A 地点详情弹窗（locModalId 空或非 plan 相即自隐）

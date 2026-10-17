@@ -71,6 +71,13 @@
     SOCIAL_STAGE_THRESHOLDS_DEFAULT: { 1: 8, 2: 25, 3: 48, 4: 72 },  // 归 P4/待用户
     APPT_KEPT_AFFECTION: 5,        // 赴约兑现好感增量（占位，归 P4）
     APPT_BROKE_AFFECTION: -15,     // 爽约关系代价（§10.4 摩擦的引擎最简面；占位归 P4）
-    BACKLOG_MAX: 200                                   // 会话回看缓冲上限（行）
+    BACKLOG_MAX: 200,                                  // 会话回看缓冲上限（行）
+    // ---- polish-loop 状态效果登记表（正/负面即时状态卡；数据驱动，加新状态=追加此表一项）----
+    // kind: buff/debuff；dur: 施加后跨几个「日界」自动消退；mods: 预留数值修饰位（下一波接 energyCap 等）。
+    STATUSES: {
+      st_late:    { name: '熬夜脱水', kind: 'debuff', dur: 1, mods: { energyCap: -10 } },
+      st_coffee:  { name: '咖啡因上头', kind: 'buff',   dur: 1, mods: { energy: 8 } },
+      st_sprint:  { name: '考前冲刺', kind: 'buff',   dur: 3, mods: { prepBonus: 10 } }
+    }
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

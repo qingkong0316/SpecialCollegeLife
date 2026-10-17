@@ -542,6 +542,16 @@ button.phone-close { width: 100%; min-height: 44px; border: none; border-radius:
 @keyframes notif-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .phone-screen, .notif-card { animation: none; } }
 
+/* ---- polish-loop 状态效果 chips（正/负面即时状态卡；HUD 一行，空表自隐）---- */
+/* 中性 --panel-2 底 + --fg 文字（两主题下 panel-2↔fg 已 AA），kind 只改描边色：
+   buff 描 --energy 绿、debuff 描 --stress 红。不用「彩底白字」以躲开深主题 --energy 反变浅的对比陷阱。 */
+.status-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.status-chips.off { display: none; }
+.chip { padding: 2px 9px; border-radius: var(--r-pill); font-size: .72rem; font-weight: 700;
+  background: var(--panel-2); color: var(--fg); border: 1px solid var(--off); }
+.chip.status-buff { border-color: var(--energy); }
+.chip.status-debuff { border-color: var(--stress); }
+
 /* ---- P3k-T2 隐藏 UI 截图模式（H 键；拆解报告 §6 行3）---- */
 /* 只隐外围（HUD/地图/行动/设置/推进/结算/回看 + 舞台上那颗「下一句/补全整句」键），
    保留 scene 舞台底+立绘+台词+名牌：截图/沉浸时画面仍在、仍可 Space/Enter 推进

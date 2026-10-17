@@ -70,6 +70,8 @@
           state.resources.energy = Math.min(G.data.config.ENERGY_BASE,
             state.resources.energy + G.data.config.NIGHT_ENERGY_RECOVER);
         }
+        // polish-loop 状态效果每日消退一格（空表恒等 ⇒ 默认复放逐字节不变；模块缺席守卫同 events 风格）。
+        if (G.effects && G.effects.tickStatuses) G.effects.tickStatuses(state);
       }
       if (crossedWeek) {
         G.economy.tickWeek(state);

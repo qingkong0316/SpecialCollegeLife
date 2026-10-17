@@ -40,7 +40,8 @@
       lastReturnHour: -1,
       lastEventSeg: '',            // 同段闸纯 JSON 标记 'w-d-slot|id'（D-P2-21，终审 I4）
       appointments: [],
-      droppedCourses: []           // P3c A3 退课清单（窗口内退掉的课程 id，如实可查）
+      droppedCourses: [],          // P3c A3 退课清单（窗口内退掉的课程 id，如实可查）
+      statuses: {}                 // polish-loop 状态效果：{statusId: 剩余段数}；默认空 ⇒ 复放逐字节不变（加字段不 bump 版本，走 sanitize 补默认）
     };
   }
   root.Game = root.Game || {};

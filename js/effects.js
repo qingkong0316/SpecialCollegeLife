@@ -75,13 +75,33 @@
         } else if (a.endGame) {
           state.ended = true;
           state.endReason = a.endGame;
+        } else if (a.addStatus) {
+          // polish-loop 状态效果：施加一个带剩余段数的 buff/debuff（正/负面状态卡）。
+          // 数据驱动——id 须在 config.STATUSES 注册，缺则抛（与 addScore 坏课程 id 同纪律）。
+          // 默认事件面不产出 status ⇒ state.statuses 恒空 ⇒ 同种子复放逐字节不变。
+          var sid = a.addStatus;
+          var def = cfg().STATUSES[sid];
+          if (!def) throw new Error('unknown status: ' + sid);
+          state.statuses[sid] = def.dur;
+        } else if (a.cureStatus) {
+          delete state.statuses[a.cureStatus];
         } else {
           throw new Error('unknown effect atom');
         }
       });
     }
+    // polish-loop：每过一个「日界」把所有状态剩余段数 -1，归零即移除。纯确定性（零 rng、
+    // 零时钟），空表恒等 ⇒ 默认复放面零扰动。由 main.step 跨界块挂载调用。
+    function tickStatuses(state) {
+      var st = state.statuses || {};
+      var ids = Object.keys(st);
+      for (var i = 0; i < ids.length; i++) {
+        var left = st[ids[i]] - 1;
+        if (left <= 0) delete st[ids[i]]; else st[ids[i]] = left;
+      }
+    }
     // ATTR_KEYS 随面导出(Task10 附加式,值不动):checker.js 单源消费,避免白名单二次复制
-    G.effects = { apply: apply, ATTR_KEYS: ATTR_KEYS, RES_KEYS: RES_KEYS };
+    G.effects = { apply: apply, ATTR_KEYS: ATTR_KEYS, RES_KEYS: RES_KEYS, tickStatuses: tickStatuses };
   }
   root.Game = root.Game || {};
   boot();
