@@ -4,7 +4,7 @@
 结论是：绝大多数情况下你只需要改 `data/` 下的表，不需要动 `js/` 一行代码。
 
 - 运行方式：直接用浏览器打开仓库根目录的 `index.html`（零构建、零依赖、零服务器）。
-- 回归方式：`node tests/run.js`（当前 565 钉全绿）。
+- 回归方式：`node tests/run.js`（当前 587 钉全绿）。
 - 静态查表方式：浏览器打开 `tools/checker.html`（数据体检台），`node tools/coverage.js`（事件可达性覆盖率）。
 - **想抄现成的**：`data/samples/ext-content-sample.js` 是一份**真数据**的扩能范例——2 个示范角色（沈语/周姨）+ 3 个示范大学地点（蔷薇园/天文台/老巷糖水铺），含立绘差分绑定、专属剧情（带选项+逐句演出+配音键）、氛围碎片、4 段抵达旁白。它不在 `index.html` 的装载链里（`tests/sample-content.test.js` 有"不得偷偷上线"钉），但每个形状都被测试并进真引擎跑过 checker + 假 DOM 渲染 + 同种子复放，所以抄它不会抄到烂模板。文件头写了三种用法（抄 / 玩 / 测）。
 
@@ -54,7 +54,7 @@
 
 推进链条：`main.step(state)` → `settle`（本段结算：上课 or 执行 `pendingAction` or 空置）→ `appointments.onSettle` → `clock.advance` → 跨日/跨周账目（`economy.tickDay/tickWeek`、过夜精力恢复、`effects.tickStatuses`、应激判定、`fatigue.tickWeek`）→ 周终治理（`events.onWeekEnd`、`intel.onWeekEnd`、早定局闸、自动存档）→ `exams.onStep` → `events.seedMainline` → 定局挂点。
 
-### 1.3 模块地图（`js/` 全部 25 个文件）
+### 1.3 模块地图（`js/` 全部 27 个文件）
 
 | 文件 | 导出面 | 职责 |
 |---|---|---|
@@ -70,6 +70,7 @@
 | `enrollment.js` | `Game.enrollment` | 选课：抽池 `pool`、`settle`、学分 `creditsOf`、退课 |
 | `exams.js` | `Game.exams` | 复习/突击/出分：`prepPct/cramInfo/settleExam/settlePending/failCount` |
 | `effects.js` | `Game.effects` | 效果原子全集（`addResource/addStress/flag/addAttr/addAffection/addScore/queueEvent/revealNpc/endGame/addStatus/cureStatus`）+ `tickStatuses` + **`statusMods(state,key)`** |
+| `skills.js` | `Game.skills` | 技能树缝：`award`（周结算发点）、`mods(state,key)`（已修节点求和，喂三个演算口）、`canTake`/`take`（门槛判定内部走 `rules.evalWhen`，不自造比较符）、`unlockedActions`（解锁行动） |
 | `events.js` | `Game.events` | 事件池 `pool`（4 桶拼接）、分层抽取 `pickFor`、兑现 `onSettle`、主线播种 `seedMainline`、`extends` 深合并 |
 | `scenes.js` | `Game.scenes` | 事件→舞台数据的薄封装、选项 `when` 预筛、`applyChoice` |
 | `dialogue.js` | `Game.dialogue` | 打字机（逐字/标点停顿/整句补全），纯呈现无 rng |
@@ -85,7 +86,7 @@
 | `ui.js` | `Game.ui` | 全部渲染 + 交互（键盘、快进、自动播放、浮层互斥、名牌、睡前手机…） |
 | `checker.js` | `Game.checker` | **dev-only**（不进 `index.html`），静态校验数据表 |
 
-数据装载序（`index.html`，测试清单同口径）：`data/config → courses → locations → locNarration → activities → npcs → tutorial → events/scripted → events/social → events/main → events/ambient → endings`，随后才是全部 `js/`。`data/flags.js` 是 flag 注册表，只被 `tests/flags-registry.test.js` 消费。
+数据装载序（`index.html`，测试清单同口径）：`data/config → courses → locations → locNarration → activities → npcs → skills → tutorial → events/scripted → events/social → events/main → events/ambient → endings`，随后才是全部 `js/`。`data/flags.js` 是 flag 注册表，只被 `tests/flags-registry.test.js` 消费。
 
 ---
 
@@ -286,6 +287,21 @@ st_sprint: { name: '考前冲刺', kind: 'buff', dur: 3, mods: { prepBonus: 10 }
 施加途径有两条：① 事件里写 `{addStatus:'st_sprint'}` 原子（内容侧，最常用）；② 引擎内置生产者：夜间自习→`st_late`、突击窗口内对目标课自习→`st_sprint`、社交时已有暧昧及以上对象→`st_love`、压力≥`STRESS_BURNOUT`→`st_burnout`。
 想要**新效应**（比如"社团声望加成"）＝在 `mods` 里加一个新键，然后在对应演算点调 `G.effects.statusMods(state, '那个键')` 取数——这是唯一需要动 `js/` 的情形，而且只加一行。
 
+**技能树（四条可解锁线）**：`data/skills.js`。这是总纲「课程学习与课外实践抽象为可解锁技能树」的落地面——学习/代码/运动/艺术四条 `lines`，每条若干 `nodes`（tier 递进、`prev` 指同线前置）。
+
+```js
+{ id: 'sk_study_1', line: 'study', tier: 1, name: '高效自习',
+  note: '一句给玩家看的话',
+  req: { attrs: { academic: '>=2' } },   // 必须是 rules.evalWhen 认得的 when 子集
+  cost: 2,                               // 技能点
+  mods: { prepBonus: 4 },                // 只允许三键 energyCap / energy / prepBonus
+  unlockActions: ['tutor'] }             // 可选：修习后该行动不再受原生地点限制
+- 技能点从哪来：每周结算时 `G.skills.award` 按「**本周有成长的属性维度数**」发 0–5 点（纯确定性、零 rng；`state.skills.anchor` 记上周快照，同 `expectAnchor` 口径）。
+- 门槛写成 '>=2' 这种比较符字符串，判定单源归 `G.rules.evalWhen`；属性钳位在 `config.ATTR_CAP=[0,10]`，门槛务必落在这条带上（`tests/skills.test.js` 有「顶格五维 + 点数充裕 ⇒ 每枚节点都修得动」的可达性钉）。
+- `mods` 三键的消费口：`fatigue.energyCap`（精力上限）、`main` 过夜恢复（`energy`）、`exams.settleExam`（`prepBonus`）——与状态卡 `config.STATUSES` 同一套词汇表；区别是状态卡会过期、技能不会。**想加新的效应键**仍属于要动 `js/` 的那一类：先在演算点接 `G.skills.mods(state,'新键')`，再往表里填。
+- 无人修习 ⇒ mods 恒 0、解锁行动表恒空 ⇒ 同种子复放逐字节不变（`tests/skills.test.js` 的零扰动钉与末账 1684 钉）。
+- 呈现面：设置条「技能」钮 → 技能树浮层（第五类可交互浮层，走 `openOverlay` 互斥单闸、闸内冻结推进）。门槛不满足时修习钮 disabled，并把 `canTake` 的 reasons 中文化透出（如「需学业≥2，现在 0」）——裁决在引擎，文案只换皮。
+
 **养成数值**：`data/config.js` 全表可调（经济 `ALLOWANCE/MEAL_PER_DAY/FLEX_PER_WEEK`、精力 `ENERGY_BASE/NIGHT_ENERGY_RECOVER/ENERGY_CAP_DIVISOR`、考试 `EXAM_BASE_WEIGHT/FAIL_SCORE/CRAM_*`、压力→期望拉扯 `EXPECT_BASELINE/EXPECT_MID/EXPECT_LOW/EXPECT_MULT_*/EXPECT_DELTA_*/EXPECT_STRESS_GATE/STRESS_BURNOUT`、打字与播放 `TEXT_TICK_MS/AUTOPLAY_MS/DEFAULT_TEXT_SPEED`）。
 改完必须跑 `node tests/run.js`，并用 `node tools/balance.js`（蒙特卡洛代测）复核经济；`tests/personas.test.js` 守的是段预算恒等式，`tests/main.test.js` 守末账（1684）。
 
@@ -307,6 +323,7 @@ st_sprint: { name: '考前冲刺', kind: 'buff', dur: 3, mods: { prepBonus: 10 }
 | 快存 / 快读 | 设置条 Quick Menu，独立键 `ucls:save:v1:quick` |
 | 说话者名牌与配色 | `.scene-name.spk-<id>` |
 | 地点结算卡 / 睡前手机通知流 | ui.js（跨日弹、只读 `history`，零 rng 零写 state） |
+| 技能树浮层（四条可解锁线 × 节点卡） | ui.js `renderSkills` + 设置条「技能」钮（`openOverlay('skill')`），数据在 `data/skills.js`（见 §7） |
 | 浮层互斥（同一时刻只有一个能挡推进） | ui.js `openOverlay` + `isOverlayOpen` |
 | 键盘 `Space/Enter` 推进、`Esc` 关闭 | ui.js `onKey`（`e.repeat` 一律不吃） |
 
@@ -328,6 +345,7 @@ node tools/coverage.js [--json]  # 事件可达性
 | `data/events/*` | `checker.test.js`、`scripted-data.test.js`、`events-*.test.js`、`events-e2e.test.js`、`flags-registry.test.js` |
 | `STATUSES` / 状态接线 | `status.test.js`（骨架）、`status-live.test.js`（生产者与 mods 消费口） |
 | 期望度 / 经济拉扯 | `expectation.test.js`、`economy.test.js`、`main.test.js`（末账）、`personas.test.js` |
+| `data/skills.js` / 技能接线 | `skills.test.js`（点数发放/门槛零写/三消费口/解锁行动/可达性/ES5/装载链）、`ui-smoke.test.js`（第五类浮层入单闸）、`save.test.js`（缺 skills 键的旧档补基线） |
 | `js/save.js` / 版本 | `save.test.js` |
 | 呈现与交互 | `ui-smoke.test.js`、`ui-main-inject.test.js`、`audio.test.js`、`styles.test.js` |
 | 逐句演出表（`cams`/`voices`） | `stage-cue.test.js`（含缓动钉、读档排干钉、默认中性钉）、`checker.test.js` + `sample-content.test.js`（两码红样钉） |
