@@ -92,3 +92,26 @@
   - 22 条钉（`tests/skills.test.js` + `ui-smoke` 单闸扩钉）：零扰动 / 末账 1684 不破 / 同 seed 逐字节 / 装载对照（不载 skills.js 去掉 skills 键即同旧态）/ award 确定性 / 三门槛各自拦下且零写 / 三消费口各一钉 / `actionsAt` 前后差 / 跨节点去重 / 旧档补基线 / 浮层与「修习是唯一写点」/ 解锁行动并进地点栏 / 数据字段白名单 / **可达性**（顶格五维 + 充裕点数可修满全树，门槛落在 `ATTR_CAP=[0,10]` 真能到达的带上）/ index.html 装载链 / ES5 纪律。
   - **真浏览器实测**（Edge `file://`，非假 DOM）：技能浮层 4 线 12 卡、点数余额文案、0 点时 12 枚修习钮全 disabled、开它挤出课表/笔记本/地点弹窗/手机且自身入闸、关闭回 `off`；`.scene-portrait` 计算样式 `transitionProperty: max-height, opacity, transform, scale`（各 .3s）+ `transformOrigin: 100% 100%`，挂 `cam-in` 即 `scale:1.05`、摘掉即 `none`（**审后重要#1 的缓动在真浏览器里确实生效，不再是 CSS 文本钉**）；`.scene-bg` `transitionProperty: scale` + `cam-in ⇒ 1.04`；范例文件运行时 `install()` 后 locations 41→44、npcs 4→6、事件池含 `demo-poet-001`、`v-demo-poet-hello` 登记成功。**console 消息 0 条**。
 - 验证基线：`node tests/run.js` **587 passed / 0 failed**（565 + 技能波 22）。
+
+## 目标完成度终审（2026-10-17，逐项对账）
+| 目标条目 | 现状 | 证据 |
+|---|---|---|
+| §1 日程切片/精力消耗/属性产出 | ✅ 既有（4 段 × 7 日 × 18 周，行动耗 `energy` 产五维） | `clock.js`/`activities.js`、`main.test.js` |
+| §1 可解锁技能树（学习/代码/运动/艺术） | ✅ **本轮补建** | `data/skills.js` 12 节点 + `js/skills.js` + 22 钉 |
+| §1 即时正负面状态（考前突击/恋爱脑/熬夜脱水） | ✅ 三枚同名状态卡 + 倦怠应激，数据表驱动 | `config.STATUSES`、`status-live.test.js` |
+| §1 压力↔期望双向拉扯、爆表应激、期望过低减供给 | ✅ | `economy.expectMult` + 周漂移、`st_burnout`、`expectation.test.js` 13 钉 |
+| §2 打字机/标点停顿/点跳整句/快进 | ✅（快进取 **Ctrl 已读快进**，Tab 见下方裁定） | `dialogue.js`、P3k-T5 钉 |
+| §2 Quick Menu：Backlog/Auto/隐藏UI/单句配音重播/快存读 | ✅ 五件齐（配音重播为钩子面，素材待投） | P3k-T6、f29140e、Quick Menu 钉 |
+| §2 立绘呼吸 + 非发言压暗 | 呼吸 ✅；压暗 **N/A**（舞台为单立绘，无同台多角色）| 本表 §37 行裁定 |
+| §2 场景切与进出场 EaseInOutCubic 0.25–0.35s | ✅（`--ease-cubic` + `.3s`，本轮补 `scale` 才真正生效） | 浏览器 `getComputedStyle` 实测 |
+| §2 视差**或**镜头推拉 | ✅ 取推拉一支（数据驱动 `cams`）；鼠标视差不做 | `stage-cue.test.js`、裁定见上 |
+| §3 扁平高对比日系 / 毛玻璃+1px 亮描边 / 统一色 / 按钮四态+微悬停 | ✅ P3e Token 收口波 | `styles.test.js`（AA 对比、token、媒体查询钉） |
+| §3 手机 APP / 日程手账形态 | ✅ 睡前手机 + 课表 + 笔记本 + **技能树浮层** | ui.js 四组浮层 + 单闸 |
+| §3 数值变动浮动飘字 + 跳动 | ✅ | `.float-num`/`.punch` 钉 |
+| §4 数据驱动解耦（好感/地点/事件/选课/技能表全部外置） | ✅ `locAssets`/`npcAssets`/`AUDIO.voice`/`STATUSES`/`EXPECT_*`/`data/skills.js` | `data-driven-visual.test.js`、范例 8 钉 |
+| Phase4「Mock 2 角色 + 3 地点」 | ✅ 真数据 + 测试并进引擎 | `data/samples/ext-content-sample.js` |
+| 交付物 FRAMEWORK_GUIDE.md | ✅ 架构/模块地图/加 NPC·立绘·剧情/加地点·日常事件/技能树/自检清单 | 仓库根 |
+| 工作流：自审 + 测试 + Console Error-Free | ✅ 变异证据 4 处各恰 1 红；`node tests/run.js` **587 passed / 0 failed**；`tools/coverage.js` 零「有地点无内容」；浏览器 console **0 条消息** | 本台账 |
+
+**Tab 裁定（待你可覆）**：目标原文「长按 Ctrl/Tab 快速快进」只实现了 Ctrl。理由：2026-10-16 我就该口径问过你，你选的是「Ctrl 只跳已读、遇未读停」+ 自动播放；而把 Tab 抢成快进会废掉键盘焦点导航（ADV 里选项钮只能靠 Tab 抵达），属无障碍回归。若你更看重原文字面，说一句我就在 scene 相绑 Tab（保留 Shift+Tab  traversing）并补钉。
+**验收基线**：`node tests/run.js` 587 passed / 0 failed；分支 `feature/game-polish-loop` HEAD 见 `git log`；**未 push、未 merge、未开 PR、未碰 main**。
