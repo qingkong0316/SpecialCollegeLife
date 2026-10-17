@@ -65,4 +65,12 @@
 - ✅ #1 状态效果系统 **已交付且接入演算**（commits `aacfe97`+`ee4b18b`）：effects addStatus/cureStatus 原子 + config.STATUSES 数据表 + 跨日 tickStatuses + HUD chips + energyCap 消费 mods + golden 自习挂「熬夜脱水」(次日 -10、dur1 自愈)；`tests/status.test.js` 8 钉；默认无人挂状态时复放逐字节不变。
 - ✅ #2 数值浮动飘字 **已交付**（commit `1950330`）：statCard 数值差分→卡上飘 +/− 差额，极性判色(精力/金钱↑=good 绿；疲劳/压力↑=bad 红)，@keyframes 只 transform/opacity，reduced-motion 不飘，零 rng/零写 state。
 - 真浏览器 console error-free + 新 CSS/DOM 规则在场已探针确认（`node tests/run.js` 516 全绿）。
-- ⏭ 下一波：#3 Quick Save/Load 独立槽 → §2 立绘呼吸/场景 cubic-bezier → §1 期望度双向拉扯(先 mini-spec 定口径)→ 技能树(与五维/绩点统筹，防冗余)→ 更多状态经事件产出 → 收尾 FRAMEWORK_GUIDE.md。§6 回看分页维持 deferred→P3l。
+- ✅ #3 Quick Save/Load 独立槽 **已交付**（commit 见 P3k 后波）：`ucls:save:v1:quick` 独立键 + 设置条 Quick Menu 快存/快读；快读换态走同引用灌入，零 rng。
+- ✅ #4 立绘呼吸 + 场景 cubic-bezier 统一缓动 **已交付**：`--ease-cubic` 收口 `portrait-in/.35s`、`portrait-breathe`（1~2px，`translate` 合规属性）、reduced-motion 降级。
+- ✅ #5 期望度双向拉扯 + 压力爆表应激 **已交付**（commits `db9c86d`）：`state.expectation` + `economy.expectMult` 发放周乘子 + 周末确定性漂移 + `st_burnout` 走状态（不注入事件队列 ⇒ 复放不破）；默认中性实证（20 组整局账目逐字不变）；可见面接进睡前手机。口径：`docs/superpowers/specs/2026-10-17-polish-expectation-skillspec.md`。
+- ✅ #6 技能树 **裁定不建**（同上 spec §3）：五维 + `courseGrades` + `prep` 已承载成长/门槛面，另立平行树与既有语义重叠 ⇒ 冗余。未来要"节点式解锁"走 `data/` 追加能力卡，由既有 enrollment/activities 消费。
+- ✅ #1 追加：状态效果**接线落地**（commit `e54dc7c`）：4 枚生产者（熬夜/考前冲刺/恋爱脑/倦怠应激）+ `effects.statusMods` 单源消费三张演算表（energyCap / 过夜恢复 / 出分 prepBonus）；新增 `st_love`。
+- ✅ #7 **FRAMEWORK_GUIDE.md 已交付**（仓库根）：三层架构图 + 25 模块地图 + 加 NPC/立绘差分/专属剧情/地点/日常事件/状态卡的填表模板 + 测试↔数据表对照 + 提交前自检清单。
+- ✅ §4 收尾：`locAssets` / `npcAssets` 两张数据表把"新地点背景+地图坐标""新 NPC 立绘差分"从 `js/ui.js` 内置表里抽出来（commit `7f89577`）——此前加地点必须改渲染层，现在不用；内置表退为兜底，既有 41 地点/3 NPC 零视觉变化。
+- ⏭ 仍缺（下轮候选）：§2 摄像机视差/立绘 zoom 推拉（情绪演出）、单句配音/音效重播钩子（需音频素材）、§6 回看分页（deferred→P3l，用户从未勾选）。
+- 验证基线：`node tests/run.js` **546 passed / 0 failed**（波前 518）。
