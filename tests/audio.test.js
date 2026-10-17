@@ -8,19 +8,21 @@ const H = require('./harness');
 const cases = [];
 function test(name, fn){ cases.push([name, fn]); }
 
-test('audio: Game.audio 接口齐全(sfx/bgm/bgs/mute/SFX)', () => {
+test('audio: Game.audio 接口齐全(sfx/bgm/bgs/mute/SFX + 单句配音缝)', () => {
   const c = H.makeContext();
   H.load(c, 'js/audio.js');
   const a = c.Game.audio;
   assert.ok(a && typeof a.sfx === 'function' && typeof a.bgm === 'function'
     && typeof a.bgs === 'function' && typeof a.mute === 'function'
     && a.SFX && typeof a.SFX === 'object', '接口不全');
+  // polish-loop §2 配音钩子面：audio.voice(key) 在场（「哪一句发哪个音」由 ui.js 逐句决定）
+  assert.ok(typeof a.voice === 'function', '配音钩子面不全');
   // SFX 钩子面形状：四键先钉死（值待素材，故不钉值，只钉「是字符串」，素材到位后不红）
   assert.deepStrictEqual(Object.keys(a.SFX).sort(), ['click', 'page', 'select', 'settle']);
   Object.keys(a.SFX).forEach(k => assert.strictEqual(typeof a.SFX[k], 'string'));
 });
 
-test('audio: 无素材/无 AudioContext 时 sfx/bgm/bgs/mute 全静默不抛（vm ctx 无 window/Audio）', () => {
+test('audio: 无素材/无 AudioContext 时 sfx/bgm/bgs/mute/voice 全静默不抛（vm ctx 无 window/Audio）', () => {
   const c = H.makeContext();
   H.load(c, 'js/audio.js');
   const a = c.Game.audio;
@@ -30,6 +32,24 @@ test('audio: 无素材/无 AudioContext 时 sfx/bgm/bgs/mute 全静默不抛（v
   assert.doesNotThrow(() => a.bgs('y'));
   assert.doesNotThrow(() => a.mute(true));
   assert.doesNotThrow(() => a.mute(false));
+  // 配音面在「config 缺席」（本清单不载 data/config.js）时同样须静默不抛
+  assert.doesNotThrow(() => a.voice('v-any'));
+});
+
+test('audio: config.AUDIO.voice 表接上素材即真发请求（填表即用面），未配键/静音不发', () => {
+  const c = H.makeContext();
+  H.load(c, 'data/config.js');
+  H.load(c, 'js/audio.js');
+  const reqs = [];
+  c.Audio = function (src) { this.play = function () { reqs.push(src); return { catch: function () {} }; }; };
+  c.Game.data.config.AUDIO.voice = { 'v-test': 'assets/audio/voice/test.mp3' };
+  c.Game.audio.voice('v-test');
+  assert.deepStrictEqual(reqs, ['assets/audio/voice/test.mp3'],
+    '表里有键就须按该路径发请求（读错表位/键名拼错会在此现形，而非静默丢声）');
+  reqs.length = 0;
+  c.Game.audio.voice('v-absent');                                   // 表里没这键
+  c.Game.audio.mute(true); c.Game.audio.voice('v-test'); c.Game.audio.mute(false);
+  assert.deepStrictEqual(reqs, [], '未配键与静音态都不得发起请求');
 });
 
 // ---- C2：ui.js 音频钩子存在性守卫钉（源面静态锁，护假 DOM/byte-stable 复放全量既有钉）----
@@ -41,7 +61,7 @@ test('audio: ui.js 每个 Game.audio 调用点都被存在性守卫包裹(缺席
   const ui = fs.readFileSync(path.join(H.ROOT, 'js/ui.js'), 'utf8').split('\n');
   let found = 0;
   ui.forEach((ln, i) => {
-    if (/audio\.(sfx|bgm|bgs|mute)\(/.test(ln)) {
+    if (/audio\.(sfx|bgm|bgs|mute|voice|replayVoice)\(/.test(ln)) {
       found++;
       const around = ui.slice(Math.max(0, i - 1), i + 1).join('\n');
       assert.ok(/if\s*\(\s*(G|root\.Game|Game)\.audio\s*\)/.test(around),

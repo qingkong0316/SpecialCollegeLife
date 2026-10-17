@@ -84,6 +84,9 @@
     // 恋爱脑触发门槛：做社交行动时若任一 NPC 阶段 ≥ 此值（3=暧昧 / 4=在一起）即挂 st_love。
     // 阶段判定单源归 G.social.stageOf（好感阈值在 data/npcs.js stageThresholds，不在此重复）。
     LOVE_STAGE_GATE: 3,
+    // ---- polish-loop §2 音频资产登记表（填表即用：配音键 → assets/audio/ 下仓库相对路径）----
+    // 值留空或键缺席 = 该音全程静默（js/audio.js 软失败契约）；素材到位后只改本表，零改 js。
+    AUDIO: { voice: {} },
     // ---- polish-loop 期望度双向拉扯（默认中性：基线落中性带 ⇒ 生活费乘子=1.0 ⇒ 经济/复放不破）----
     EXPECT_BASELINE: 60,           // 初始父母/导师期望（0–100）
     EXPECT_MID: 45, EXPECT_LOW: 30,   // 阈值带：<LOW 强削减 / [LOW,MID) 轻削减 / ≥MID 满供给

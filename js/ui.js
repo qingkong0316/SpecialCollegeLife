@@ -224,6 +224,12 @@
       tryLoadSave(G.save.quickLoad);   // 复用主读档的引用保持换态（同一 state 对象，P2 集成不变）
       render();
     }));
+    // polish-loop §2 Quick Menu 单句配音/音效重播钩子：钮常驻但默认 off（当前句无配音键就不可见、
+    // 不可点，现网观感逐字不变）；重播对象是 applyCue 记下的「屏幕上这一句」的键，不是模块尾音。
+    var btnVoice = btn('voice-replay off', '重播本句', function () {
+      if (cueVoice) { if (G.audio) G.audio.voice(cueVoice); }
+    });
+    settingsBar.appendChild(btnVoice);
     // P3k-T6 自动播放开关：文案/激活类由 renderSettings 回显（autoOn 是 mount 闭包态，不入 state）。
     // toggleAuto 是 mount 域函数声明（提升），装配处可前向引用，同 tutReplay 形制。
     var autoBtn = btn('auto', '自动：关', function () { toggleAuto(); });
@@ -286,7 +292,14 @@
         scenePortrait.className = 'scene-portrait off';
       }
     }
-    function playNode(lines, read, then) {
+    // polish-loop §2 逐句演出与配音钩子：scene.cams / scene.voices 与 scene.lines 同下标
+    // （数据面填表；缺项=不推拉/无配音 ⇒ 现网既有事件画面与音频行为逐字不变）。
+    // 四者都是 mount 闭包态：纯呈现，零写 state、零碰 rngCounter（复放面零扰动）。
+    var cueCams = null, cueVoices = null, cueIdx = -1, cueVoice = null;
+    function playNode(lines, read, then, cue) {
+      cueCams = (cue && cue.cams) || null;
+      cueVoices = (cue && cue.voices) || null;
+      cueIdx = -1;                       // 新节点：首句必须过一次 applyCue（哪怕无演出）
       G.dialogue.start(lines, { speed: chars(), read: read });
       afterPlay = then;
       if (chars() > 0 && !read && root.setInterval && root.clearInterval) {
@@ -299,13 +312,38 @@
       if (timer && root.clearInterval) root.clearInterval(timer);
       timer = null;
     }
+    // 镜头推拉（cam-in/cam-out）与单句配音的逐句挂载点。CSS 走独立 scale 属性，与立绘
+    // 呼吸动画（translate）和选项让位（transform）三者正交叠加，互不覆写。
+    // 同句打字重绘不重复起音（cueIdx 判等），故配音只在「换句」那一刻响一次。
+    function applyCue(cur) {
+      if (!cur || cur.lineIndex === cueIdx) return;
+      cueIdx = cur.lineIndex;
+      var cam = cueCams ? cueCams[cur.lineIndex] : null;
+      var camCls = (cam === 'in' || cam === 'out') ? ' cam-' + cam : '';
+      sceneBg.className = 'scene-bg' + camCls;
+      if (!/(^|\s)off(\s|$)/.test(scenePortrait.className)) {
+        scenePortrait.className = 'scene-portrait' + camCls;   // 立绘不在场就不挂（避免 off 复位被破坏）
+      }
+      var vk = cueVoices ? cueVoices[cur.lineIndex] : null;
+      cueVoice = vk || null;                         // 重播钮的对象永远是「屏幕上这一句」
+      if (vk) { if (G.audio) G.audio.voice(vk); }   // 守卫形制与 audio.test.js 的源面钉一致
+      btnVoice.className = 'voice-replay' + (vk ? '' : ' off');
+    }
+    function resetCue() {
+      cueVoice = null;
+      sceneBg.className = 'scene-bg';
+      if (!/(^|\s)off(\s|$)/.test(scenePortrait.className)) scenePortrait.className = 'scene-portrait';
+      btnVoice.className = 'voice-replay off';
+    }
     function paintLine() {
       var cur = G.dialogue.current();
       if (cur) {
         boxLines.textContent = cur.text.slice(0, cur.revealed);
         btnNextLine.textContent = cur.typing ? '补全整句' : '下一句';
+        applyCue(cur);
       } else {
         stopTimer();
+        resetCue();
         var t = afterPlay; afterPlay = null;
         if (t) t();
       }
@@ -384,7 +422,7 @@
       render();
       clear(boxChoices);
       paintStage(ev);
-      playNode(ev.scene.lines, !!state.readNodes[ev.id], function () { renderChoices(ev); });
+      playNode(ev.scene.lines, !!state.readNodes[ev.id], function () { renderChoices(ev); }, ev.scene);
     }
     function renderChoices(ev) {
       clear(boxChoices);
@@ -428,7 +466,7 @@
                     fatigue: r.fatigue - before.fatigue, stress: a.stress - before.stress } });
         buildFlash(snap);
         doStep();
-      });
+      }, ch.reply);
     }
     function buildFlash(snap) {
       var r = state.resources, a = state.attrs, lines = [];

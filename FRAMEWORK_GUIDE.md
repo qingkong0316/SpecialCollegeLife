@@ -167,7 +167,9 @@ root.Game.data.npcAssets = {
     bg: 'bg-lib',                   // 覆写地点默认背景（不写就用 locAssets/内置表）
     npc: 'npc_rookie',             // 具名说话者 ⇒ 上名牌 + 走差分
     portrait: 'happy',             // 表情名 ⇒ npcAssets 映射到实际文件
-    lines: ['…', '…']              // 纯字符串数组（旁白直接写字符串）
+    lines: ['…', '…'],             // 纯字符串数组（旁白直接写字符串）
+    cams: ['in', null, 'out'],     // 可选，与 lines **同下标**：逐句镜头推拉 'in'|'out'，缺项=不动
+    voices: ['v-open', '', 'v-end'] // 可选，同下标：该句配音键（键须先登记进 config.AUDIO.voice）
   },
   choices: [
     { text: '帮她把笔记补完',
@@ -200,6 +202,24 @@ root.Game.data.npcAssets = {
 | `addStatus` / `cureStatus` | `'st_xxx'` | 正/负面即时状态卡（必须在 `config.STATUSES` 注册，未注册即抛） |
 
 写完剧情后的验收动作（按顺序）：`tools/checker.html` 全绿 → `node tools/coverage.js` 看这条线是否可达 → `node tests/run.js`。
+
+### 4.1 逐句演出与配音（两张同下标数组，全部可选）
+
+| 键 | 取值 | 效果 |
+|---|---|---|
+| `scene.cams` / `choices[].reply.cams` | `'in'` 推近 / `'out'` 拉远 / 其它（含 `null`、缺项、数组比台词短） | 该句换上来时，背景与立绘一起走一次 `scale` 过渡（0.3s，`--ease-cubic`）。`'out'` 只把人物推远，背景不缩（全幅底图缩了会露角）。`prefers-reduced-motion` 下自动归位。 |
+| `scene.voices` / `choices[].reply.voices` | 配音键字符串（须先在 `config.AUDIO.voice` 登记）或 `''`/缺项 | 该句**换上来那一刻**播一次；设置条上的「重播本句」钮复的是**屏幕上这一句**的键，当前句没配音时钮隐藏（`.off`）。 |
+
+两张表不填 ⇒ 画面与音频行为与接入前逐字一致（`tests/stage-cue.test.js` 有默认中性钉）。
+配音素材路径填在 `data/config.js`：
+
+```js
+AUDIO: { voice: {
+  'v-open': 'assets/audio/voice/lin_open.mp3',   // 只写键→路径的映射，js 侧不认文件名
+  'v-end':  'assets/audio/voice/lin_end.mp3'
+} },
+```
+表里没有的键、值为空、浏览器静音策略拒绝、`Audio` 缺席 ⇒ 全部静默不抛（`js/audio.js` 软失败契约）。
 
 ## 5. 加一个大学地点
 
@@ -277,6 +297,8 @@ st_sprint: { name: '考前冲刺', kind: 'buff', dur: 3, mods: { prepBonus: 10 }
 | Backlog 历史回顾 | ui.js `.backlog`（`config.BACKLOG_MAX`） |
 | 隐藏 UI 纯享截图 | 键盘 `H`（`body.ui-hidden`），终局也可用 |
 | 立绘呼吸 / 进出场 EaseInOutCubic | `styles/ui.css`（`--ease-cubic`、`portrait-in`、`portrait-breathe`） |
+| 逐句镜头推拉（情绪张力） | `scene.cams` / `reply.cams` → `.cam-in/.cam-out`（独立 `scale`，见 §4.1） |
+| 单句配音 + 重播钩子 | `scene.voices` + 设置条「重播本句」钮；素材登记在 `config.AUDIO.voice` |
 | 数值变动浮动飘字 + 跳动 | ui.js `statCard`（`.float-num`、`.punch`） |
 | 快存 / 快读 | 设置条 Quick Menu，独立键 `ucls:save:v1:quick` |
 | 说话者名牌与配色 | `.scene-name.spk-<id>` |

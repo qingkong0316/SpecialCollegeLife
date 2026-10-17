@@ -32,5 +32,21 @@
   function bgm(id, opts) { curBgm = id || null; }
   function bgs(id, opts) { curBgs = id || null; }
   function mute(flag) { muted = !!flag; }
-  G.audio = { sfx: sfx, bgm: bgm, bgs: bgs, mute: mute, SFX: SFX };
+  // polish-loop §2 单句配音钩子：配音键 → 素材路径读 data/config.js 的 AUDIO.voice（填表即用）。
+  // 表缺/键未配/值为空/无 Audio/已静音 ⇒ 完全静默且不发起请求（口径同 sfx）。
+  // 「哪一句该发哪个音」由呈现层逐句决定（ui.js 的 scene.voices），本模块只认键不认句。
+  function voice(key) {
+    if (muted || !key) return;
+    var c = (G.data && G.data.config) || {};
+    var t = c.AUDIO && c.AUDIO.voice ? c.AUDIO.voice : {};
+    var src = Object.prototype.hasOwnProperty.call(t, key) ? t[key] : '';
+    if (typeof src !== 'string' || !src) return;
+    try {
+      if (root.Audio) {
+        var el = new root.Audio(src); el.volume = 0.9;
+        var p = el.play(); if (p && p.catch) p.catch(function () {});
+      }
+    } catch (e) {}
+  }
+  G.audio = { sfx: sfx, bgm: bgm, bgs: bgs, mute: mute, SFX: SFX, voice: voice };
 })(typeof window !== 'undefined' ? window : globalThis);
