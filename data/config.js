@@ -77,7 +77,17 @@
     STATUSES: {
       st_late:    { name: '熬夜脱水', kind: 'debuff', dur: 1, mods: { energyCap: -10 } },
       st_coffee:  { name: '咖啡因上头', kind: 'buff',   dur: 1, mods: { energy: 8 } },
-      st_sprint:  { name: '考前冲刺', kind: 'buff',   dur: 3, mods: { prepBonus: 10 } }
-    }
+      st_sprint:  { name: '考前冲刺', kind: 'buff',   dur: 3, mods: { prepBonus: 10 } },
+      st_burnout: { name: '心理应激·倦怠', kind: 'debuff', dur: 2, mods: { energyCap: -8 } }
+    },
+    // ---- polish-loop 期望度双向拉扯（默认中性：基线落中性带 ⇒ 生活费乘子=1.0 ⇒ 经济/复放不破）----
+    EXPECT_BASELINE: 60,           // 初始父母/导师期望（0–100）
+    EXPECT_MID: 45, EXPECT_LOW: 30,   // 阈值带：<LOW 强削减 / [LOW,MID) 轻削减 / ≥MID 满供给
+    EXPECT_MULT_LOW: 0.6, EXPECT_MULT_MID: 0.85,   // 发放周生活费乘子（config 可校）
+    EXPECT_DELTA_FAIL: -6,                         // 每枚「本周新增」挂科
+    EXPECT_DELTA_STRESS: -4,                       // 周结算时压力仍 >EXPECT_STRESS_GATE
+    EXPECT_DELTA_PROGRESS: 5,                      // 本周学业维有增长
+    EXPECT_STRESS_GATE: 70,
+    STRESS_BURNOUT: 90             // stress≥此值跨日施加 st_burnout（压力爆表心理应激）
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

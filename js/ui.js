@@ -520,8 +520,18 @@
       });
       dayFlavor(week, day).forEach(function (f) { notifs.push(f); });
       var r = state.resources;
+      // polish-loop §1 期望度可见面：只读 state + economy 纯查询，零 rng 零写 state（同睡前手机契约）。
+      // 供给被削减时加一条家庭通知，把「期望过低→断供给」的因果演成戏，而不是只藏在小结里。
+      var supply = (G.economy && G.economy.expectMult) ? G.economy.expectMult(state) : 1;
+      var expect = (typeof state.expectation === 'number') ? state.expectation : cfg.EXPECT_BASELINE;
+      if (supply < 1) {
+        notifs.unshift({ app: '家庭群', title: '妈把生活费转来了',
+          body: '「这个月省着点花，别老熬到那么晚。」到账打了折。', time: '夜间' });
+      }
       var summary = '今天上了 ' + classes + ' 节课、做了 ' + acts + ' 件事 · 睡前精力 ' +
-        Math.round(r.energy) + ' / 钱包 ¥' + Math.round(r.money);
+        Math.round(r.energy) + ' / 钱包 ¥' + Math.round(r.money) +
+        ' · 家里期望 ' + Math.round(expect) +
+        (supply < 1 ? '（生活费 ×' + (supply * 10).toFixed(1).replace(/\.0$/, '') + '折）' : '');
       return { week: week, day: day, notifs: notifs, summary: summary };
     }
     function renderPhone() {

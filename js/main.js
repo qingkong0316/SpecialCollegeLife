@@ -72,6 +72,13 @@
         }
         // polish-loop 状态效果每日消退一格（空表恒等 ⇒ 默认复放逐字节不变；模块缺席守卫同 events 风格）。
         if (G.effects && G.effects.tickStatuses) G.effects.tickStatuses(state);
+        // polish-loop 压力爆表→心理应激（§1 双向拉扯的「应激」侧）：走状态而非 queueEvent——
+        // 注入事件队列会改 pickFor 抽取序，破同种子逐字节复放与既有 events 钉。
+        // 持续高压期间每天续期（dur 覆盖），缓解后按 dur 自然消退。零 rng、零抽样。
+        if (G.effects && G.effects.apply &&
+            state.attrs.stress >= G.data.config.STRESS_BURNOUT) {
+          G.effects.apply(state, [{ addStatus: 'st_burnout' }]);
+        }
       }
       if (crossedWeek) {
         G.economy.tickWeek(state);

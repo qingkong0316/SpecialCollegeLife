@@ -1185,6 +1185,44 @@ test('P3j-W3 睡前手机·日结算：跨日弹通知流（上课/活动+氛围
   assert.strictEqual(s.rngCounter, rc, '关闭手机零抽样');
 });
 
+// polish-loop §1 期望度可见面：小结行显水位；跌进削减带时加一条「家庭群」通知并把折扣写进小结。
+// 只读 state + economy.expectMult 纯查询 ⇒ 零 rng、呈现层不改期望水位。
+test('polish-expect 睡前手机期望可见面：小结显水位，削减带内弹家庭群打折通知', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  c.Game.scenes.pick = function () { return null; };
+  s.week = 2; s.day = 1; s.slot = 3; s.location = 'dorm';
+  s.history = [{ w: 2, d: 1, s: 'morning', category: 'class', activityId: null }];
+  s.expectation = 20;                                  // 跌破 EXPECT_LOW ⇒ 乘子 0.6
+  api.render();
+  const rc = s.rngCounter, expBefore = s.expectation;
+  dom.findButton(ui, '推进本段').click();               // 夜间结算 + 跨日 → buildDayRecap
+  const sum = ui.descendants().filter(n => /(^|\s)phone-summary(\s|$)/.test(n.className))[0];
+  assert.ok(sum && /家里期望 20/.test(sum._text), '小结须显期望水位，实得：' + (sum && sum._text));
+  assert.ok(/×6折/.test(sum._text), '供给被削须把折扣写进小结，实得：' + (sum && sum._text));
+  const apps = ui.descendants().filter(n => /(^|\s)notif-app(\s|$)/.test(n.className)).map(n => n._text);
+  assert.ok(apps.indexOf('家庭群') >= 0, '削减带内应弹「家庭群」到账打折通知');
+  assert.strictEqual(s.expectation, expBefore, '呈现层不得改期望水位');
+  const snap = JSON.stringify(s);
+  dom.findButton(ui, '睡了').click();
+  assert.strictEqual(JSON.stringify(s), snap, '关闭手机零写 state');
+  assert.strictEqual(s.rngCounter, rc, '期望可见面全程零抽样（复放不破）');
+});
+
+test('polish-expect 基线水位不弹家庭群（默认中性：满供给时通知流与旧口径逐字一致）', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  c.Game.scenes.pick = function () { return null; };
+  s.week = 2; s.day = 1; s.slot = 3; s.location = 'dorm';
+  s.history = [{ w: 2, d: 1, s: 'morning', category: 'class', activityId: null }];
+  api.render();
+  dom.findButton(ui, '推进本段').click();
+  const cards = ui.descendants().filter(n => /(^|\s)notif-card(\s|$)/.test(n.className));
+  assert.strictEqual(cards.length, 4, '1 条 history + 3 条氛围 = 4 张（满供给不加家庭群）');
+  const sum = ui.descendants().filter(n => /(^|\s)phone-summary(\s|$)/.test(n.className))[0];
+  assert.ok(!/折/.test(sum._text), '满供给不写折扣，实得：' + sum._text);
+});
+
 test('V2c 撞时段显式提示：投两门同一时段的课，点名两门+共同时段并说明已退豆', () => {
   for (let seed = 0; seed < 40; seed++) {
     const { c, doc: ui, api } = mountUI({ seed });
