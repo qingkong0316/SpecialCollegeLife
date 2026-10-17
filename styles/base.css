@@ -39,6 +39,7 @@ body {
      narr 6.67——最低 5.76 仍远过 AA 正文线，无需再压深。 */
   --spk-lin: #3a5a86; --spk-zhao: #7a4a86; --spk-chen: #2f6b57; --spk-xiaoman: #8a4a5a;
   --spk-narr: #5a5560; --spk-ink: #f4f6f7;
+  --ease-cubic: cubic-bezier(.65, 0, .35, 1);   /* polish-loop EaseInOutCubic：登场/转场/进度条统一非线性缓动（凛祢乌托邦手感口径） */
   /* P3e Wave A：非色 Design Token 标度（字号/间距/圆角/阴影/z 入 token） */
   --fs-xs: .72rem; --fs-sm: .86rem; --fs-md: 1rem; --fs-lg: 1.25rem; --fs-xl: 1.7rem;
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px;
