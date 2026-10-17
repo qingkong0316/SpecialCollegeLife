@@ -52,4 +52,13 @@
     loc('station','火车站','交通','out',4,ALL,['move']),
     loc('hometown','老乡家/出租屋','校外自然','out',4,ALL,['rest','social'])
   ];
+  // ---- §4 填表扩能位：新地点的视觉绑定写这张表，js/ui.js 零改动即可上屏 ----
+  //   形如 root.Game.data.locAssets = {
+  //     rooftop: { bg: 'bg-rooftop', x: 44, y: 66 }
+  //   };
+  //     bg  = assets/img/bg/<bg>.png 的文件名键（只写键，路径由呈现层统一拼，勿写 url/绝对路径）
+  //     x/y = 大地图画布百分比坐标（'in'/'out' 两张底图各自定位）
+  // 既有 41 地点的绑定仍留在 js/ui.js 的内置兜底表里（历史面，一字未动）；同名键以本表为准
+  // ⇒ 想换老地点的美术资源也只需在这里补一行。bg 缺 ⇒ 兜底 'bg-campus-gate'；x/y 缺 ⇒ 兜底 {5,90}。
+  root.Game.data.locAssets = root.Game.data.locAssets || {};
 })(typeof globalThis !== 'undefined' ? globalThis : this);

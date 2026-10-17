@@ -119,4 +119,14 @@
       stageThresholds: { 1: 10, 2: 28, 3: 50, 4: 74 }
     }
   ];
+  // ---- §4 填表扩能位：新 NPC 的立绘绑定写这张表，js/ui.js 零改动即可上台 ----
+  //   形如 root.Game.data.npcAssets = {
+  //     npc_rookie: { stem: 'p-rookie',
+  //                   moods: { neutral:'neutral', happy:'happy', worried:'worried', angry:'angry' } }
+  //   };
+  //     拼出的文件 = assets/img/portrait/<stem>-<moods[表情]>.png；表情名由事件 scene.portrait 指定，
+  //     moods 把「剧情表情」映射到实际差分文件（没有 angry 差分就让它指到 worried，缺项自动落 neutral）。
+  // 本表缺该 NPC ⇒ 舞台走 .scene-portrait off 分支（无立绘，名牌与台词照旧），不抛。
+  // 名牌配色 class 为 spk-<npcId>：CSS 未为它单独写色时，自动落 .scene-name 的旁白底色兜底。
+  root.Game.data.npcAssets = root.Game.data.npcAssets || {};
 })(typeof globalThis !== 'undefined' ? globalThis : this);

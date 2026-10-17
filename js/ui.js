@@ -262,7 +262,7 @@
     // 路径=文档相对（内联 style/img src 按 index.html 基址解析，不带 ../——审后严重#1；
     // styles/ui.css 里的 ../assets 按样式表位置解析，两处基址不同，勿混）。
     function paintStage(ev) {
-      var bg = (ev && ev.scene && ev.scene.bg) || LOC_BG[state.location] || 'bg-campus-gate';
+      var bg = (ev && ev.scene && ev.scene.bg) || locVisual(state.location).bg;
       sceneBg.style.backgroundImage = "url('assets/img/bg/" + bg + ".png')";
       // P3e-C2：换景即换 BGM（同 bg 键口径）。存在性守卫——假 DOM/复放测试无 audio 模块，no-op。
       if (G.audio) G.audio.bgm(bg);
@@ -276,10 +276,10 @@
         sceneName.className = 'scene-name off';
       }
       var mood = (ev && ev.scene && ev.scene.portrait) || 'neutral';
-      var set = npc && NPC_MOODS[npc];
-      if (set && NPC_PORTRAIT[npc]) {
+      var vis = npc ? npcVisual(npc) : {};
+      if (vis.stem && vis.moods) {
         scenePortrait.src = 'assets/img/portrait/' +
-          NPC_PORTRAIT[npc] + '-' + (set[mood] || 'neutral') + '.png';
+          vis.stem + '-' + (vis.moods[mood] || 'neutral') + '.png';
         scenePortrait.alt = npc;
         scenePortrait.className = 'scene-portrait';
       } else {
@@ -705,12 +705,32 @@
       hotel: { x: 83, y: 65 }, fastfood24: { x: 85, y: 81 }, station: { x: 78, y: 12 }
     };
     var MAP_BG = { 'in': 'assets/img/map/map-campus.png', 'out': 'assets/img/map/map-city.png' };
+    // ---- §4 填表扩能缝：新地点/新 NPC 的视觉绑定写在数据面，不必回本文件加行 ----
+    //   data/locations.js → Game.data.locAssets[locId] = { bg:'bg-xxx', x:12, y:44 }
+    //   data/npcs.js      → Game.data.npcAssets[npcId] = { stem:'p-newbie',
+    //                        moods:{ neutral:'neutral', happy:'happy', worried:'worried', angry:'angry' } }
+    // 上面的内置表只作历史兜底（既有 41 地点/3 NPC 一字不动 ⇒ 现网与测试面零行为变化）；
+    // 表缺席（旧 vm 清单不含 data/locations.js）同样走兜底分支，不抛。
+    function locVisual(id) {
+      var a = ((G.data && G.data.locAssets) || {})[id] || {};
+      var legacy = LOC_POS[id] || {};
+      return { bg: a.bg || LOC_BG[id] || 'bg-campus-gate',
+               x: typeof a.x === 'number' ? a.x : legacy.x,
+               y: typeof a.y === 'number' ? a.y : legacy.y };
+    }
+    function npcVisual(id) {
+      var a = ((G.data && G.data.npcAssets) || {})[id] || {};
+      return { stem: a.stem || NPC_PORTRAIT[id], moods: a.moods || NPC_MOODS[id] };
+    }
     var mapCanvas = null, mapAvatar = null, mapLocRow = null, mapGateBtn = null;
     function locView(l) { return (l && l.campus === 'out') ? 'out' : 'in'; }
     // mapView：'in' 校内 / 'out' 校外，纯呈现态（不落 state、不碰 rng；同 tableOpen 形制）。
     // 初始随当前所在地点所属视图；「出校门/返回校园」钮手动切；arriveAt 按目的地自动切。
     var mapView = locView(G.map.byId(state.location));
-    function locPos(id) { return LOC_POS[id] || { x: 5, y: 90 }; }
+    function locPos(id) {
+      var v = locVisual(id);
+      return { x: typeof v.x === 'number' ? v.x : 5, y: typeof v.y === 'number' ? v.y : 90 };
+    }
     function npcBadgesAt(locId) {
       var out = [];
       if (!G.intel) return out;   // 模块缺席守卫（旧 vm 清单不载 intel.js）
@@ -758,7 +778,7 @@
         });
         b.style.left = p.x + '%'; b.style.top = p.y + '%';
         // P3h：回退为上一版照片贴片药丸——本地点专属图作背景 + 白字名字（名字仍是按钮自身文本）。
-        b.style.backgroundImage = "url('assets/img/bg/" + (LOC_BG[l.id] || 'bg-campus-gate') + ".png')";
+        b.style.backgroundImage = "url('assets/img/bg/" + locVisual(l.id).bg + ".png')";
         apptsAt(l.id).forEach(function (a) {
           var nm = null;
           (G.data.npcs || []).forEach(function (n) { if (n.id === a.npc) nm = n; });
@@ -796,7 +816,7 @@
       locModal.className = 'loc-modal';
       var card = el('div', 'loc-card');
       var scene = el('div', 'loc-card-scene');
-      scene.style.backgroundImage = "url('assets/img/bg/" + (LOC_BG[locModalId] || 'bg-campus-gate') + ".png')";
+      scene.style.backgroundImage = "url('assets/img/bg/" + locVisual(locModalId).bg + ".png')";
       scene.appendChild(el('span', 'loc-card-name', loc.name));
       card.appendChild(scene);
       var body = el('div', 'loc-card-body');
