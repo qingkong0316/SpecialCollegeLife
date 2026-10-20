@@ -1348,16 +1348,23 @@
       }).filter(Boolean);
       body.appendChild(el('p', 'loc-card-sec', '可以干什么'));
       body.appendChild(el('p', 'loc-card-list', acts.length ? acts.join('、') : '暂无专属活动（可路过歇脚）'));
-      var who = [];
+      // intel 渲染契约（js/intel.js 头注）：出没表是隐藏真相，弹窗只许摊开「玩家已获得的信念」。
+      // 旧实现遍历 npc.schedule 把真相全列出 ⇒ 「打听/堵人」失去意义（DEEP_RESEARCH 4.3 冲突#1）。
+      // 现在只列 state.intel 里亲见(确定)/打听(传闻)过的条目；没有就给「还没有可靠消息」。
+      var who = [], seenWho = {};
       (G.data.npcs || []).forEach(function (n) {
-        var sched = n.schedule || {}, hit = false;
-        Object.keys(sched).forEach(function (k) {
-          if (!hit && sched[k].some(function (x) { return x.loc === locModalId; })) hit = true;
+        (state.intel || []).forEach(function (e) {
+          if (!e || e.kind !== 'npc_loc' || e.npc !== n.id || e.loc !== locModalId || e.expired) return;
+          var key = n.id + '|' + e.day + '|' + e.slot + '|' + e.certainty;
+          if (seenWho[key]) return;
+          seenWho[key] = 1;
+          who.push(n.name + ' · 周' + e.day + ' ' + (SLOT_CN[e.slot] || e.slot) +
+            (e.certainty === 'confirmed' ? '（确定）' : '（传闻）'));
         });
-        if (hit) who.push(n.name);
       });
-      body.appendChild(el('p', 'loc-card-sec', '有谁出没'));
-      body.appendChild(el('p', 'loc-card-list', who.length ? who.join('、') : '暂无已知熟客'));
+      body.appendChild(el('p', 'loc-card-sec', '有谁出没（只显示已知消息）'));
+      body.appendChild(el('p', 'loc-card-list',
+        who.length ? who.join('、') : '还没有可靠消息——多打听，或者亲自去碰碰运气'));
       var foot = el('div', 'loc-card-foot');
       var here = state.location === locModalId;
       if (here) foot.appendChild(el('span', 'loc-card-here', '你已在此'));

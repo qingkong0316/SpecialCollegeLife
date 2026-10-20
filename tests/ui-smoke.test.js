@@ -1280,6 +1280,30 @@ test('W-A 地点详情弹窗：点地点开弹窗（场景图+可干什么+有�
   assert.strictEqual(s.rngCounter, rc, '弹窗/移动零抽样');
 });
 
+// intel 渲染契约：出没表是隐藏真相，地点弹窗只许显示玩家「已获得」的信念。
+// 旧实现遍历 npc.schedule 把所有会来这里的 NPC 全部列出 ⇒ 打听/堵人失去意义。
+test('W-A+ 地点弹窗只渲染信念——没打听到的人不出现，亲见的标确定', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = api.state;
+  s.location = 'dorm'; s.day = 2; s.slot = 0; api.render();
+  dom.findButton(ui, '新教学楼').click();
+  assert.ok(!dom.findNode(ui, '陈屿'),
+    '未获得的出没真相不得出现（陈屿 4-morning 在 teach_new，但玩家没打听过）');
+  assert.ok(dom.findNode(ui, '还没有可靠消息'), '无信念时给探索引导而不是摊开真相');
+  const before = JSON.stringify(s);
+  dom.findButton(ui, '关闭').click();
+  assert.strictEqual(JSON.stringify(s), before, '弹窗渲染零写 state');
+  // 注入一条亲见信念：林知遥周一晚上在图书馆（真实出没行 1-evening_class → lib）
+  s.intel.push({ id: 'il-test', kind: 'npc_loc', npc: 'npc_lin', loc: 'lib',
+    day: 1, slot: 'evening_class', certainty: 'confirmed', source: 'seen',
+    expiresWeek: 0, expired: false });
+  s.day = 1; s.slot = 2; api.render();
+  dom.findButton(ui, '图书馆主馆').click();
+  assert.ok(dom.findNode(ui, '林知遥'), '已亲见的信念须显示');
+  assert.ok(dom.findNode(ui, '（确定）'), '亲见须标「确定」');
+  assert.ok(!dom.findNode(ui, '陈屿'), '同地点其它人的隐藏出没仍不显示');
+});
+
 test('W-B 地图交互手感：点选地点后该节点挂 selected，关闭后摘除', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });
   const s = api.state; s.location = 'dorm'; s.day = 2; s.slot = 0; api.render();
