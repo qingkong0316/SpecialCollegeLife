@@ -18,6 +18,8 @@
   <script src="data/locNarration.js"></script>
   <script src="data/activities.js"></script>
   <script src="data/npcs.js"></script>
+  <!-- W1 剧本杀案件表：引擎 js/case.js 的唯一读口，缺席时引擎软失败（旧 vm 清单兼容） -->
+  <script src="data/case.js"></script>
   <script src="data/skills.js"></script>
   <script src="data/tutorial.js"></script>
   <script src="data/events/scripted.js"></script>
@@ -43,6 +45,9 @@
        events 依赖 rng.js/rules.js（均在更前）；main 在 scenes 之后 -->
   <script src="js/rules.js"></script>
   <script src="js/effects.js"></script>
+  <!-- W1 案件引擎：只读 data/caseData、零 rng；effects 的 addClue 原子委托它，
+       故须在 effects 之后、main（周结算/内容入口）之前；不载时 content 原子仍零扰动 -->
+  <script src="js/case.js"></script>
   <!-- polish-loop 技能树 skills.js：依赖 rules(门槛判定)/effects(五维白名单)/config(DIM_KEYS)，
        且必须先于 main.js（main 的跨周结算要调 G.skills.award）；其余消费口走存在性守卫 -->
   <script src="js/skills.js"></script>

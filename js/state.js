@@ -47,7 +47,12 @@
       // polish-loop 技能树（data/skills.js 四条线）：points=可花费技能点，taken={节点id:true}，
       // anchor=上次周结算时五维属性快照（G.skills.award 只用来算「本周哪几维涨了」，非呈现面）。
       // 默认三点皆空 ⇒ 新局零 mods、零解锁行动 ⇒ 同种子复放逐字节不变（加字段不 bump 版本，走 sanitize 补默认）。
-      skills: { points: 0, taken: {}, anchor: {} }
+      skills: { points: 0, taken: {}, anchor: {} },
+      // 剧本杀案件（data/case.js + js/case.js）：clues={clueId:{week,day}} 只由内容原子 addClue 写入，
+      // hit/verdict 只由玩家显式 accuse/verdict 写入，asked 拦同一错误指认重复扣好感。
+      // 默认全空 ⇒ 新局零线索、零旗标、同种子复放逐字节不变（加字段不 bump 版本，
+      // 旧档由 save.sanitize 按同 seed createInitialState 深拷贝补默认）。
+      case: { clues: {}, hit: '', verdict: '', asked: {} }
     };
   }
   root.Game = root.Game || {};

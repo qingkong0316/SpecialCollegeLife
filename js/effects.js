@@ -85,6 +85,15 @@
           state.statuses[sid] = def.dur;
         } else if (a.cureStatus) {
           delete state.statuses[a.cureStatus];
+        } else if (a.addClue) {
+          // 剧本杀案件线索（W1）：唯一落账口在 Game.case（数据表驱动），本原子只做委托。
+          // 坏 clue id 必抛（与 addScore/addStatus 同纪律：内容写错在测试/checker 面就炸）。
+          // 旧 vm 清单不载 js/case.js 时只在实际调用此原子才抛——现网无 addClue 内容，
+          // 故旧清单的 587 基线逐字节零扰动。
+          if (!G.case || !G.case.add)
+            throw new Error('case engine missing: addClue ' + a.addClue);
+          var clueRes = G.case.add(state, a.addClue);
+          if (!clueRes.ok) throw new Error(clueRes.reason);
         } else {
           throw new Error('unknown effect atom');
         }

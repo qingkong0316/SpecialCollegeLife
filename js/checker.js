@@ -1,6 +1,9 @@
 // js/checker.js — 内容静态校验(逻辑全在引擎侧,tools/checker.html 只是壳)
 // TODO(P3): 结局分布模拟器（D-P2-11）在此扩展
-// code 集共廿三种（P3c 人物建档追加一码 bad-schedule-row=出没表行候选<2；polish-loop §2
+// code 集共廿五种（W1 案件骨架追加两码 bad-case-ref=案件表悬空引用（章/needs/wrongCost.npc/
+// links/verdict flag）/bad-case-shape=案件表形制（缺 id·title·text、跨表撞号、weight/min/needs
+// 形制非法；world.caseData 缺席整段跳过＝P3a 在场制同款裁定，旧 vm 清单零破坏）；P3c 人物建档
+// 追加一码 bad-schedule-row=出没表行候选<2；polish-loop §2
 // 演出缝追加两码 bad-cam-value/unregistered-voice=镜头取值非法/配音键未登记；原二十种：
 // P3a 六码：missing-course-field/bad-course-ref/bad-prep-expr/
 // bad-choice-when-field/bad-ending-cond/missing-ending-lines）：brief 固定八种(dup-id/bad-location/bad-slot/bad-source/missing-reply/
@@ -297,6 +300,82 @@
           });
         });
       });
+      // ---- W1 剧本杀案件表（world.caseData 在场制；同 courses/endings/npcs 的兼容裁定：
+      // 旧 vm 清单不传 caseData ⇒ 整段跳过，既有 587 钉零破坏）----
+      // 两类洞都是运行期静默：坏 chapter/needs 让线索永远不进章、假设永不可指认；
+      // verdict.flag 为空则收束不留痕（结局差分失效）。故静态拦，红样见 tests/case.test.js。
+      // links 端点只有在 world.npcs 同时在场时才全量判（npc 全集不可知时不误杀 NPC 端点）。
+      var caseData = world && world.caseData ? world.caseData : null;
+      if (caseData) {
+        var caseClues = Array.isArray(caseData.clues) ? caseData.clues : [];
+        var caseHyps = Array.isArray(caseData.hypotheses) ? caseData.hypotheses : [];
+        var caseVerdicts = Array.isArray(caseData.verdicts) ? caseData.verdicts : [];
+        var chapterIds = {}, clueIds = {}, seenCaseIds = {};
+        (Array.isArray(caseData.chapters) ? caseData.chapters : []).forEach(function (ch) {
+          if (ch && ch.id) chapterIds[ch.id] = 1;
+        });
+        caseClues.forEach(function (c) { if (c && c.id) clueIds[c.id] = 1; });
+        var npcIds = {};
+        if (npcList) npcList.forEach(function (n) { if (n && n.id) npcIds[n.id] = 1; });
+        var caseErr = function (code, id, msg) {
+          errors.push({ code: code, id: id || caseData.id || 'case', msg: msg });
+        };
+        // 形制检查 + 跨 clues/hypotheses/verdicts 的 id 撞号（chapters 另属章节轴，不入此表）。
+        var caseShape = function (kind, item, hasTitle) {
+          if (!item || typeof item !== 'object') {
+            caseErr('bad-case-shape', caseData.id, kind + ' 不是对象');
+            return;
+          }
+          if (!item.id || typeof item.id !== 'string')
+            caseErr('bad-case-shape', item.id, kind + ' 缺字符串 id');
+          if (hasTitle) {
+            if (!item.title || typeof item.title !== 'string')
+              caseErr('bad-case-shape', item.id, kind + ' 缺字符串 title');
+          } else if (!item.text || typeof item.text !== 'string') {
+            caseErr('bad-case-shape', item.id, kind + ' 缺字符串 text');
+          }
+          if (item.id) {
+            if (has(seenCaseIds, item.id))
+              caseErr('bad-case-shape', item.id, '案件表 id 撞号：' + item.id);
+            seenCaseIds[item.id] = 1;
+          }
+        };
+        caseClues.forEach(function (c) {
+          caseShape('clue', c, true);
+          if (!c || typeof c !== 'object') return;
+          if (!has(chapterIds, c.chapter))
+            caseErr('bad-case-ref', c.id, 'clue.chapter 不存在：' + c.chapter);
+          if (typeof c.weight !== 'number' || !isFinite(c.weight) || c.weight <= 0)
+            caseErr('bad-case-shape', c.id, 'clue.weight 须为正有限数：' + c.weight);
+          if (npcList && Array.isArray(c.links)) c.links.forEach(function (lid) {
+            if (!has(npcIds, lid) && !has(locs, lid) && !has(clueIds, lid))
+              caseErr('bad-case-ref', c.id, 'clue.links 悬空端点：' + lid);
+          });
+        });
+        caseHyps.forEach(function (h) {
+          caseShape('hypothesis', h, false);
+          if (!h || typeof h !== 'object') return;
+          if (!Array.isArray(h.needs)) {
+            caseErr('bad-case-shape', h.id, 'hypothesis.needs 必须是数组');
+          } else h.needs.forEach(function (cid) {
+            if (!has(clueIds, cid))
+              caseErr('bad-case-ref', h.id, 'hypothesis.needs 引用不存在线索：' + cid);
+          });
+          if (typeof h.min !== 'number' || !isFinite(h.min) ||
+              !Number.isInteger(h.min) || h.min <= 0)
+            caseErr('bad-case-shape', h.id, 'hypothesis.min 须为正整数：' + h.min);
+          // wrongCost.npc 只在 world.npcs 在场时判（缺席＝npc 全集不可知，跳过不误杀）。
+          if (npcList && h.wrongCost && h.wrongCost.npc && !has(npcIds, h.wrongCost.npc))
+            caseErr('bad-case-ref', h.id, 'wrongCost.npc 不存在：' + h.wrongCost.npc);
+        });
+        caseVerdicts.forEach(function (v) {
+          caseShape('verdict', v, false);
+          if (!v || typeof v !== 'object') return;
+          // 空 flag ＝ 收束不留痕（W4 结局差分读不到），按悬空引用记（与 missing-flag-ref 同义）。
+          if (!v.flag || typeof v.flag !== 'string')
+            caseErr('bad-case-ref', v.id, 'verdict.flag 须为非空字符串');
+        });
+      }
       errors.warnings = warnings;   // warning 面:随数组属性输出,JSON 往返不污染 error 断言
       return errors;
     }
