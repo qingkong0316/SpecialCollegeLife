@@ -97,15 +97,16 @@ test('W2-P1 手机开壳入单闸：宫格在场、isOverlayOpen 真，课表/�
     '设置条既有按钮形制不变（手机钮类名 phone-open）');
 });
 
-// P2 宫格五入口：学业/线索进二级页；课表/笔记本/技能各自委托既有浮层且开即收壳（不发明新浮层）。
-// W3 在学业与课表之间插入「线索」（spec §3 窗口 #1），入口集随需求波次只增不删。
-test('W2-P2 宫格恰五个可用入口；课表/笔记本/技能三瓦片各开既有浮层并收壳', () => {
+// P2 宫格八入口：学业/线索/关系/日程/结局进二级页；课表/笔记本/技能各自委托既有浮层
+// 且开即收壳（不发明新浮层）。W3 在学业与课表之间插入「线索」，W5 追加关系/日程/结局。
+test('W2-P2 宫格恰八个可用入口；课表/笔记本/技能三瓦片各开既有浮层并收壳', () => {
   const { ui } = mountUI({ courses: ['math'] });
   openHome(ui);
   const grid = gridOf(ui);
   const names = grid.children.filter(n => n.tag === 'button').map(n => n._text);
-  assert.deepStrictEqual(names, ['学业', '线索', '课表', '笔记本', '技能'], '宫格入口集与顺序');
-  assert.ok(grid.children.every(n => !n.disabled), '选课后五入口全部可用（无死钮）');
+  assert.deepStrictEqual(names, ['学业', '线索', '课表', '笔记本', '技能', '关系', '日程', '结局'],
+    '宫格入口集与顺序');
+  assert.ok(grid.children.every(n => !n.disabled), '选课后八入口全部可用（无死钮）');
   // 学业：壳内二级页，不另开浮层
   tile(ui, '学业').click();
   assert.ok(shell(ui), '学业是壳内二级页');
