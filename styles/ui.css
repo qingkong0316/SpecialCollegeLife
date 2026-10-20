@@ -643,7 +643,7 @@ button.auto.on { color: var(--accent); font-weight: 700; }
    机身沿用 .phone/.phone-screen 的固定全屏装置（z 仍走 --z-modal，不新增层级）；壳内改吃主题
    token：.phone.app 的屏幕面取 --bg/--fg，浅深两主题下正文与底都是既有 AA 配对。本段零新色值
    （阴影走 --sh-*，描边走 --off/--accent/--gold），零 backdrop-filter，关键帧只动 transform/opacity。
-   宫格只画已实现的四页，未实现 App 不画死钮（W3 起有真实二级页再补）。 */
+   宫格只画已实现的页，未实现 App 不画死钮（W3 已补第五页「线索」，后续波次再增）。 */
 .phone.app .phone-screen { background: var(--bg); color: var(--fg);
   box-shadow: var(--sh-2), inset 0 0 0 1px var(--off); }
 .phone-head { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-3); }
@@ -654,7 +654,8 @@ button.phone-back { flex: none; min-width: 44px; min-height: 44px; padding: 8px 
   color: var(--fg); font-size: .82rem; text-align: center; }
 button.phone-back:hover:where(:not(:disabled)) { background: var(--panel-2); border-color: var(--accent); }
 
-/* App 宫格：4 列 × 2 行位（W2 只落 4 个入口，空位留给后续波次）；瓦片 ≥44px 触控、键盘可达 */
+/* App 宫格：4 列 × 2 行位（W2 四入口 + W3「线索」共五个，空位留给后续波次）；
+   瓦片 ≥44px 触控、键盘可达 */
 .phone-home { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); }
 button.app-tile { min-height: 72px; min-width: 44px; display: flex; align-items: center;
   justify-content: center; text-align: center; padding: 6px 4px; font-size: .84rem; font-weight: 600;
@@ -692,3 +693,120 @@ button.app-tile:disabled { opacity: .45; cursor: not-allowed; transform: none; }
 .study-empty { margin: 24px 0; text-align: center; font-size: .92rem; color: var(--muted); }
 .study-hint { margin: 14px 2px 0; padding-top: 10px; font-size: .74rem; line-height: 1.5;
   color: var(--muted); border-top: 1px solid var(--off); }
+
+/* ---- W3 线索墙 / 推理板（spec §2 系统设计 + §3 窗口 #1 + §4 动效 3/4/5/6/11）----
+   全部落在 .phone.app 主题 token 上：零新色值、零 backdrop-filter；关键帧只动 transform/opacity；
+   连线是唯一动 stroke-dashoffset 的地方（§4 动效 4 明确指定的生长手法，reduced-motion 直接显示）。
+   卡片/连线几何都由 js 按数据索引给坐标，本段不依赖布局测量。 */
+.phone-home .app-tile { position: relative; }
+.app-badge { position: absolute; top: 4px; right: 4px; min-width: 18px; height: 18px;
+  padding: 0 5px; border-radius: var(--r-pill); background: var(--stress); color: var(--on-accent);
+  font-size: .66rem; font-weight: 700; line-height: 18px; text-align: center;
+  font-variant-numeric: tabular-nums; animation: badge-pop .6s var(--ease-cubic); }
+@keyframes badge-pop { 0% { transform: scale(.4); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+.case-page { display: flex; flex-direction: column; gap: var(--sp-3); }
+.case-head { display: flex; flex-direction: column; gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md);
+  background: var(--panel); border: 1px solid var(--off); }
+.case-meta { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
+.case-chapter { font-size: .84rem; font-weight: 700; color: var(--fg); }
+.case-progress { flex: none; font-size: .74rem; color: var(--muted);
+  font-variant-numeric: tabular-nums; }
+.chapter-steps { display: flex; gap: 4px; }
+.chapter-step { flex: 1; height: 6px; border-radius: var(--r-pill); background: var(--panel-2);
+  opacity: .45; transform: scaleX(.72); transform-origin: left center;
+  transition: transform .3s var(--ease-cubic), opacity .3s var(--ease-cubic); }
+.chapter-step.on { background: var(--gold); opacity: 1; transform: scaleX(1); }
+.chapter-step.cur { background: var(--accent); }
+
+.case-board { position: relative; display: grid;
+  grid-template-columns: repeat(2, 1fr); gap: var(--sp-2); }
+/* 连线层先入 DOM、卡片后入且同为定位元素 ⇒ 同一层叠上下文里按树序压线之上，无需裸 z-index。 */
+.case-threads { position: absolute; inset: 0; width: 100%; height: 100%;
+  overflow: visible; pointer-events: none; fill: none; }
+.clue-thread { stroke: var(--gold); stroke-width: 1.2; stroke-linecap: round;
+  stroke-dasharray: 4 3; stroke-dashoffset: 100;
+  transition: stroke-dashoffset .5s var(--ease-cubic); }
+.clue-thread.drawn { stroke-dashoffset: 0; }
+button.clue-card { position: relative; min-height: 96px; display: flex;
+  flex-direction: column; align-items: flex-start; gap: 3px; padding: 9px 10px; text-align: left;
+  background: var(--panel); border: 1px solid var(--off); border-radius: var(--r-md); color: var(--fg); }
+button.clue-card:hover:where(:not(:disabled)) { border-color: var(--accent); background: var(--panel-2); }
+.clue-card.active { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.clue-card.linked { border-color: var(--accent); }
+.clue-card.locked { opacity: 1; background: var(--panel-2); border-style: dashed; color: var(--muted); }
+.clue-title { font-size: .86rem; font-weight: 700; color: var(--fg); }
+.clue-source { font-size: .66rem; letter-spacing: .04em; color: var(--gold); }
+.clue-text { margin: 0; font-size: .74rem; line-height: 1.45; color: var(--muted);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.clue-time { font-size: .66rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.clue-locked { font-size: .78rem; font-weight: 700; color: var(--muted); }
+.clue-chapter { font-size: .68rem; color: var(--muted); }
+.clue-card.clue-in { animation: clue-flip-in .42s var(--ease-cubic) backwards; }
+@keyframes clue-flip-in { from { opacity: 0; transform: rotateY(-90deg); }
+  to { opacity: 1; transform: rotateY(0deg); } }
+
+.clue-detail { display: flex; flex-direction: column; gap: 6px; padding: var(--sp-3);
+  background: var(--panel); border: 1px solid var(--off); border-radius: var(--r-md); }
+.clue-detail-title { margin: 0; font-size: .96rem; color: var(--fg); }
+.clue-detail-meta { display: flex; align-items: baseline; gap: var(--sp-2); }
+.clue-detail-text { margin: 0; font-size: .82rem; line-height: 1.55; color: var(--fg); }
+.link-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.link-chip { padding: 2px 9px; border-radius: var(--r-pill); border: 1px solid var(--off);
+  background: var(--panel-2); color: var(--fg); font-size: .7rem; font-weight: 600; }
+
+.deduction { display: flex; flex-direction: column; gap: var(--sp-2); }
+.deduction-title { margin: 0; font-size: .9rem; color: var(--fg); }
+.hypo-row { display: flex; flex-direction: column; gap: 6px;
+  padding: var(--sp-2) var(--sp-3); background: var(--panel);
+  border: 1px solid var(--off); border-radius: var(--r-md); }
+.hypo-main { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
+.hypo-text { margin: 0; font-size: .82rem; color: var(--fg); }
+.hypo-needs { flex: none; font-size: .68rem; color: var(--muted);
+  font-variant-numeric: tabular-nums; }
+button.hypo-accuse { align-self: flex-end; min-height: 44px; padding: 8px 18px;
+  background: var(--accent); color: var(--on-accent); border: none;
+  border-radius: var(--r-sm); font-weight: 700; }
+.hypo-reason { margin: 0; font-size: .7rem; color: var(--muted); }
+.hypo-result { margin: 0; font-size: .76rem; font-weight: 700; color: var(--stress); }
+
+.case-hit { padding: var(--sp-3); border-radius: var(--r-md); background: var(--panel);
+  border: 1px solid var(--energy); animation: case-hit-in .3s var(--ease-cubic); }
+.case-hit-title { margin: 0; font-size: 1rem; font-weight: 700; color: var(--energy); }
+.case-hit-line { margin: 4px 0 0; font-size: .82rem; color: var(--fg); }
+@keyframes case-hit-in { from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; } }
+
+.verdict { display: flex; flex-direction: column; gap: var(--sp-2); }
+.verdict-title { margin: 0; font-size: .9rem; color: var(--fg); }
+button.verdict-row { width: 100%; min-height: 44px; padding: 10px 12px; text-align: left;
+  background: var(--panel); border: 1px solid var(--off);
+  border-radius: var(--r-sm); color: var(--fg); }
+button.verdict-row.chosen { border-color: var(--gold); font-weight: 700; }
+
+.case-recap { display: flex; flex-direction: column; gap: 6px; padding: var(--sp-3);
+  background: var(--panel); border: 1px solid var(--gold); border-radius: var(--r-md);
+  animation: case-hit-in .3s var(--ease-cubic); }
+.recap-title { margin: 0; font-size: .9rem; color: var(--fg); }
+.recap-chapters { margin: 0; padding-left: 1.2em; font-size: .78rem; color: var(--muted); }
+.recap-chapter.final { color: var(--gold); font-weight: 700; }
+.recap-final { margin-left: 6px; padding: 0 6px; border-radius: var(--r-pill);
+  border: 1px solid var(--gold); font-size: .66rem; }
+.recap-clues, .recap-verdict, .recap-chain { margin: 0; font-size: .78rem; color: var(--fg); }
+.recap-chain { color: var(--energy); font-weight: 700; }
+.case-empty { margin: 12px 0; text-align: center; font-size: .86rem; color: var(--muted); }
+
+.clue-toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom));
+  z-index: var(--z-toast); max-width: min(340px, 88vw); padding: 10px 16px;
+  border-radius: var(--r-pill); background: var(--panel); color: var(--fg);
+  border: 1px solid var(--gold); box-shadow: var(--sh-2);
+  font-size: .82rem; font-weight: 600; text-align: center;
+  transform: translateX(-50%); animation: clue-toast-in .24s var(--ease-cubic); }
+@keyframes clue-toast-in { from { opacity: 0; transform: translate(-50%, 10px); }
+  to { opacity: 1; transform: translate(-50%, 0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .clue-card.clue-in, .app-badge, .clue-toast, .case-hit, .case-recap { animation: none; }
+  .clue-thread, .chapter-step { transition: none; }
+}

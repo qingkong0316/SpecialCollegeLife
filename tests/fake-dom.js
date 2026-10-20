@@ -10,6 +10,11 @@ function createEl(tag) {
     return c;
   };
   n.addEventListener = function (ev, fn) { (n.listeners[ev] = n.listeners[ev] || []).push(fn); };
+  // W3 线索墙：SVG 走 setAttribute；最小写入即属性可读（getAttribute 回读同一份）。
+  n.setAttribute = function (k, v) { n[k] = v; };
+  n.getAttribute = function (k) {
+    return Object.prototype.hasOwnProperty.call(n, k) ? n[k] : null;
+  };
   n.click = function () {
     if (n.disabled) throw new Error('fake-dom: 点击了 disabled 按钮 <' + n._text + '>');
     (n.listeners.click || []).forEach(function (f) { f({ type: 'click' }); });
@@ -33,6 +38,7 @@ function createEl(tag) {
 function makeDom() {
   var doc = { readyState: 'complete', _ids: {}, listeners: {},
     createElement: createEl,
+    createElementNS: function (ns, tag) { return createEl(tag); },
     getElementById: function (id) { return doc._ids[id]; },
     addEventListener: function (ev, fn) { (doc.listeners[ev] = doc.listeners[ev] || []).push(fn); } };
   doc.body = createEl('body');

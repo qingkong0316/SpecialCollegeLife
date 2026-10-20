@@ -7,6 +7,9 @@
   var SLOT_CN = { morning: '上午', midday: '下午', evening_class: '晚上', golden: '夜间' };
   var SPEED_CN = { slow: '慢', mid: '中', fast: '快', off: '立即' };
   var POP_CN = { cold: '冷门', normal: '普通', hot: '热门', star: '爆款' };
+  // W3 线索来源译名：data/case.js 的 source 是引擎契约键，玩家只看到中文标签。
+  var CLUE_SRC_CN = { phone: '手机', post: '校刊后台', loc: '现场记录',
+                      npc: '证词', record: '教务记录' };
   // P3d：HARDNESS_CN/ROLL_CN 两表随「详见」收纳层一并撤除（硬度/点名不再上面——用户指令信息瘦身）。
   // P3b Task2 选课抽屉分组判据。Fix-Ring R1（裁定不可改）：category 归数据面
   // （data/courses.js 携带 major|lab|free），引擎/内容分离铁律——UI 层不留 id/hardness
@@ -126,9 +129,23 @@
     var settleFlash = null;   // P3d W3：段结算差分浮条（一次性，plan 相渲染即清）
     var settleTitle = null;   // P3j-W2：结算卡标题（如「在图书馆主馆 · 自习」）；null=无标题行
     var phoneRecap = null;    // P3j-W3：日终「睡前手机」结算浮层数据 {week,day,notifs:[{app,title,body,time}],summary}；null=关
-    // W2 手机壳页路由：null=收壳 / 'home'=App 宫格 / 'study'=学业二级页。纯呈现态，绝不入 state；
-    // recap（跨日睡前结算）优先级高于本变量——两者都空才是整机 off（见 renderPhone）。
+    // W2 手机壳页路由：null=收壳 / 'home'=App 宫格 / 'study'=学业二级页 / 'case'=线索墙。
+    // 纯呈现态，绝不入 state；recap（跨日睡前结算）优先级高于本变量——两者都空才是整机 off。
     var phonePage = null;
+    // W3 线索墙呈现态（全部 mount 闭包，零写 state、零 rng）：
+    //   caseClueId   当前选中的线索（详情/高亮/关联卡的唯一来源）
+    //   caseUnread   自上次打开线索页以来的新线索数（宫格角标；不入档）
+    //   caseWrong    最近一次错误指认的内联反馈 {hid,text}，只活在闭包
+    //   caseAnimated 已播过翻面动画的线索 id（只给「新出现」的卡挂 stagger）
+    //   clueToast    主线线索归档 toast {title}；null=无
+    //   toastTimer   4s 自动收起句柄（仅浏览器 setTimeout 面；假 DOM 无表走下一轮 render 清理）
+    //   lastClueCount 上一次 render 的已获线索数（toast 差分的基线；首挂按当前档初始化）
+    var caseClueId = null, caseUnread = 0, caseWrong = null, caseAnimated = {};
+    var clueToast = null, toastTimer = null;
+    // 已见线索 id（toast 标题取「这一拍新到账」那条；差分仍以条数为闸，见 syncCaseFeed）。
+    var caseSeen = caseOwnedNow();
+    // 首挂即按当前档（含从标题屏读入的存档）对齐基线——装载既成线索绝不弹 toast。
+    var lastClueCount = caseCountNow();
     // P3k-T2 隐藏 UI 截图模式（H 键）：纯 mount 闭包呈现态，零写 state/存档、零碰 rngCounter
     // （复放铁律）。可见性只经 renderTheme 那一行拼接挂 body.ui-hidden，别处不得直写 body.className。
     var uiHidden = false;
@@ -194,6 +211,8 @@
     var noteOverlay = el('div', 'notebook off');     // W-E 笔记本浮层（fixed，同课表形制）
     var skillOverlay = el('div', 'skill-tree off');  // polish-loop 技能树浮层（fixed，同笔记本形制）
     var phoneBox = el('div', 'phone off');           // P3j-W3 睡前手机日结算浮层（fixed 全屏，仿锁屏通知）
+    // W3 线索归档 toast：常驻 #app 的 fixed 节点，renderClueToast 挂/摘内容；z 走 --z-toast。
+    var clueToastBox = el('div', 'clue-toast off');
     // P3k-T6 快进/自动提示条（T5 deferred 一并落地）：常驻 mount 闭包节点，依 skipHeld||autoOn
     // 挂/摘进设置条（renderKfHint）。纯呈现，零写 state、零碰 rngCounter（复放面零扰动）。
     var kfHint = el('p', 'kf-hint', '快进/自动中·遇选项或未读会停');
@@ -272,7 +291,7 @@
     // 是宽屏魔数，窄屏时间头换行即压脸）——外层一次 sticky，内层随流，永不互叠。
     var hud = el('div', 'hud');
     hud.appendChild(statusbar); hud.appendChild(tierBox); hud.appendChild(statusBox);   // P3j-W1：去冗余 .stats 三条 bar，状态统一由 .tiers 卡片承载；polish-loop 状态 chips 紧随其后
-    [hud, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox, tableOverlay, locModal, noteOverlay, skillOverlay, phoneBox]
+    [hud, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox, tableOverlay, locModal, noteOverlay, skillOverlay, phoneBox, clueToastBox]
       .forEach(function (n) { app.appendChild(n); });
 
     // ---- 打字机 ----
@@ -620,40 +639,46 @@
       renderPhoneShell();
     }
 
-    // ---- W2 手机壳：宫格 + 学业二级页（§1 口径 1「一个手机壳装所有二级窗口」）----
-    // 纯呈现：phonePage 只在 mount 闭包。宫格只放已实现的四页（学业/课表/笔记本/技能）——
-    // 未实现的 App 不画死钮，等 W3+ 有真实二级页再补（线索墙等）。学业页只读 state/data 与
-    // G.exams.prepPct 纯查询：零写 state、零 rng、零 .phone 节点之外的 DOM 副作用。
+    // ---- W2 手机壳 + W3 线索墙（§1 口径 1「一个手机壳装所有二级窗口」）----
+    // 纯呈现：phonePage 只在 mount 闭包。宫格放已实现的五页（学业/线索/课表/笔记本/技能）——
+    // 未实现的 App 不画死钮。学业页只读 state/data 与 G.exams.prepPct 纯查询；线索墙只读
+    // state/data 与 G.case 纯查询：零写 state、零 rng（玩家点指认/收束除外，见 accuseFromBoard）。
     function navPhone(page) {
       if (phoneRecap) return;             // 日结算优先级最高：app 导航一律让位
       phonePage = page || 'home';
+      if (phonePage === 'case') {         // 打开线索页＝清未读角标、从板面重新开始
+        caseUnread = 0; caseClueId = null; caseWrong = null;
+      }
       render();
     }
     function openPhone(page) {
       if (phoneRecap) return;             // 同上：睡前 recap 未关时点「手机」不换页
       openOverlay(null);                  // 先挤掉课表/笔记本/技能/地点弹窗（单闸互斥）
       phonePage = page || 'home';
+      if (phonePage === 'case') { caseUnread = 0; caseClueId = null; caseWrong = null; }
       render();
     }
     function renderPhoneShell() {
       phoneBox.className = 'phone app';
       var scr = el('div', 'phone-screen');
       var home = phonePage === 'home';
+      var isCase = phonePage === 'case';
       var head = el('div', 'phone-head');
-      head.appendChild(btn('phone-back', home ? '关闭' : '返回', function () {
+      head.appendChild(btn('phone-back', home ? '关闭' : (isCase ? '回宫格' : '返回'), function () {
         if (home) { phonePage = null; render(); } else navPhone('home');
       }));
-      head.appendChild(el('h2', 'phone-head-title', home ? '手机' : '学业'));
+      head.appendChild(el('h2', 'phone-head-title', home ? '手机' : (isCase ? caseTitle() : '学业')));
       scr.appendChild(head);
-      scr.appendChild(home ? renderPhoneHome() : renderStudyPage());
+      scr.appendChild(home ? renderPhoneHome() : (isCase ? renderCasePage() : renderStudyPage()));
       phoneBox.appendChild(scr);
     }
-    // 宫格：四个可用入口（学业/课表/笔记本/技能）。课表/笔记本/技能直接委托既有浮层——
-    // openOverlay(kind) 会顺带收壳，等效「App 打开即全屏浮层」；学业是本壳内的二级页。
+    // 宫格：五个可用入口（学业/线索/课表/笔记本/技能）。课表/笔记本/技能直接委托既有浮层——
+    // openOverlay(kind) 会顺带收壳，等效「App 打开即全屏浮层」；学业/线索是本壳内的二级页。
     function renderPhoneHome() {
       var grid = el('div', 'phone-home');
       [
         ['学业', function () { navPhone('study'); }],
+        ['线索', function () { navPhone('case'); }],
         ['课表', function () { openOverlay('table'); render(); }],
         ['笔记本', function () { openOverlay('note'); render(); }],
         ['技能', function () { openOverlay('skill'); render(); }]
@@ -662,9 +687,334 @@
         b.style.animationDelay = (i * 30) + 'ms';   // 逐个浮入（关键帧只动 transform/opacity）
         // 选课相课表浮层自隐（renderTimetable 既有口径），此处禁入免得「点了什么都不出」的死路。
         if (t[0] === '课表' && phase === 'enroll') b.disabled = true;
+        if (t[0] === '线索' && caseUnread > 0)
+          b.appendChild(el('span', 'app-badge', String(caseUnread)));
         grid.appendChild(b);
       });
       return grid;
+    }
+
+    // ---- W3 线索墙 / 推理板（spec §3 窗口 #1）----
+    // 线索卡、SVG 连线、详情、指认、收束全部只读 state/data 与 G.case 纯查询；唯二写点是
+    // 玩家显式点「指认」→ G.case.accuse、点「收束」→ G.case.verdict。连线几何按数据索引算，
+    // 绝不读 getBoundingClientRect（假 DOM/真浏览器同一套坐标，零布局依赖）。
+    function caseCountNow() {
+      return (G.case && G.case.list) ? G.case.list(state).length : 0;
+    }
+    function caseOwnedNow() {
+      var map = {};
+      if (G.case && G.case.list) G.case.list(state).forEach(function (c) {
+        map[c.id] = true;
+      });
+      return map;
+    }
+    function caseDataNow() { return (G.data && G.data.caseData) || null; }
+    function caseFindById(list, id) {
+      var out = null;
+      (list || []).forEach(function (x) { if (x && x.id === id) out = x; });
+      return out;
+    }
+    function caseTitle() { var cd = caseDataNow(); return (cd && cd.title) || '案件'; }
+    function caseChapterName(id) {
+      var cd = caseDataNow(), ch = caseFindById(cd && cd.chapters, id);
+      return ch ? (ch.name || '') : '';
+    }
+    function caseClueById(id) {
+      var cd = caseDataNow();
+      return caseFindById(cd && cd.clues, id);
+    }
+    function caseHypoById(id) {
+      var cd = caseDataNow();
+      return caseFindById(cd && cd.hypotheses, id);
+    }
+    function caseNpcName(id) {
+      var n = caseFindById(G.data && G.data.npcs, id);
+      return n ? (n.name || '') : '';
+    }
+    function caseLocName(id) {
+      var l = caseFindById(G.data && G.data.locations, id);
+      return l ? (l.name || '') : '';
+    }
+    function caseClueOwned(id) {
+      return !!(G.case && G.case.has && G.case.has(state, id));
+    }
+    function caseSourceLabel(src) { return CLUE_SRC_CN[src] || '记录'; }
+    // 读档/首挂基线复位：装载既成线索绝不弹 toast，未读角标按新档归零。
+    function resetCaseUi() {
+      caseSeen = caseOwnedNow(); lastClueCount = caseCountNow();
+      caseUnread = 0; caseClueId = null; caseWrong = null;
+      caseAnimated = {}; clueToast = null;
+      if (toastTimer && root.clearTimeout) root.clearTimeout(toastTimer);
+      toastTimer = null;
+    }
+    // 线索到账差分：条数涨了才算新到账（首挂/读档基线已对齐，不会误弹）。标题取这一拍
+    // 新出现的最后一条（数据序）；同周同日连加多条也不会把旧线索标题再报一遍。
+    // 手机（壳或睡前 recap）开着时仍记未读，但 toast 只落主线；角标在开线索页时清零。
+    function syncCaseFeed() {
+      var list = (G.case && G.case.list) ? G.case.list(state) : [];
+      var found = list.length;
+      if (found > lastClueCount) {
+        var fresh = null;
+        list.forEach(function (c) { if (!caseSeen[c.id]) fresh = c; });
+        if (phonePage !== 'case') caseUnread += found - lastClueCount;
+        if (!isOverlayOpen()) {
+          clueToast = { title: (fresh && fresh.title) || '新线索' };
+          if (root.setTimeout) {
+            if (toastTimer && root.clearTimeout) root.clearTimeout(toastTimer);
+            toastTimer = root.setTimeout(function () {
+              toastTimer = null; clueToast = null; render();
+            }, 4000);
+          }
+        }
+      }
+      list.forEach(function (c) { caseSeen[c.id] = true; });
+      lastClueCount = found;
+    }
+    function renderClueToast() {
+      clear(clueToastBox);
+      if (!clueToast) {
+        clueToastBox.className = 'clue-toast off';
+        clueToastBox.textContent = '';       // 收起即清文，隐藏节点不残留旧标题
+        return;
+      }
+      clueToastBox.className = 'clue-toast';
+      clueToastBox.textContent = '线索归档 · 《' + clueToast.title + '》';
+      // 无 setTimeout 的装载面（假 DOM/旧 vm）：本轮先显示，下一轮 render 即清。
+      if (!root.setTimeout) clueToast = null;
+    }
+    function svgEl(tag) {
+      return doc.createElementNS ? doc.createElementNS('http://www.w3.org/2000/svg', tag) : null;
+    }
+    // 关联 chip 文案：NPC 名 > 地点名 > 线索标题（未获则「未归档线索」）；未知端点回退原 id。
+    function caseLinkLabel(lid, owned) {
+      if (caseNpcName(lid)) return caseNpcName(lid);
+      if (caseLocName(lid)) return caseLocName(lid);
+      var cl = caseClueById(lid);
+      if (cl) return owned[lid] ? (cl.title || '') : '未归档线索';
+      return lid;
+    }
+    function caseRecap(prog, chapters, verdicts) {
+      var box = el('div', 'case-recap');
+      box.appendChild(el('h3', 'recap-title', '复盘'));
+      var list = el('ol', 'recap-chapters');
+      chapters.forEach(function (ch, idx) {
+        var last = idx === chapters.length - 1;
+        var li = el('li', 'recap-chapter' + (last ? ' final' : ''));
+        li.appendChild(el('span', 'recap-chapter-name', ch.name || ''));
+        if (last) li.appendChild(el('span', 'recap-final', '终章'));
+        list.appendChild(li);
+      });
+      box.appendChild(list);
+      box.appendChild(el('p', 'recap-clues', '已归档 ' + prog.found + ' / ' + prog.total));
+      var v = caseFindById(verdicts, prog.verdict);
+      box.appendChild(el('p', 'recap-verdict', v ? (v.text || '') : ''));
+      box.appendChild(el('p', 'recap-chain', '证据链闭合'));
+      return box;
+    }
+    // 指认点击：唯一写 state 的入口之一（引擎负责对/错与扣好感只扣一次）；本函数只把
+    // 引擎给的结果转成一段闭包内联反馈，绝不自行改关系/旗标。
+    function accuseFromBoard(hid) {
+      if (!G.case || !G.case.accuse) return;
+      var res = G.case.accuse(state, hid);
+      if (res && res.ok && res.correct) {
+        caseWrong = null;
+      } else if (res && res.ok) {
+        var h = caseHypoById(hid), wc = (h && h.wrongCost) || {};
+        var name = caseNpcName(wc.npc) || '对方';
+        caseWrong = { hid: hid,
+          text: '指认不成立 · ' + name + ' 好感 −' + Math.abs(wc.aff || 0) };
+      }
+      render();
+    }
+    function renderCasePage() {
+      var cd = caseDataNow();
+      var chapters = (cd && cd.chapters) || [];
+      var clues = (cd && cd.clues) || [];
+      var hyps = (cd && cd.hypotheses) || [];
+      var verdicts = (cd && cd.verdicts) || [];
+      var prog = (G.case && G.case.progress) ? G.case.progress(state)
+        : { found: 0, total: clues.length, chapter: '', hit: '', verdict: '' };
+      var owned = {}, ownedMeta = {};
+      if (G.case && G.case.list) G.case.list(state).forEach(function (c) {
+        owned[c.id] = true; ownedMeta[c.id] = { week: c.week, day: c.day };
+      });
+      var wrap = el('div', 'case-page');
+      // 1) 案件头：章名 + 已归档 N / M + 章节刻度
+      var head = el('div', 'case-head');
+      var meta = el('div', 'case-meta');
+      meta.appendChild(el('span', 'case-chapter', caseChapterName(prog.chapter) || '未分章'));
+      meta.appendChild(el('span', 'case-progress',
+        '已归档 ' + prog.found + ' / ' + prog.total));
+      head.appendChild(meta);
+      var steps = el('div', 'chapter-steps');
+      chapters.forEach(function (ch) {
+        var reached = typeof ch.unlockAt === 'number' && prog.found >= ch.unlockAt;
+        var seg = el('span', 'chapter-step' + (reached ? ' on' : '') +
+          (ch.id === prog.chapter ? ' cur' : ''));
+        seg.setAttribute('title', ch.name || '');
+        seg.setAttribute('aria-label', ch.name || '');
+        steps.appendChild(seg);
+      });
+      head.appendChild(steps);
+      wrap.appendChild(head);
+      // 2) 板面：SVG 连线层在下、卡片在上；卡片序固定=data 序（索引几何的前提）
+      var board = el('div', 'case-board');
+      var svg = svgEl('svg');
+      if (svg) {
+        svg.setAttribute('viewBox', '0 0 100 100');
+        svg.setAttribute('preserveAspectRatio', 'none');
+        svg.setAttribute('class', 'case-threads');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('pointer-events', 'none');
+        if (typeof svg.className === 'string') svg.className = 'case-threads';
+        board.appendChild(svg);
+      }
+      // 3) 选中态：active 卡 + 它直接 links 指向的线索卡（出向；入向只画线不点亮）
+      var activeId = (caseClueId && owned[caseClueId]) ? caseClueId : null;
+      var activeClue = activeId ? caseClueById(activeId) : null;
+      var linkedByActive = {};
+      if (activeClue) (activeClue.links || []).forEach(function (lid) {
+        if (lid !== activeId) linkedByActive[lid] = true;
+      });
+      var stagger = 0;
+      clues.forEach(function (cl) {
+        if (!cl || !cl.id) return;
+        var got = !!owned[cl.id];
+        var cls = 'clue-card' + (got ? '' : ' locked') +
+          (cl.id === activeId ? ' active' : '') +
+          (linkedByActive[cl.id] ? ' linked' : '');
+        var card = btn(cls, '', function () {
+          if (!got) return;
+          caseClueId = cl.id; caseWrong = null; render();
+        });
+        card.setAttribute('data-clue', cl.id);
+        if (!got) {
+          card.disabled = true;
+          card.setAttribute('aria-label', '未归档 · ' + (caseChapterName(cl.chapter) || ''));
+          card.appendChild(el('span', 'clue-locked', '未归档'));
+          card.appendChild(el('span', 'clue-chapter', caseChapterName(cl.chapter) || '未分章'));
+        } else {
+          // 翻面入场只给「本 mount 首次出现」的卡挂；stagger 最多 8 档（9 张起同拍）。
+          if (!caseAnimated[cl.id]) {
+            card.className += ' clue-in';
+            card.style.animationDelay = (Math.min(stagger, 8) * 40) + 'ms';
+            caseAnimated[cl.id] = true; stagger++;
+          }
+          card.appendChild(el('span', 'clue-title', cl.title || ''));
+          card.appendChild(el('span', 'clue-source', caseSourceLabel(cl.source)));
+          card.appendChild(el('p', 'clue-text', cl.text || ''));
+          var when = ownedMeta[cl.id] || { week: state.week, day: state.day };
+          card.appendChild(el('span', 'clue-time',
+            '第' + when.week + '周·' + dayCn(when.day)));
+        }
+        board.appendChild(card);
+      });
+      // 4) 连线：双向去重、只连两张都已归档的卡；坐标纯索引公式（列 2 固定）。
+      if (svg && clues.length) {
+        var rows = Math.ceil(clues.length / 2) || 1;
+        var lines = [];
+        for (var i = 0; i < clues.length; i++) {
+          for (var j = i + 1; j < clues.length; j++) {
+            var a = clues[i], b = clues[j];
+            if (!a || !b || !owned[a.id] || !owned[b.id]) continue;
+            var ab = (a.links || []).indexOf(b.id) >= 0;
+            var ba = (b.links || []).indexOf(a.id) >= 0;
+            if (!ab && !ba) continue;
+            var ln = svgEl('line');
+            if (!ln) continue;
+            ln.setAttribute('x1', String((i % 2) * 50 + 25));
+            ln.setAttribute('y1', String((Math.floor(i / 2) + 0.5) / rows * 100));
+            ln.setAttribute('x2', String((j % 2) * 50 + 25));
+            ln.setAttribute('y2', String((Math.floor(j / 2) + 0.5) / rows * 100));
+            ln.setAttribute('class', 'clue-thread');
+            ln.setAttribute('stroke-dasharray', '4 3');
+            ln.setAttribute('stroke-dashoffset', '100');
+            if (typeof ln.className === 'string') ln.className = 'clue-thread';
+            svg.appendChild(ln); lines.push(ln);
+          }
+        }
+        // 生长动画：等首帧把 dashoffset=100 画出来，再下一帧归 0（CSS transition 补间；
+        // 一次性的双 rAF，非常驻循环）。reduced-motion 由 CSS 关过渡，直接显示终态。
+        if (lines.length && root.requestAnimationFrame) {
+          root.requestAnimationFrame(function () {
+            root.requestAnimationFrame(function () {
+              lines.forEach(function (ln) {
+                ln.setAttribute('class', 'clue-thread drawn');
+                if (typeof ln.className === 'string') ln.className = 'clue-thread drawn';
+              });
+            });
+          });
+        }
+      }
+      wrap.appendChild(board);
+      // 5) 线索详情：全文/来源/获得时间/关联 chips（chips 只读，不设点击）
+      if (activeClue) {
+        var det = el('div', 'clue-detail');
+        det.appendChild(el('h3', 'clue-detail-title', activeClue.title || ''));
+        var dmeta = el('div', 'clue-detail-meta');
+        dmeta.appendChild(el('span', 'clue-source', caseSourceLabel(activeClue.source)));
+        var aw = ownedMeta[activeId] || { week: state.week, day: state.day };
+        dmeta.appendChild(el('span', 'clue-detail-time',
+          '第' + aw.week + '周·' + dayCn(aw.day)));
+        det.appendChild(dmeta);
+        det.appendChild(el('p', 'clue-detail-text', activeClue.text || ''));
+        var chips = el('div', 'link-chips');
+        (activeClue.links || []).forEach(function (lid) {
+          chips.appendChild(el('span', 'link-chip', caseLinkLabel(lid, owned)));
+        });
+        det.appendChild(chips);
+        wrap.appendChild(det);
+      }
+      // 6) 指认：三行假设，只露「拼图 x/y」与引擎首条拒绝原因；按钮闸=canAccuse。
+      var ded = el('div', 'deduction');
+      ded.appendChild(el('h3', 'deduction-title', '指认'));
+      hyps.forEach(function (h) {
+        var row = el('div', 'hypo-row');
+        var main = el('div', 'hypo-main');
+        main.appendChild(el('p', 'hypo-text', h.text || ''));
+        var needs = h.needs || [], have = 0;
+        needs.forEach(function (cid) { if (caseClueOwned(cid)) have++; });
+        main.appendChild(el('span', 'hypo-needs', '拼图 ' + have + '/' + needs.length));
+        row.appendChild(main);
+        var gate = (G.case && G.case.canAccuse) ? G.case.canAccuse(state, h.id)
+          : { ok: false, reasons: ['案件资料未装载'] };
+        var b = btn('hypo-accuse', '指认', function () { accuseFromBoard(h.id); });
+        b.disabled = !gate.ok;
+        b.setAttribute('data-hypo', h.id);
+        row.appendChild(b);
+        if (!gate.ok && gate.reasons && gate.reasons.length)
+          row.appendChild(el('p', 'hypo-reason', gate.reasons[0]));
+        if (caseWrong && caseWrong.hid === h.id)
+          row.appendChild(el('p', 'hypo-result', caseWrong.text));
+        ded.appendChild(row);
+      });
+      wrap.appendChild(ded);
+      // 7) 指认成立 → 揭晓条 + 收束三选一；收束后转只读复盘。
+      if (prog.hit) {
+        var hitH = caseHypoById(prog.hit);
+        var hit = el('div', 'case-hit');
+        hit.setAttribute('role', 'status');
+        hit.appendChild(el('p', 'case-hit-title', '指认成立'));
+        if (hitH) hit.appendChild(el('p', 'case-hit-line', hitH.text || ''));
+        wrap.appendChild(hit);
+        var vs = el('div', 'verdict');
+        vs.appendChild(el('h3', 'verdict-title', '收束'));
+        verdicts.forEach(function (v) {
+          var vb = btn('verdict-row' + (prog.verdict === v.id ? ' chosen' : ''),
+            v.text || v.id, function () {
+              if (!G.case || !G.case.verdict) return;
+              var r = G.case.verdict(state, v.id);
+              if (r && r.ok) render();
+            });
+          vb.disabled = !!prog.verdict;
+          vb.setAttribute('data-verdict', v.id);
+          vs.appendChild(vb);
+        });
+        wrap.appendChild(vs);
+        if (prog.verdict) wrap.appendChild(caseRecap(prog, chapters, verdicts));
+      }
+      if (!cd) wrap.appendChild(el('p', 'case-empty', '案件资料未装载'));
+      return wrap;
     }
     // 学业页（只读成绩单）：表头四统计（按学分加权 GPA / 已修学分 / 挂科数 / 出勤合计）+
     // 每门一行（课名/学分/分数/GPA/复习%/出勤/挂科徽章）+ 口径说明。退课留痕行
@@ -1548,6 +1898,7 @@
       skipHeld = false; autoOn = false; stopPacer(); stopAutoTimer();
       devEntries.length = 0;
       clear(boxChoices);
+      resetCaseUi();   // W3：读档基线复位——装载既成线索不弹 toast、角标归零
       phase = state.ended ? 'ended' : 'plan';
       // D2 修复环（审查重要-2）：读档后相别可能与首挂补位时的不同——从未看过引导的老档
       // 玩家走「继续存档」时，首挂以裸局 enroll 相为准写了步 1，入 plan 后永久潜伏不 done。
@@ -1707,6 +2058,8 @@
 
     function render() {
       devWarns.length = 0;
+      syncCaseFeed();       // W3：线索到账差分（角标/ toast），纯呈现零写 state
+      renderClueToast();    // 无 setTimeout 面此处挂一轮、下一轮 render 自清
       renderStatus(); renderTiers(); renderStatuses(); renderSettings(); renderTheme();
       renderKfHint();   // P3k-T6 快进/自动提示条挂/摘（排在 enroll 早退分支之前 ⇒ 各相一致）
       renderTimetable();   // V2 独立课表浮层（tableOpen 关或 enroll 相即自隐，零布局位移）
