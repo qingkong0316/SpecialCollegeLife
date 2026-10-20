@@ -24,8 +24,13 @@
   <script src="../data/events/social.js"></script>
   <script src="../data/events/main.js"></script>
   <script src="../data/events/ambient.js"></script>
+  <!-- W4 案件内容：data/events/case.js 进事件池（when.flags.case_started 的写方由
+       data/case.js 的 start 提供，checker 只读 world.caseData，壳零逻辑）。 -->
+  <script src="../data/events/case.js"></script>
   <!-- P3c 人物建档：data/npcs.js 进 world 引用面（出没表两条判定在 js/checker.js，壳零逻辑）。 -->
   <script src="../data/npcs.js"></script>
+  <!-- W1 剧本杀案件表：world.caseData 进 checker 两码（bad-case-ref/bad-case-shape）。 -->
+  <script src="../data/case.js"></script>
   <!-- P3a world 引用面对账：endings 数据与 DIM_KEYS 单源（js/endings.js）在壳侧装载，
        判定仍在 checker——壳零逻辑。 -->
   <script src="../data/endings.js"></script>
@@ -69,7 +74,7 @@
     var pool = Game.events.pool();
     var world = { locations: locs, activities: acts, events: pool,
                   courses: Game.data.courses, endings: Game.data.endings,
-                  npcs: Game.data.npcs };
+                  npcs: Game.data.npcs, caseData: Game.data.caseData };
     var errs = Game.checker.checkAll(pool, world);
     errs.warnings.forEach(function (wn) {
       out.appendChild(el('warn', 'warning ' + wn.code + ': ' + wn.id + ' — ' + wn.msg));

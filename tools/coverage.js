@@ -15,7 +15,8 @@ const H = require('../tests/harness');
 // 装载链=index.html 的 data+引擎前缀（去 ui/main/save/tutorial/dialogue/scenes：本工具不渲染不落盘）
 const FILES = [
   'data/config.js', 'data/courses.js', 'data/locations.js', 'data/activities.js', 'data/npcs.js',
-  'data/events/scripted.js', 'data/events/social.js', 'data/events/main.js', 'data/events/ambient.js',
+  'data/case.js', 'data/events/scripted.js', 'data/events/social.js', 'data/events/main.js',
+  'data/events/ambient.js', 'data/events/case.js',
   'js/state.js', 'js/rng.js', 'js/clock.js', 'js/content.js', 'js/schedule.js', 'js/map.js',
   'js/economy.js', 'js/fatigue.js', 'js/activities.js', 'js/exams.js',
   'js/rules.js', 'js/effects.js', 'js/events.js'
@@ -34,8 +35,8 @@ function bareFlag(k) { return k.charAt(0) === '!' ? k.slice(1) : k; }
 //   keyevt_<npcId>_<stage>  ← js/social.js:40 读（命名空间闸）
 //   broke_promise_<npc>     ← js/appointments.js:83 写（§10.4 摩擦挂钩位）
 const ENGINE_FLAG_PREFIXES = ['keyevt_', 'broke_promise_'];
-// pickFor 触及的 layer 全集（js/events.js firstTier(['main','scripted']) / ['npc'] / ambientPick）
-const LIVE_LAYERS = ['main', 'scripted', 'npc', 'ambient'];
+// pickFor 触及的 layer 全集（js/events.js firstTier(['main','scripted']) / ['case'] / ['npc'] / ambientPick）
+const LIVE_LAYERS = ['main', 'scripted', 'case', 'npc', 'ambient'];
 
 // flag 字面量写入集：事件 effects 的 flag/setFlag（与 js/checker.js:72-80 同口径）
 function flagWritersOf(list) {
@@ -55,9 +56,28 @@ function npcWritesOf(list) {
   })));
   return ids;
 }
-function flagWritable(k, writers) {
+function flagWritable(k, writers, extra) {
   if (ENGINE_FLAG_PREFIXES.some(p => k.indexOf(p) === 0)) return true;
+  if (extra && extra.has(k)) return true;         // 引擎显式写面（如 caseData.start.flag）
   return (writers[k] || []).length > 0;
+}
+// 案件线索发放面（W4）：start + eventsCase effects.addClue；返回每条线索的发放源，
+// 用于「未发放线索 / 重复发放」报告与退出码。数据表缺席（旧用法）⇒ 空面零误报。
+function caseCoverageOf(G) {
+  const cd = G.data && G.data.caseData;
+  const clues = cd && Array.isArray(cd.clues) ? cd.clues : [];
+  const sources = {};
+  function add(id, src) {
+    if (typeof id !== 'string' || !id) return;
+    (sources[id] = sources[id] || []).push(src);
+  }
+  if (cd && cd.start) add(cd.start.clue, 'start');
+  (G.data.eventsCase || []).forEach(ev => (ev.choices || []).forEach(ch =>
+    (ch.effects || []).forEach(a => { if (a.addClue) add(a.addClue, ev.id); })));
+  const missing = clues.map(c => c.id).filter(id => !sources[id]);
+  const multi = Object.keys(sources).filter(id => sources[id].length > 1);
+  const released = clues.map(c => c.id).filter(id => sources[id]).length;
+  return { total: clues.length, released, missing, multi, sources };
 }
 
 // ── 引擎接线扫描（源码正则面，非事件面）：数据侧条件依赖的推进面在生产代码里有没有调用点 ──
@@ -97,6 +117,12 @@ function analyze(c) {
   // 伪 state：走 state.js 单源取初值形状（rules.evalWhen 需 resources/attrs/flags/prep/npcRelations
   // 齐面），与 js/checker.js pseudoState 同定位，但不复制字段表。
   const base = G.state.createInitialState(1);
+  // 引擎显式写面：案件启动旗标由 js/case.js start() 写（不是事件 effect），
+  // 静态对账必须视作可写，否则全部 case 事件会被误判 flag-never-written。
+  const engineFlags = new Set();
+  if (G.data.caseData && G.data.caseData.start && G.data.caseData.start.flag)
+    engineFlags.add(G.data.caseData.start.flag);
+  const caseCoverage = caseCoverageOf(G);
 
   function hardCodes(ev, writers) {
     const out = [];
@@ -130,7 +156,7 @@ function analyze(c) {
         out.push('unknown-when-field:' + r.slice('unknown field '.length));
     });
     Object.keys(w.flags || {}).forEach(k => {
-      if (!flagWritable(bareFlag(k), writers)) out.push('flag-never-written:' + bareFlag(k));
+      if (!flagWritable(bareFlag(k), writers, engineFlags)) out.push('flag-never-written:' + bareFlag(k));
     });
     Object.keys(w.npc || {}).forEach(id => {
       if (!npcIds.has(id) && !npcWritten.has(id)) out.push('unknown-npc:' + id);
@@ -197,7 +223,7 @@ function analyze(c) {
     if (deadMap.has(ev.id)) return;
     (ev.choices || []).forEach((ch, i) => {
       Object.keys(((ch.when || {}).flags) || {}).forEach(k => {
-        if (!flagWritable(bareFlag(k), allWriters))
+        if (!flagWritable(bareFlag(k), allWriters, engineFlags))
           soft.push({ id: ev.id, code: 'choice-flag-never-written',
                       msg: 'choice[' + i + '].when.flags:' + bareFlag(k) + ' 全仓无写方 ⇒ 该选项永不可点' });
       });
@@ -263,14 +289,17 @@ function analyze(c) {
   return {
     totals: {
       pool: pool.length,
-      buckets: ['scripted', 'eventsMain', 'ambient', 'eventsSocial']
+      buckets: ['scripted', 'eventsMain', 'ambient', 'eventsSocial', 'eventsCase']
         .reduce((o, b) => { o[b] = (G.data[b] || []).length; return o; }, {}),
       layerDist, locations: G.data.locations.length, slots: SLOTS, weeks: WEEKS,
       dead: deadMap.size, soft: soft.length,
       flagWrites: Object.keys(allWriters).length, flagReads: flagReads.size,
       matrixCells: Object.keys(matrix).length,
-      reachableEmptyCells: reachableEmpty.length
+      reachableEmptyCells: reachableEmpty.length,
+      caseClues: caseCoverage.total, unreleasedClues: caseCoverage.missing.length,
+      duplicateClueSources: caseCoverage.multi.length
     },
+    caseCoverage,
     dead: [...deadMap.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1)
       .map(([id, codes]) => ({ id, codes, layer: (pool.filter(e => e.id === id)[0] || {}).layer })),
     soft: soft.sort((a, b) => a.id < b.id ? -1 : 1),
@@ -292,9 +321,15 @@ function report(r) {
   L.push('内容覆盖率扫描（tools/coverage.js · 静态只读 · 判定源=引擎真闸）');
   L.push('池 ' + t.pool + ' 条 = scripted ' + t.buckets.scripted + ' / eventsMain ' +
          t.buckets.eventsMain + ' / ambient ' + t.buckets.ambient + ' / eventsSocial ' +
-         t.buckets.eventsSocial);
+         t.buckets.eventsSocial + ' / eventsCase ' + t.buckets.eventsCase);
   L.push('层分布：' + Object.keys(t.layerDist).sort().map(k => k + '=' + t.layerDist[k]).join('  '));
   L.push('flag 面：写入 ' + t.flagWrites + ' 键 · 读取 ' + t.flagReads + ' 键');
+  L.push('未发放线索: ' + t.unreleasedClues + (r.caseCoverage.missing.length
+    ? '（' + r.caseCoverage.missing.join(', ') + '）'
+    : '（案件表 ' + t.caseClues + ' 条，start+eventsCase 全覆盖）'));
+  if (t.duplicateClueSources)
+    L.push('重复发放线索: ' + t.duplicateClueSources + '（' +
+           r.caseCoverage.multi.join(', ') + '）');
   L.push('地点 ' + t.locations + ' × 段 [' + t.slots.join(',') + '] · 周 1-' + t.weeks +
          ' · 格 ' + t.matrixCells + '（可达空格 ' + t.reachableEmptyCells + '）');
   L.push('');
@@ -357,7 +392,8 @@ function main() {
   } else {
     process.stdout.write(report(r) + '\n');
   }
-  process.exitCode = r.dead.length ? 2 : 0;   // 有死事件=2；不接测试，仅供人工/CI 单独取
+  process.exitCode = (r.dead.length || r.caseCoverage.missing.length) ? 2 : 0;
+  // 有死事件 / 有未发放案件线索 = 2（后者让「内容写全了没有」成为 CI 可断言的退出码）。
 }
 
 if (require.main === module) main();

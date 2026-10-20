@@ -85,6 +85,12 @@
           });
         });
       });
+      // W4 案件启动旗标不是事件 effect 写的，而是 js/case.js start()（玩家点「查看匿名帖」）
+      // 写的引擎动作——静态面在事件池里找不到写方，会把全部案件事件的 when.flags.case_started
+      // 误报成 missing-flag-ref。此处把 caseData.start.flag 当作等价的已声明写方（仅当
+      // world.caseData 在场；缺席走 P3a 在场制跳过，旧 vm 清单零破坏）。
+      var caseStart = world && world.caseData && world.caseData.start;
+      if (caseStart && typeof caseStart.flag === 'string') flagDefs[caseStart.flag] = 1;
       // 终审 I-1 修复波：flag 引用扫描从 ev.when 扩到 ch.when——两面同一闸、同一
       // code（missing-flag-ref），调用面加宽、判定逻辑零重写。
       function scanFlagRefs(flagMap, label, push) {

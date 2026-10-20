@@ -73,9 +73,12 @@
       // 本桶内 layer:'ambient' 的通用条目只经 ambientPick、layer:'npc' 的个人线条目只走
       // npc 层（main/scripted 之后、ambient 之前），故末位并入不抢任何既有事件的段位，
       // 现网抽序逐字节不变（桶缺席时 bucket() 回 []，旧 vm 清单零副作用）。
+      // W4 案件桶（data/events/case.js）同样追加在末位：layer:'case' 只走 pickFor 的
+      // case 层（main/scripted 之后、npc 之前），且全部条目 when.flags.case_started ⇒
+      // 未启动案件的局永远不合格；桶长变化不碰既有事件的身份与数组序，复放逐字节不变。
       // 继承归一（#4）在 concat 之后、任何消费面之前一次完成：桶序与段位语义不变。
       return resolveExtends(bucket('scripted').concat(bucket('eventsMain'), bucket('ambient'),
-                                       bucket('eventsSocial')));
+                                       bucket('eventsSocial'), bucket('eventsCase')));
     }
     function consumed(state, ev) {
       // R-P2-6a 闭环(Task 7,处方 (a) 收敛式):门只认 consumedEvents 成员资格,
@@ -212,6 +215,12 @@
       }
       var top = firstTier(state, slotName, list, ['main', 'scripted']);
       if (top) return mark(top);
+      // W4 案件层：位置在 main/scripted 之后、npc 之前。理由：案件事件全部由
+      // case_started 旗标门控，未开局时它们永远不合格 ⇒ 旧局抽序逐字节不变；一旦开局，
+      // 案件进度优先于个人线闲聊（否则 11 条一次性案件内容可能被 npc 层长期挤掉），
+      // 但绝不抢主线/支线——主线与 scripted 的段位语义一字未动。
+      var cs = firstTier(state, slotName, list, ['case']);
+      if (cs) return mark(cs);
       var npc = firstTier(state, slotName, list, ['npc']);
       if (npc) return mark(npc);
       if (state.weekAmbientCount >= cfg().AMBIENT_WEEK_CAP) return null;
