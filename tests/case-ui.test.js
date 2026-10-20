@@ -155,8 +155,8 @@ test('W3-P3 已获线索：标题/来源/正文/获得时间齐全，已归档 N
   assert.strictEqual(cards(ui).length, dataOf(c).clues.length, '锁定卡也在板（网格几何固定）');
 });
 
-// 4. 章节刻度
-test('W3-P4 章节 stepper：按 chapterOf 点亮，获 3 条后 .on 数 +1、.cur 跟章', () => {
+// 4. 章节刻度（W4：unlockAt 0/4/8）
+test('W3-P4 章节 stepper：按 chapterOf 点亮，获 4 条后 .on 数 +1、.cur 跟章', () => {
   const { c, ui, api } = mountUI();
   openCase(ui);
   const stepsOf = () => byClass(ui, 'chapter-step');
@@ -167,11 +167,11 @@ test('W3-P4 章节 stepper：按 chapterOf 点亮，获 3 条后 .on 数 +1、.c
   assert.strictEqual(firstClass(ui, 'case-chapter')._text, '一条没有署名的帖子');
   press(c, 'Escape');
   assert.ok(gridOf(ui), 'Esc 回宫格');
-  ['cl-post', 'cl-board', 'cl-rumor'].forEach(id =>
+  ['cl-post', 'cl-board', 'cl-rumor', 'cl-key'].forEach(id =>
     assert.strictEqual(c.Game.case.add(api.state, id).ok, true));
   api.render();
   tile(ui, '线索').click();
-  assert.strictEqual(onOf(), 2, '3 条抵达第二章 ⇒ 点亮段 +1');
+  assert.strictEqual(onOf(), 2, '4 条抵达第二章 ⇒ 点亮段 +1');
   assert.strictEqual(firstClass(ui, 'case-chapter')._text, '出勤表上的空格');
   assert.strictEqual(stepsOf().filter(n => /(^|\s)cur(\s|$)/.test(n.className)).length, 1);
 });
@@ -248,7 +248,7 @@ test('W3-P7 指认：不足则 disabled+首条原因；塞满可点，错指认�
 // 8. 指认成立 → 收束 → 复盘
 test('W3-P8 指认成立：.case-hit + 三收束钮；收束落 state/flag 并转只读复盘', () => {
   const seed = mountUI();
-  const { ui, api, state } = mountUI({ clues: allClueIds(seed.c) });
+  const { c, ui, api, state } = mountUI({ clues: allClueIds(seed.c) });
   openCase(ui);
   accuseBtn(hypoRow(ui, '赵一鸣替人答到，也替人背锅')).click();
   assert.strictEqual(state.case.hit, 'h-zhao');
@@ -266,7 +266,8 @@ test('W3-P8 指认成立：.case-hit + 三收束钮；收束落 state/flag 并�
   assert.ok(recap, '复盘出现');
   const rt = textOf(recap);
   ['一条没有署名的帖子', '出勤表上的空格', '走廊里的半句话',
-    '已归档 7 / 7', '私下让他自己停', '证据链闭合'].forEach(t =>
+    '已归档 ' + dataOf(c).clues.length + ' / ' + dataOf(c).clues.length,
+    '私下让他自己停', '证据链闭合'].forEach(t =>
     assert.ok(rt.indexOf(t) >= 0, '复盘缺 ' + t));
   assert.strictEqual(byClass(ui, 'recap-chapter').filter(n =>
     /(^|\s)final(\s|$)/.test(n.className)).length, 1, '终章标记唯一');

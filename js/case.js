@@ -1,8 +1,8 @@
 // js/case.js — 剧本杀案件引擎（data/case.js 的唯一读口）。
 // 铁律面：
 //  1. 零 rng：本模块从不碰 state.rngCounter / G.rng.create；线索到账、指认、收束全是纯查表。
-//  2. 零隐式写：只有 add（内容原子调用）、accuse/verdict（玩家显式动作）写 state；
-//     has/list/chapterOf/canAccuse/progress 全部纯读——呈现层可以每帧调。
+//  2. 零隐式写：只有 start（玩家点「查看匿名帖」）、add（内容原子调用）、accuse/verdict
+//     （玩家显式动作）写 state；has/list/chapterOf/canAccuse/progress 全部纯读——呈现层可以每帧调。
 //  3. 缺席即恒等：data/caseData 未装载（旧 vm 清单）时，add 返回 {ok:false, reason} 而不抛；
 //     查询面退化为空。effects.addClue 只在真的被内容调用时才抛（见 js/effects.js）。
 //  4. 判定数据化：真相假设 = rightFlag 非空（data/case.js 头注的约定）；本文件不写死任何
@@ -89,6 +89,22 @@
       });
       return pick;
     }
+    // start：案件启动入口（W4）。手机线索页「查看匿名帖」按钮调用；置 start.flag 并发放
+    // start.clue（cl-post 的唯一来源）。幂等：flag 已置 ⇒ {ok:true, started:false} 且零写；
+    // 数据缺席/坏 clue ⇒ 软失败不抛。零 rng、零隐式写——唯一写点就是玩家这一次显式点击。
+    function start(state) {
+      var t = table(), st = t && t.start;
+      if (!st || !st.flag || !st.clue)
+        return { ok: false, started: false, reason: 'case start missing' };
+      if (state.flags[st.flag]) return { ok: true, started: false };
+      if (!byId(t.clues, st.clue)) {
+        // 先验 clue 再落 flag：坏数据下不留“已启动但无线索”的半截态。
+        return { ok: false, started: false, reason: 'unknown clue: ' + st.clue };
+      }
+      state.flags[st.flag] = true;
+      add(state, st.clue);
+      return { ok: true, started: true };
+    }
     // canAccuse：纯读闸。已指认（case.hit 非空）即封盘；needs 是必须集齐的具体拼图，
     // min 是总线索数门槛（data 头注口径，不是 needs 长度）。错指认后仍可再试
     // （spec §2.2“仍可再试”），重复扣好感由 accuse 的 asked 记账拦住。
@@ -149,9 +165,12 @@
       return { ok: true };
     }
     // progress：呈现层唯一读口（纯函数）。canAccuse 按数据序输出，UI 决定露几个。
+    // started 读 start.flag（未启动⇒false）；truth/epilogue 属数据，UI 直接读 caseData，
+    // 这里不复制文案，避免呈现面出现第二真理源。
     function progress(state) {
       var t = table(), cs = caseOf(state);
-      var out = { found: foundCount(state), total: t && t.clues ? t.clues.length : 0,
+      var out = { started: !!(t && t.start && state.flags[t.start.flag]),
+                  found: foundCount(state), total: t && t.clues ? t.clues.length : 0,
                   chapter: chapterOf(state), hit: (cs && cs.hit) || '',
                   verdict: (cs && cs.verdict) || '', canAccuse: [] };
       if (t) (t.hypotheses || []).forEach(function (h) {
@@ -159,7 +178,7 @@
       });
       return out;
     }
-    G.case = { add: add, has: has, list: list, chapterOf: chapterOf,
+    G.case = { start: start, add: add, has: has, list: list, chapterOf: chapterOf,
                canAccuse: canAccuse, accuse: accuse, verdict: verdict, progress: progress };
   }
   root.Game = root.Game || {};

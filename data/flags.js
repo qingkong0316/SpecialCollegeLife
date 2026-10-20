@@ -224,6 +224,20 @@
     F('keyevt_npc_xiaoman_4', 'so-keyevt_npc_xiaoman_4（三个分支同写）', '—（阶段 4 闸读同族）',
       '小满在一起段关键事件已发生'),
 
+    // ── 剧本杀案件（W4：js/case.js 的 start/accuse/verdict + data/events/case.js 门控）──
+    F('case_started', 'js/case.js start（手机线索页「查看匿名帖」按钮，玩家显式动作）',
+      'data/events/case.js 全部 11 条的 when.flags + js/case.js progress.started',
+      '案件已启动：匿名帖已看、cl-post 已归档；未启动的局案件内容永远不合格'),
+    F('case_hit_zhao', 'js/case.js accuse（h-zhao 的 rightFlag 非空＝真相）',
+      '—（复盘/结局文案差分预留；引擎不据此改结局判定）',
+      '指认成立：赵一鸣替人答到也替人背锅'),
+    F('case_open', 'js/case.js verdict（v-open 收束）', '—（复盘 epilogue 走数据表；结局差分预留）',
+      '收束：把证据交给校刊公开'),
+    F('case_quiet', 'js/case.js verdict（v-quiet 收束）', '—（复盘 epilogue 走数据表；结局差分预留）',
+      '收束：私下让赵一鸣自己停手'),
+    F('case_drop', 'js/case.js verdict（v-drop 收束）', '—（复盘 epilogue 走数据表；结局差分预留）',
+      '收束：不追了，把这件事留在那学期'),
+
     // ── 引擎侧异质键 ───────────────────────────────────────────────────────────────
     F('ui', 'js/ui.js:66（建档）/:687（读档兜底）', 'js/ui.js:154/156/741（打字速度循环）',
       '唯一非布尔痕迹键：值是 {speed} 设置对象，随档序列化，P5 写方校验须按值形分支')

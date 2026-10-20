@@ -76,6 +76,7 @@ test('case: 新局 case 空、progress 与数据面同口径、查询面纯读�
   const s = G.state.createInitialState(11);
   assert.strictEqual(JSON.stringify(s.case), JSON.stringify(EMPTY_CASE));
   const p = G.case.progress(s);
+  assert.strictEqual(p.started, false, '新局未启动案件');
   assert.strictEqual(p.found, 0);
   assert.strictEqual(p.total, cd.clues.length);
   assert.strictEqual(p.chapter, cd.chapters[0].id, '新局须落首章（unlockAt:0）');
@@ -89,11 +90,11 @@ test('case: 新局 case 空、progress 与数据面同口径、查询面纯读�
   assert.strictEqual(s.rngCounter, 0);
 });
 
-test('case: 骨架 3 章 / 6–8 线索 / 3 假设 / 3 收束，needs·links·chapter 全可解析', () => {
+test('case: 骨架 3 章 / 12 线索 / 3 假设 / 3 收束，needs·links·chapter 全可解析', () => {
   const c = loadFull(); const cd = c.Game.data.caseData;
   assert.strictEqual(cd.id, 'case-attendance');
   assert.strictEqual(cd.chapters.length, 3);
-  assert.ok(cd.clues.length >= 6 && cd.clues.length <= 8, 'W1 骨架 6–8 条，实得 ' + cd.clues.length);
+  assert.strictEqual(cd.clues.length, 12, 'W4 起 12 条（4/4/4）');
   assert.strictEqual(cd.hypotheses.length, 3);
   assert.strictEqual(cd.verdicts.length, 3);
   const chapterIds = {}, clueIds = {}, npcIds = {}, locIds = {};
@@ -163,7 +164,7 @@ test('case: 数据表缺席时 add/accuse/verdict/progress 全部软失败不抛
   assert.strictEqual(G.case.accuse(s, 'h-zhao').ok, false);
   assert.strictEqual(G.case.verdict(s, 'v-open').ok, false);
   assert.deepStrictEqual(J(G.case.progress(s)),
-    { found: 0, total: 0, chapter: '', hit: '', verdict: '', canAccuse: [] });
+    { started: false, found: 0, total: 0, chapter: '', hit: '', verdict: '', canAccuse: [] });
 });
 
 // ============================ 3. 章节 / 指认闸 ============================
