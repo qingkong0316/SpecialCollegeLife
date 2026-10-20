@@ -394,4 +394,39 @@ test('W4-C15 晚启动不软锁：所有案件事件周窗尾部 ≥17，第 12 
   });
 });
 
+// ── 16. 整局可达性（策略模拟）：不是「结构上合格」，而是真的走一遍能拿全。
+// 策略：每段站到「当前可发的案件事件」的某个地点，抽到事件就选第一个可用选项；
+// 其余交给 main.step 推时钟。若案件层被主线/支线饿死，或事件窗互斥，这里会拿不满。
+test('W4-C16 整局可达性：按案件地点行走的策略能在第 18 周前集齐 12 条线索', () => {
+  const c = loadFull();
+  const G = c.Game;
+  const s = G.state.createInitialState(2026);
+  s.enrolled = true; s.courses = ['math'];
+  G.case.start(s);
+  const slotName = () => G.clock.slotName(s);
+  let guard = 0;
+  while (!s.ended && s.week <= 18 && guard < 600) {
+    const pool = G.events.pool();
+    let moved = false;
+    for (const ev of pool) {
+      if (ev.layer !== 'case' || s.consumedEvents.indexOf(ev.id) >= 0) continue;
+      const locs = ev.when && ev.when.location ? ev.when.location : null;
+      if (!locs) continue;
+      for (const loc of locs) {
+        s.location = loc;
+        if (G.rules.evalWhen(ev.when, s, slotName()).ok) { moved = true; break; }
+      }
+      if (moved) break;
+    }
+    const ev = G.scenes.pick(s, slotName());
+    if (ev && ev.choices && ev.choices.length)
+      G.scenes.applyChoice(s, ev, G.scenes.firstChoiceIndex(s, ev, slotName()));
+    G.main.step(s);
+    guard += 1;
+  }
+  const p = G.case.progress(s);
+  assert.strictEqual(p.found, p.total, '整局策略必须能拿全 12 条线索（不能只靠结构钉子）');
+  assert.ok(p.canAccuse.length > 0, '拿全后至少一个假设可指认');
+});
+
 module.exports = { cases };
