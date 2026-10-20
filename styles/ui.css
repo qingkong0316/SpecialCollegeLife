@@ -654,7 +654,7 @@ button.phone-back { flex: none; min-width: 44px; min-height: 44px; padding: 8px 
   color: var(--fg); font-size: .82rem; text-align: center; }
 button.phone-back:hover:where(:not(:disabled)) { background: var(--panel-2); border-color: var(--accent); }
 
-/* App 宫格：4 列 × 2 行位（W2 四入口 + W3「线索」共五个，空位留给后续波次）；
+/* App 宫格：4 列网格（W6 十入口 ⇒ 4+4+2；空位留给后续波次）；
    瓦片 ≥44px 触控、键盘可达 */
 .phone-home { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); }
 button.app-tile { min-height: 72px; min-width: 44px; display: flex; align-items: center;
@@ -924,4 +924,90 @@ button.case-start { width: 100%; min-height: 44px; border: none; border-radius: 
 @media (prefers-reduced-motion: reduce) {
   .rel-card, .ending-card, .app-dot { animation: none; }
   .rel-bar, .dim-bar { transition: none; }
+}
+
+/* ---- W6 账本 / 帮助 + 剩余动效（spec §3 窗口 #5/#7 + §4 动效 9）----
+   只吃既有 token：零新色值、零 backdrop-filter；关键帧只动 opacity/transform；
+   reduced-motion 一律直接显示（ghost 过渡关闭、逐行/滑入动画关闭）。
+   关系卡/图鉴卡的 stagger 是逐卡 inline animation-delay（同宫格瓦片形制），
+   动画本体仍走既有 rel-card-in（只动 transform/opacity）。 */
+.ledger-page, .help-page { display: flex; flex-direction: column; gap: var(--sp-3); }
+.ledger-head, .help-head { display: flex; flex-direction: column; gap: 2px; }
+.ledger-title, .help-title { margin: 0; font-size: .96rem; color: var(--fg); }
+.ledger-sub, .help-hint { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); }
+.ledger-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--sp-2); }
+.ledger-stat { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px;
+  border-radius: var(--r-md); background: var(--panel); border: 1px solid var(--off); }
+.ledger-stat-label { font-size: .72rem; letter-spacing: .04em; color: var(--muted); }
+.ledger-stat-num { font-size: 1.02rem; font-weight: 700; color: var(--fg);
+  font-variant-numeric: tabular-nums; }
+.ledger-warn { margin: 0; padding: 7px 10px; border-radius: var(--r-sm);
+  background: var(--panel-2); color: var(--stress); font-size: var(--fs-xs); line-height: 1.5; }
+.ledger-flows { display: flex; flex-direction: column; gap: 6px; padding: var(--sp-3);
+  border-radius: var(--r-md); background: var(--panel); border: 1px solid var(--off); }
+.ledger-flow { display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--sp-2); font-size: var(--fs-sm); }
+.ledger-flow-label { color: var(--muted); }
+.ledger-flow-num { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ledger-pos { color: var(--energy); }
+.ledger-neg { color: var(--stress); }
+.ledger-zero { color: var(--muted); }
+.ledger-class-note { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+.ledger-list-title { margin: 0; font-size: .84rem; color: var(--fg); }
+.ledger-list { display: flex; flex-direction: column; gap: 4px; }
+.ledger-row { display: grid; grid-template-columns: 1fr auto auto; gap: 2px 8px;
+  align-items: baseline; min-height: 44px; padding: 7px 9px; border-radius: var(--r-sm);
+  background: var(--panel); border: 1px solid var(--off); font-size: var(--fs-xs); }
+.ledger-when { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ledger-name { color: var(--fg); font-weight: 700; }
+.ledger-delta { justify-self: end; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ledger-empty { margin: 12px 0; text-align: center; font-size: var(--fs-sm); color: var(--muted); }
+
+.help-section { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3);
+  border-radius: var(--r-md); background: var(--panel); border: 1px solid var(--off); }
+.help-sec-title { margin: 0; font-size: .9rem; color: var(--fg); }
+.help-line { margin: 0; font-size: var(--fs-xs); line-height: 1.6; color: var(--muted); }
+.help-status-table { display: flex; flex-direction: column; }
+.help-status-head, .help-status-row { display: grid;
+  grid-template-columns: 1.1fr .55fr .75fr 1.4fr; gap: 6px; align-items: start;
+  font-size: var(--fs-xs); }
+.help-status-head { padding-bottom: 4px; border-bottom: 1px solid var(--off);
+  color: var(--muted); font-weight: 700; }
+.help-status-row { padding: 6px 0; border-bottom: 1px solid var(--off); }
+.help-status-row:last-child { border-bottom: none; }
+.help-status-name { font-weight: 700; color: var(--fg); }
+.help-status-kind { font-weight: 700; }
+.help-status-kind.buff { color: var(--energy); }
+.help-status-kind.debuff { color: var(--stress); }
+.help-status-dur { color: var(--muted); font-variant-numeric: tabular-nums; }
+.help-status-mods { color: var(--fg); line-height: 1.5; }
+.help-keys, .help-nav { margin: 0; padding: 0; list-style: none;
+  display: flex; flex-direction: column; gap: 6px; }
+.help-key, .help-nav-item { display: flex; flex-direction: column; gap: 1px;
+  font-size: var(--fs-xs); }
+.help-key-name, .help-nav-name { font-weight: 700; color: var(--fg); }
+.help-key-desc, .help-nav-desc { color: var(--muted); line-height: 1.5; }
+
+/* 立绘表情交叉淡入：ghost 与 .scene-portrait 同锚点同尺寸，压在新图之上淡出旧帧；
+   pointer-events:none 绝不吃台词/选项点击。 */
+.scene-portrait-ghost { position: absolute; right: 10px; bottom: 0; z-index: 2;
+  max-height: 82%; max-width: 38%; object-fit: contain;
+  border-radius: 14px 14px 0 0; pointer-events: none;
+  opacity: 0; transition: opacity 220ms var(--ease-cubic); }
+.scene-portrait-ghost.on { opacity: 1; }
+
+/* 结局逐行入场：delay 由 js 内联给（60ms/行，cap 8 档）。 */
+.ending-line { animation: ending-line-in .3s var(--ease-cubic) backwards; }
+@keyframes ending-line-in { from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; } }
+
+/* 线索详情滑入：仅选中变化那一帧挂 .enter，不碰板面几何/连线。 */
+.clue-detail.enter { animation: clue-detail-in .22s var(--ease-cubic); }
+@keyframes clue-detail-in { from { opacity: 0; transform: translateX(10px); }
+  to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-portrait-ghost { transition: none; }
+  .scene-portrait-ghost.on { opacity: 0; }
+  .ending-line, .clue-detail.enter { animation: none; }
 }
