@@ -115,3 +115,17 @@
 
 **Tab 裁定（待你可覆）**：目标原文「长按 Ctrl/Tab 快速快进」只实现了 Ctrl。理由：2026-10-16 我就该口径问过你，你选的是「Ctrl 只跳已读、遇未读停」+ 自动播放；而把 Tab 抢成快进会废掉键盘焦点导航（ADV 里选项钮只能靠 Tab 抵达），属无障碍回归。若你更看重原文字面，说一句我就在 scene 相绑 Tab（保留 Shift+Tab  traversing）并补钉。
 **验收基线**：`node tests/run.js` 587 passed / 0 failed；分支 `feature/game-polish-loop` HEAD 见 `git log`；**未 push、未 merge、未开 PR、未碰 main**。
+
+## 2026-10-20 · 剧本杀式信息揭示 × 二级窗口 × 动效波（661 绿）
+用户口径：界面是最大问题——很多二级窗口没有、玩法不可视化；要剧本杀手感、逐步探索获得重要信息；要更多动画；这次出成品。
+- 先调研后施工：`docs/DEEP_RESEARCH_剧本杀式探索与界面可视化.md`（436 行、带出处：Obra Dinn/Her Story/逆转裁判/疑案追声/极乐迪斯科、MDN/WAAPI/Material motion/NN-g）、`docs/superpowers/specs/2026-10-20-剧本杀式信息揭示与界面可视化.md`（口径与六波计划）。
+- **W1 案件引擎**（`c6f6a9e`+`2a18c8a`）：`state.case` + `data/case.js` + `js/case.js`（start/add/list/chapterOf/canAccuse/accuse/verdict/progress，零 rng）+ `effects.addClue` + checker 两码 + sanitize 补基线；15 钉。
+- **W2 手机壳 + 学业页**（`2e1737f`）：`phonePage` 二级窗口外壳 + 学业（GPA/学分/挂科/prep/出勤）；9 钉。
+- **W3 线索墙/推理板**（`1c10ab5`）：线索卡（锁定卡不泄密）、索引几何 SVG 连线、章节刻度、线索详情与关联 chip、指认/收束/复盘、新线索 toast 与角标；12 钉。
+- **W4 案件内容**（`d12f678`…`13e1074`）：12 线索（start + 11 条 `eventsCase`，全部 `case_started` 门控，`layer:'case'` 插在 main/scripted 与 npc 之间）、真相段与三收束 epilogue、checker/coverage 接入；14 钉。
+- **W5 关系/日程/结局图鉴**（`3b26be0`…`f42f710`）：五阶段与友情线标签、只读 intel 出没、相关线索；7×4 周历 + 预约；localStorage 全局结局册 + 本局五维；12 钉。
+- **W6 账本/帮助/动效**（`c32ba69`…`85a52ff`）：收支摘要（明示事件账未入账）、状态卡/技能/键位帮助、立绘表情交叉淡入、结局逐行入场、线索详情滑入、列表 stagger；10 钉。
+- 走查修复：①地点弹窗曾遍历 `npc.schedule` 直接摊开真相（`6208ede` 改为只渲染 intel 信念）；②案件事件窗 [2,6] 会让第 8 周才启动的玩家永久缺章（`88b9fb1` 全部开到 17/18 周 + C15 钉）；③日程页把考试周逐格打「考」28 格（`6e30386` 改周级提示）；④账本时段名/下标两形兼容。
+- 真浏览器（Edge `file://`）实测：手机 10 宫格；学业 GPA/学分/挂科；线索板 12 卡/12 连线/3 指认，正确指认→收束→真相与 epilogue 文本；关系页只显示已打听的出没；日程 28 格、0 个 has-exam、周级「本周是考试周」；账本时段中文；结局册写入 `ucls:gallery`；`.clue-thread` 过渡 `stroke-dashoffset .5s`；`app-tile-in .24s`；**console 消息 0 条**。
+- 验证：`node tests/run.js` **661 passed / 0 failed**；`node tools/coverage.js` 未发放线索 0、死事件 0。
+- 未验/留口：截图面仍 0×0（用户眼验）；案件在真实整局中的发放密度未做策略模拟（结构性可达 + coverage 已证）；配音素材仍等用户投；「复盘时间线」与案件结果对结局文案的差分未做（按调研冲突 #4 不承诺改结局判定）。

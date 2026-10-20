@@ -4,7 +4,7 @@
 结论是：绝大多数情况下你只需要改 `data/` 下的表，不需要动 `js/` 一行代码。
 
 - 运行方式：直接用浏览器打开仓库根目录的 `index.html`（零构建、零依赖、零服务器）。
-- 回归方式：`node tests/run.js`（当前 587 钉全绿）。
+- 回归方式：`node tests/run.js`（当前 661 钉全绿）。
 - 静态查表方式：浏览器打开 `tools/checker.html`（数据体检台），`node tools/coverage.js`（事件可达性覆盖率）。
 - **想抄现成的**：`data/samples/ext-content-sample.js` 是一份**真数据**的扩能范例——2 个示范角色（沈语/周姨）+ 3 个示范大学地点（蔷薇园/天文台/老巷糖水铺），含立绘差分绑定、专属剧情（带选项+逐句演出+配音键）、氛围碎片、4 段抵达旁白。它不在 `index.html` 的装载链里（`tests/sample-content.test.js` 有"不得偷偷上线"钉），但每个形状都被测试并进真引擎跑过 checker + 假 DOM 渲染 + 同种子复放，所以抄它不会抄到烂模板。文件头写了三种用法（抄 / 玩 / 测）。
 
@@ -71,6 +71,7 @@
 | `exams.js` | `Game.exams` | 复习/突击/出分：`prepPct/cramInfo/settleExam/settlePending/failCount` |
 | `effects.js` | `Game.effects` | 效果原子全集（`addResource/addStress/flag/addAttr/addAffection/addScore/queueEvent/revealNpc/endGame/addStatus/cureStatus`）+ `tickStatuses` + **`statusMods(state,key)`** |
 | `skills.js` | `Game.skills` | 技能树缝：`award`（周结算发点）、`mods(state,key)`（已修节点求和，喂三个演算口）、`canTake`/`take`（门槛判定内部走 `rules.evalWhen`，不自造比较符）、`unlockedActions`（解锁行动） |
+| `case.js` | `Game.case` | 剧本杀案件缝：`start`/`add`/`list`/`chapterOf`/`canAccuse`/`accuse`/`verdict`/`progress`（线索与指认全数据驱动，零 rng） |
 | `events.js` | `Game.events` | 事件池 `pool`（4 桶拼接）、分层抽取 `pickFor`、兑现 `onSettle`、主线播种 `seedMainline`、`extends` 深合并 |
 | `scenes.js` | `Game.scenes` | 事件→舞台数据的薄封装、选项 `when` 预筛、`applyChoice` |
 | `dialogue.js` | `Game.dialogue` | 打字机（逐字/标点停顿/整句补全），纯呈现无 rng |
@@ -86,7 +87,7 @@
 | `ui.js` | `Game.ui` | 全部渲染 + 交互（键盘、快进、自动播放、浮层互斥、名牌、睡前手机…） |
 | `checker.js` | `Game.checker` | **dev-only**（不进 `index.html`），静态校验数据表 |
 
-数据装载序（`index.html`，测试清单同口径）：`data/config → courses → locations → locNarration → activities → npcs → skills → tutorial → events/scripted → events/social → events/main → events/ambient → endings`，随后才是全部 `js/`。`data/flags.js` 是 flag 注册表，只被 `tests/flags-registry.test.js` 消费。
+数据装载序（`index.html`，测试清单同口径）：`data/config → courses → locations → locNarration → activities → npcs → case → skills → tutorial → events/scripted → events/social → events/main → events/ambient → events/case → endings`，随后才是全部 `js/`。`data/flags.js` 是 flag 注册表，只被 `tests/flags-registry.test.js` 消费。
 
 ---
 
@@ -202,6 +203,7 @@ root.Game.data.npcAssets = {
 | `revealNpc` | `'npc_x'` | 标记"遇见过的关键人物" |
 | `endGame` | `'reason'` | 中途定局，由同名 `cond.endReason` 结局认领 |
 | `addStatus` / `cureStatus` | `'st_xxx'` | 正/负面即时状态卡（必须在 `config.STATUSES` 注册，未注册即抛） |
+| `addClue` | `'cl-xxx'` | 记一条案件线索（id 须在 `data/case.js` 存在，未注册即抛）；幂等，重复获得不改写首次获得时点 |
 
 写完剧情后的验收动作（按顺序）：`tools/checker.html` 全绿 → `node tools/coverage.js` 看这条线是否可达 → `node tests/run.js`。
 
@@ -307,6 +309,25 @@ st_sprint: { name: '考前冲刺', kind: 'buff', dur: 3, mods: { prepBonus: 10 }
 
 **期望度（`state.expectation`）语义**：每周结算时按本周真实表现漂移（新增挂科 −6/枚、压力仍 >70 −4、学业维有增长 +5），跌破 `EXPECT_MID`/`EXPECT_LOW` 才削减发放周生活费（×0.85 / ×0.6）。基线 60 落中性带 ⇒ 乘子 1.0 ⇒ 默认经济账目与复放不破；可见面在"睡前手机"每日小结（水位 + 折扣 + 一条「家庭群」通知）。口径全文见 `docs/superpowers/specs/2026-10-17-polish-expectation-skillspec.md`。
 
+## 7.5 写案件（剧本杀）内容
+
+案件是独立内容层：`data/case.js` 定义 12 条线索 / 3 章 / 3 假设 / 3 收束 + 真相与收束文案；`data/events/case.js` 是发放线索的事件（`layer:'case'`，全部 `when.flags.case_started === true`）。玩家从手机「线索」页点「查看匿名帖」启动（`G.case.start` 写 `case_started` + 第一线索），之后事件按数组序补拿。
+
+```js
+{ id: 'cl-x', chapter: 'ch1', title: '…', text: '…',
+  source: 'phone|post|loc|npc|record',
+  links: ['npc_lin', 'lib', 'cl-y'], weight: 1 }
+
+{ id: 'h-x', text: '…', needs: ['cl-a','cl-b'], min: 6,
+  wrongCost: { npc: 'npc_lin', aff: -4 }, rightFlag: 'case_hit_x' }  // rightFlag 空 = 红鲱鱼
+```
+
+- `links` 是推理板连线端点（NPC / 地点 / 线索 id 三种）；写错会被 checker 的 `bad-case-ref` 拦下，别指望运行期报错。
+- 每条线索必须**恰有一个**发放源：`start.clue` 或某个 `eventsCase` 的 `{addClue:'cl-x'}`；`node tools/coverage.js` 会报「未发放线索」。
+- 发放事件的周窗尾部必须 ≥17（`case-content.test.js` 的 C15 钉）：手机里的启动按钮任何周都能点，窗太短会软锁。
+- 假设：`needs` 必收集合、`min` 总线索数、`rightFlag` 非空者即真相、`wrongCost` 错指认只扣一次好感；收束写 flag，供图鉴/复盘，不在 `endings.matches` 里改五维判定。
+- 事件层优先序：`queue` → `main/scripted` → `case` → `npc` → `ambient`；未启动案件时案件事件全部不合格 ⇒ 旧复放逐字节不变。
+
 ## 8. 表现层已经有的"手感件"（照现状用，不必重造）
 
 | 需求 | 现成实现 |
@@ -324,6 +345,9 @@ st_sprint: { name: '考前冲刺', kind: 'buff', dur: 3, mods: { prepBonus: 10 }
 | 说话者名牌与配色 | `.scene-name.spk-<id>` |
 | 地点结算卡 / 睡前手机通知流 | ui.js（跨日弹、只读 `history`，零 rng 零写 state） |
 | 技能树浮层（四条可解锁线 × 节点卡） | ui.js `renderSkills` + 设置条「技能」钮（`openOverlay('skill')`），数据在 `data/skills.js`（见 §7） |
+| 手机壳（10 个二级窗口） | ui.js `renderPhoneShell` + `phonePage`（学业/线索/课表/笔记本/技能/关系/日程/结局/账本/帮助），同一把 `openOverlay` 单闸 |
+| 线索墙 / 推理板 | ui.js `renderCasePage`：线索卡、锁定卡不泄密、SVG 连线、章进度、指认/收束/复盘；数据在 `data/case.js` |
+| 关系 / 日程 / 结局图鉴 / 账本 / 帮助 | ui.js 各 `render*Page`；只读 state，零写、零 rng |
 | 浮层互斥（同一时刻只有一个能挡推进） | ui.js `openOverlay` + `isOverlayOpen` |
 | 键盘 `Space/Enter` 推进、`Esc` 关闭 | ui.js `onKey`（`e.repeat` 一律不吃） |
 
@@ -346,6 +370,8 @@ node tools/coverage.js [--json]  # 事件可达性
 | `STATUSES` / 状态接线 | `status.test.js`（骨架）、`status-live.test.js`（生产者与 mods 消费口） |
 | 期望度 / 经济拉扯 | `expectation.test.js`、`economy.test.js`、`main.test.js`（末账）、`personas.test.js` |
 | `data/skills.js` / 技能接线 | `skills.test.js`（点数发放/门槛零写/三消费口/解锁行动/可达性/ES5/装载链）、`ui-smoke.test.js`（第五类浮层入单闸）、`save.test.js`（缺 skills 键的旧档补基线） |
+| `data/case.js` / `data/events/case.js` / 案件接线 | `case.test.js`（引擎）、`case-content.test.js`（12 线索发放/晚启动/复放/工具）、`case-ui.test.js`（板面/指认/收束）、`checker.test.js` |
+| 手机壳 / 二级窗口 | `phone-ui.test.js`、`phone-windows.test.js`、`phone-ledger-help.test.js`、`ui-smoke.test.js`（单闸） |
 | `js/save.js` / 版本 | `save.test.js` |
 | 呈现与交互 | `ui-smoke.test.js`、`ui-main-inject.test.js`、`audio.test.js`、`styles.test.js` |
 | 逐句演出表（`cams`/`voices`） | `stage-cue.test.js`（含缓动钉、读档排干钉、默认中性钉）、`checker.test.js` + `sample-content.test.js`（两码红样钉） |
@@ -359,6 +385,7 @@ node tools/coverage.js [--json]  # 事件可达性
 1. `node tests/run.js` 全绿（**基线只增不减**）。
 2. 复放不破：同一 seed 两次整局 `JSON.stringify(state)` 相同（`tests/expectation.test.js`、`status-live.test.js`、`main.test.js` 各有钉）。新逻辑若碰了 rng，必须走四个合法入口之一。
 3. 数据表：`tools/checker.html` 无 error；新增 flag 已进 `data/flags.js`。
-4. 样式：`@keyframes` 只动 `transform/opacity/color`；`url()` 必须是仓库相对且落 `assets/img/`；顶层 `z-index` 用 `var(--z-*)`；毛玻璃只在 `@media (hover:hover)` 里；新色必须过 AA。
+4. 案件：`node tools/coverage.js` 的「未发放线索」必须为 0；案件事件必须 `case_started` 门控且周窗尾部 ≥17；`node tests/run.js` 里 `case-content` 的晚启动钉不得红。
+5. 样式：`@keyframes` 只动 `transform/opacity/color`；`url()` 必须是仓库相对且落 `assets/img/`；顶层 `z-index` 用 `var(--z-*)`；毛玻璃只在 `@media (hover:hover)` 里；新色必须过 AA。
 5. 不许把参考素材（竞品游戏的图/音频/文本/命名）复制进 `assets/` 或 `data/`。
 6. 存档兼容：新字段只加 `createInitialState`，不 bump 版本；语义变更才写 `MIGRATIONS`。
