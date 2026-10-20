@@ -56,6 +56,9 @@
       id: 'npc_zhao', name: '赵一鸣',
       archetype: '室友·同班（友情线，非恋爱向：dormVibe 载体／压力出口／信息差渠道）',
       source: 'academic', romance: false,
+      // W5 关系页阶段译名：友情线不用「暧昧/在一起」措辞（人物设定 §2.2 romance:false）。
+      // 只覆盖呈现文案，阶段数值与阈值仍走 social.STAGE_NAMES / stageThresholds，不动任何判定。
+      stageNames: ['陌生', '认识', '熟络', '自己人', '不用解释'],
       portraits: { neutral: 'portrait-roommate-neutral',
                    happy: 'portrait-roommate-happy',
                    angry: 'portrait-roommate-angry' },

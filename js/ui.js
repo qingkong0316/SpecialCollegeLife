@@ -10,6 +10,15 @@
   // W3 线索来源译名：data/case.js 的 source 是引擎契约键，玩家只看到中文标签。
   var CLUE_SRC_CN = { phone: '手机', post: '校刊后台', loc: '现场记录',
                       npc: '证词', record: '教务记录' };
+  // W5 结局图鉴全局册（跨档收集；与 state/存档零耦合，缺席/抛错一律软失败）。
+  var GALLERY_KEY = 'ucls:gallery';
+  // W5 关系页去向/状态译名（纯呈现；引擎键仍是 clock.SLOTS 与 appointment.status）。
+  var APPT_STATUS_CN = { pending: '待赴约', kept: '已赴约',
+                         broke: '爽约', cancelled: '已取消' };
+  // W5 结局方向提示：只按 cond/require 的键给方向，绝不带阈值数字。
+  var ENDING_DIR_CN = { academic: '学业方向', network: '关系方向',
+                        experience: '探索方向', self: '自我方向',
+                        selfreliance: '自立方向' };
   // P3d：HARDNESS_CN/ROLL_CN 两表随「详见」收纳层一并撤除（硬度/点名不再上面——用户指令信息瘦身）。
   // P3b Task2 选课抽屉分组判据。Fix-Ring R1（裁定不可改）：category 归数据面
   // （data/courses.js 携带 major|lab|free），引擎/内容分离铁律——UI 层不留 id/hardness
@@ -129,9 +138,14 @@
     var settleFlash = null;   // P3d W3：段结算差分浮条（一次性，plan 相渲染即清）
     var settleTitle = null;   // P3j-W2：结算卡标题（如「在图书馆主馆 · 自习」）；null=无标题行
     var phoneRecap = null;    // P3j-W3：日终「睡前手机」结算浮层数据 {week,day,notifs:[{app,title,body,time}],summary}；null=关
-    // W2 手机壳页路由：null=收壳 / 'home'=App 宫格 / 'study'=学业二级页 / 'case'=线索墙。
+    // W2 手机壳页路由：null=收壳 / 'home'=App 宫格 / 'study'=学业二级页 / 'case'=线索墙 /
+    // 'relations'=人物志 / 'week'=日程手账 / 'gallery'=结局图鉴。
     // 纯呈现态，绝不入 state；recap（跨日睡前结算）优先级高于本变量——两者都空才是整机 off。
     var phonePage = null;
+    // W5 结局红点（mount 闭包，绝不入档）：galleryUnreadId=本次 mount 新记入册的结局；
+    // lastEndingId=上次打开图鉴时的本局结局。二者不等才在宫格点红点。
+    var galleryUnreadId = '';
+    var lastEndingId = state.endingId || '';
     // W3 线索墙呈现态（全部 mount 闭包，零写 state、零 rng）：
     //   caseClueId   当前选中的线索（详情/高亮/关联卡的唯一来源）
     //   caseUnread   自上次打开线索页以来的新线索数（宫格角标；不入档）
@@ -649,6 +663,7 @@
       if (phonePage === 'case') {         // 打开线索页＝清未读角标、从板面重新开始
         caseUnread = 0; caseClueId = null; caseWrong = null;
       }
+      if (phonePage === 'gallery') lastEndingId = state.endingId || '';   // 打开图鉴＝已读红点
       render();
     }
     function openPhone(page) {
@@ -656,24 +671,45 @@
       openOverlay(null);                  // 先挤掉课表/笔记本/技能/地点弹窗（单闸互斥）
       phonePage = page || 'home';
       if (phonePage === 'case') { caseUnread = 0; caseClueId = null; caseWrong = null; }
+      if (phonePage === 'gallery') lastEndingId = state.endingId || '';
       render();
+    }
+    function phonePageTitle() {
+      if (phonePage === 'home') return '手机';
+      if (phonePage === 'case') return caseTitle();
+      if (phonePage === 'relations') return '人物志';
+      if (phonePage === 'week') return '日程手账';
+      if (phonePage === 'gallery') return '结局图鉴';
+      return '学业';
     }
     function renderPhoneShell() {
       phoneBox.className = 'phone app';
       var scr = el('div', 'phone-screen');
       var home = phonePage === 'home';
-      var isCase = phonePage === 'case';
       var head = el('div', 'phone-head');
-      head.appendChild(btn('phone-back', home ? '关闭' : (isCase ? '回宫格' : '返回'), function () {
+      head.appendChild(btn('phone-back', home ? '关闭' : (phonePage === 'case' ? '回宫格' : '返回'), function () {
         if (home) { phonePage = null; render(); } else navPhone('home');
       }));
-      head.appendChild(el('h2', 'phone-head-title', home ? '手机' : (isCase ? caseTitle() : '学业')));
+      head.appendChild(el('h2', 'phone-head-title', phonePageTitle()));
       scr.appendChild(head);
-      scr.appendChild(home ? renderPhoneHome() : (isCase ? renderCasePage() : renderStudyPage()));
+      var body;
+      if (home) body = renderPhoneHome();
+      else if (phonePage === 'case') body = renderCasePage();
+      else if (phonePage === 'relations') body = renderRelationsPage();
+      else if (phonePage === 'week') body = renderWeekPage();
+      else if (phonePage === 'gallery') body = renderGalleryPage();
+      else body = renderStudyPage();
+      scr.appendChild(body);
       phoneBox.appendChild(scr);
     }
-    // 宫格：五个可用入口（学业/线索/课表/笔记本/技能）。课表/笔记本/技能直接委托既有浮层——
-    // openOverlay(kind) 会顺带收壳，等效「App 打开即全屏浮层」；学业/线索是本壳内的二级页。
+    // 宫格：八个可用入口（学业/线索/课表/笔记本/技能 + W5 关系/日程/结局）。课表/笔记本/技能
+    // 直接委托既有浮层——openOverlay(kind) 会顺带收壳，等效「App 打开即全屏浮层」；
+    // 其余五页是本壳内的二级页。
+    function caseCanAccuseNow() {
+      if (!G.case || !G.case.progress) return false;
+      var prog = G.case.progress(state);
+      return !!(prog.canAccuse && prog.canAccuse.length) && !prog.verdict;
+    }
     function renderPhoneHome() {
       var grid = el('div', 'phone-home');
       [
@@ -681,7 +717,10 @@
         ['线索', function () { navPhone('case'); }],
         ['课表', function () { openOverlay('table'); render(); }],
         ['笔记本', function () { openOverlay('note'); render(); }],
-        ['技能', function () { openOverlay('skill'); render(); }]
+        ['技能', function () { openOverlay('skill'); render(); }],
+        ['关系', function () { navPhone('relations'); }],
+        ['日程', function () { navPhone('week'); }],
+        ['结局', function () { navPhone('gallery'); }]
       ].forEach(function (t, i) {
         var b = btn('app-tile', t[0], t[1]);
         b.style.animationDelay = (i * 30) + 'ms';   // 逐个浮入（关键帧只动 transform/opacity）
@@ -689,6 +728,11 @@
         if (t[0] === '课表' && phase === 'enroll') b.disabled = true;
         if (t[0] === '线索' && caseUnread > 0)
           b.appendChild(el('span', 'app-badge', String(caseUnread)));
+        // W5 红点（纯 mount 闭包）：线索＝可指认且未收束；结局＝本 mount 新记入图鉴的一局。
+        if (t[0] === '线索' && caseCanAccuseNow())
+          b.appendChild(el('span', 'app-dot'));
+        if (t[0] === '结局' && galleryUnreadId && galleryUnreadId !== lastEndingId)
+          b.appendChild(el('span', 'app-dot'));
         grid.appendChild(b);
       });
       return grid;
@@ -1096,6 +1140,345 @@
         wrap.appendChild(row);
       });
       wrap.appendChild(el('p', 'study-hint', '分数与出勤来自教务系统；复习进度按目标课程累计。'));
+      return wrap;
+    }
+
+    // ---- W5 关系 / 日程 / 结局图鉴（三页纯只读；零写 state、零 rng）----
+    // 关系页只读 npcRelations / intel / case.list / flags；出没消息**绝不**读 n.schedule
+    // （出没表是隐藏真相，intel 才是玩家信念面）。日程页只读 schedule.courseAt /
+    // appointments / exams.inWindow；图鉴只读 data.endings + endings.dims，唯一写点是
+    // localStorage 全局册（软失败、幂等，且与 state/存档零接触）。
+    function npcData(id) {
+      var out = null;
+      (G.data.npcs || []).forEach(function (n) { if (n && n.id === id) out = n; });
+      return out;
+    }
+    function npcLabel(id) {
+      var n = npcData(id);
+      return (n && n.name) || NPC_NAME[id] || id;
+    }
+    function locLabel(id) {
+      var out = null;
+      (G.data.locations || []).forEach(function (l) { if (l && l.id === id) out = l; });
+      return out ? (out.name || id) : id;
+    }
+    function shortArchetype(n) {
+      var s = String((n && n.archetype) || '');
+      var cut = s.indexOf('（');
+      return cut > 0 ? s.slice(0, cut) : s;
+    }
+    function stageNamesOf(n) {
+      if (n && n.stageNames) return n.stageNames;
+      return (G.social && G.social.STAGE_NAMES) ||
+        ['陌生', '认识', '熟络', '暧昧', '在一起'];
+    }
+    function relThresholdsOf(n) {
+      if (G.social && G.social.thresholdsFor) return G.social.thresholdsFor(n.id);
+      return n.stageThresholds || cfg.SOCIAL_STAGE_THRESHOLDS_DEFAULT;
+    }
+    // 已知出没：只扫 state.intel（kind=npc_loc、未过期）；按 day/slot 稳定排序。
+    function relWhereOf(id) {
+      var out = [];
+      (state.intel || []).forEach(function (e) {
+        if (!e || e.kind !== 'npc_loc' || e.npc !== id || e.expired) return;
+        out.push({ day: e.day, slot: e.slot, si: G.clock.SLOTS.indexOf(e.slot),
+                   loc: locLabel(e.loc), certainty: e.certainty });
+      });
+      out.sort(function (a, b) { return a.day - b.day || a.si - b.si; });
+      return out;
+    }
+    // canAdvance 的 reason 是引擎中文串（好感 N < 阈值 M / 阶段 N 需个人线关键事件…）。
+    // 本层只换皮不裁决：好感差换成「还差 N」；关键事件闸只说「还差一段没发生」，
+    // 不把 keyevt flag id 或阶段门槛数字甩到玩家脸上。
+    function relGateText(gate) {
+      if (!gate || gate.ok) return '';
+      var r = gate.reason || (gate.reasons && gate.reasons[0]) || '';
+      if (/^已到顶/.test(r)) return '已到顶';
+      var m = /^好感\s+(\d+)\s*<\s*阈值\s*(\d+)/.exec(r);
+      if (m) {
+        var d = Number(m[2]) - Number(m[1]);
+        return '还差一段没发生 · 好感还差 ' + (d > 0 ? d : 0);
+      }
+      return '还差一段没发生';
+    }
+    function renderRelationsPage() {
+      var wrap = el('div', 'rel-page');
+      var head = el('div', 'rel-head');
+      head.appendChild(el('h3', 'rel-title', '人物志'));
+      head.appendChild(el('p', 'rel-hint', '出没消息只来自你亲眼见到或打听来的'));
+      wrap.appendChild(head);
+      var list = el('div', 'rel-list');
+      (G.data.npcs || []).forEach(function (n) {
+        if (!n || !n.id) return;
+        var r = (state.npcRelations || {})[n.id] || null;
+        var met = !!(r && r.met);
+        var card = el('div', 'rel-card' + (met ? '' : ' unmet'));
+        var cardHead = el('div', 'rel-card-head');
+        cardHead.appendChild(el('span', 'rel-name', n.name || n.id));
+        cardHead.appendChild(el('span', 'rel-arch', shortArchetype(n)));
+        card.appendChild(cardHead);
+        if (!met) {
+          // 未见过：不露阶段/好感/出没（连「陌生」也不说，只指路）。
+          card.appendChild(el('p', 'rel-empty', '还没见过 · 去校园里走走'));
+          list.appendChild(card);
+          return;
+        }
+        var stage = r.stage || 0;
+        var names = stageNamesOf(n);
+        var aff = r.affection || 0;
+        var thr = relThresholdsOf(n) || {};
+        var nextThr = thr[stage + 1];
+        var meta = el('div', 'rel-meta');
+        meta.appendChild(el('span', 'rel-stage', names[stage] || '陌生'));
+        meta.appendChild(el('span', 'rel-aff', stage >= 4 ? ('好感 ' + aff + ' · 已到顶')
+          : (typeof nextThr === 'number' ? ('好感 ' + aff + ' / ' + nextThr) : ('好感 ' + aff))));
+        card.appendChild(meta);
+        var track = el('div', 'rel-track');
+        var bar = el('span', 'rel-bar');
+        var pct = stage >= 4 ? 100
+          : (typeof nextThr === 'number' && nextThr > 0
+            ? Math.min(100, Math.round(aff * 100 / nextThr)) : 0);
+        bar.style.width = pct + '%';
+        track.appendChild(bar);
+        card.appendChild(track);
+        var gate = (G.social && G.social.canAdvance) ? G.social.canAdvance(state, n.id) : null;
+        var gateText = relGateText(gate);
+        if (gateText) card.appendChild(el('p', 'rel-gate', gateText));
+        var where = relWhereOf(n.id);
+        if (where.length) {
+          where.forEach(function (w) {
+            card.appendChild(el('p', 'rel-where', dayCn(w.day) + ' · ' +
+              (SLOT_CN[w.slot] || w.slot) + ' · ' + w.loc + ' · ' +
+              (w.certainty === 'confirmed' ? '确定' : '传闻')));
+          });
+        } else {
+          card.appendChild(el('p', 'rel-empty', '还没打听到 TA 的出没'));
+        }
+        var clues = (G.case && G.case.list) ? G.case.list(state).filter(function (cl) {
+          return cl && (cl.links || []).indexOf(n.id) >= 0;
+        }) : [];
+        if (clues.length) {
+          var cbox = el('div', 'rel-clues');
+          cbox.appendChild(el('p', 'rel-sub', '相关线索'));
+          var ul = el('ul', 'rel-clue-list');
+          clues.forEach(function (cl) { ul.appendChild(el('li', 'rel-clue', cl.title || '')); });
+          cbox.appendChild(ul);
+          card.appendChild(cbox);
+        }
+        var evts = [];
+        if (state.flags['keyevt_' + n.id + '_3']) evts.push('3');
+        if (state.flags['keyevt_' + n.id + '_4']) evts.push('4');
+        if (evts.length)
+          card.appendChild(el('p', 'rel-keyevt', '个人线关键事件 ' + evts.join('/') + ' 已发生'));
+        list.appendChild(card);
+      });
+      wrap.appendChild(list);
+      return wrap;
+    }
+
+    function apptSlotIdx(a) {
+      var i = G.clock.SLOTS.indexOf(a.slot);
+      return i < 0 ? 0 : i;
+    }
+    function apptSort(a, b) {
+      return (a.week || 0) - (b.week || 0) || (a.day || 0) - (b.day || 0) ||
+        apptSlotIdx(a) - apptSlotIdx(b);
+    }
+    function apptRow(a) {
+      var row = el('div', 'appt-row');
+      row.appendChild(el('span', 'appt-name', npcLabel(a.npc)));
+      row.appendChild(el('span', 'appt-status', APPT_STATUS_CN[a.status] || a.status));
+      row.appendChild(el('span', 'appt-loc', locLabel(a.loc)));
+      row.appendChild(el('span', 'appt-time', '第' + a.week + '周 ' + dayCn(a.day) + ' ' +
+        (SLOT_CN[a.slot] || a.slot)));
+      return row;
+    }
+    function renderWeekPage() {
+      var wrap = el('div', 'week-page');
+      var head = el('div', 'week-head');
+      head.appendChild(el('h3', 'week-title', '日程手账'));
+      head.appendChild(el('p', 'week-hint', '第' + state.week + '周 · 今天 ' +
+        dayCn(state.day) + ' ' + (SLOT_CN[slotName()] || '')));
+      wrap.appendChild(head);
+      // 考试窗单源：G.exams.inWindow 在场就用它；旧装载面缺席时按 config 同式重算。
+      var exam = (G.exams && G.exams.inWindow) ? G.exams.inWindow(state.week)
+        : (cfg.EXAM_WINDOWS || []).some(function (w) {
+            return state.week >= w[0] && state.week <= w[1];
+          });
+      var grid = el('div', 'week-grid');
+      grid.appendChild(el('span', 'week-corner', ''));
+      G.clock.SLOTS.forEach(function (sl) {
+        grid.appendChild(el('span', 'week-slot-head', SLOT_CN[sl] || sl));
+      });
+      var curIdx = (state.day - 1) * G.clock.SPP + state.slot;
+      for (var day = 1; day <= G.clock.DAYS; day++) {
+        grid.appendChild(el('span', 'week-day-head', dayCn(day)));
+        G.clock.SLOTS.forEach(function (sl, si) {
+          var idx = (day - 1) * G.clock.SPP + si;
+          var co = G.schedule.courseAt(state, day, sl);
+          var ap = null;
+          (state.appointments || []).forEach(function (a) {
+            if (!ap && a.status === 'pending' && a.week === state.week &&
+                a.day === day && a.slot === sl) ap = a;
+          });
+          var cls = 'week-cell' + (co ? ' has-course' : '') + (ap ? ' has-appt' : '') +
+            (exam ? ' has-exam' : '') +
+            (idx === curIdx ? ' now' : (idx < curIdx ? ' past' : ''));
+          var cell = el('div', cls);
+          cell.setAttribute('data-day', String(day));
+          cell.setAttribute('data-slot', sl);
+          if (co) cell.appendChild(el('span', 'week-course', co.name || co.id));
+          if (ap) cell.appendChild(el('span', 'week-appt', npcLabel(ap.npc)));
+          if (exam) cell.appendChild(el('span', 'week-exam', '考'));
+          grid.appendChild(cell);
+        });
+      }
+      wrap.appendChild(grid);
+      var legend = el('div', 'week-legend');
+      legend.appendChild(el('span', 'week-key week-key-course', '课'));
+      legend.appendChild(el('span', 'week-key week-key-appt', '约'));
+      legend.appendChild(el('span', 'week-key week-key-exam', '考'));
+      wrap.appendChild(legend);
+      var all = state.appointments || [];
+      var pending = all.filter(function (a) { return a.status === 'pending'; }).sort(apptSort);
+      var ended = all.filter(function (a) {
+        return a.status === 'kept' || a.status === 'broke' || a.status === 'cancelled';
+      }).sort(apptSort);
+      var secP = el('section', 'week-appts');
+      secP.appendChild(el('h4', 'appt-title', '在途预约'));
+      var listP = el('div', 'appt-list');
+      if (pending.length) pending.forEach(function (a) { listP.appendChild(apptRow(a)); });
+      else listP.appendChild(el('p', 'appt-empty', '还没有在途预约'));
+      secP.appendChild(listP);
+      wrap.appendChild(secP);
+      var secE = el('section', 'week-appts');
+      secE.appendChild(el('h4', 'appt-title', '已结束的预约'));
+      var listE = el('div', 'appt-list');
+      if (ended.length) ended.forEach(function (a) { listE.appendChild(apptRow(a)); });
+      else listE.appendChild(el('p', 'appt-empty', '还没有已结束的预约'));
+      secE.appendChild(listE);
+      wrap.appendChild(secE);
+      return wrap;
+    }
+
+    // 图鉴全局册读取：坏 JSON/无 localStorage 一律返回空册（软失败，绝不抛）。
+    function galleryRead() {
+      var store = root.localStorage;
+      if (!store || !store.getItem) return { seen: {} };
+      var raw;
+      try { raw = store.getItem(GALLERY_KEY); } catch (e) { return { seen: {} }; }
+      if (!raw) return { seen: {} };
+      try {
+        var obj = JSON.parse(raw);
+        if (obj && typeof obj === 'object' && obj.seen && typeof obj.seen === 'object')
+          return { seen: obj.seen };
+      } catch (e) { /* 坏档视同未收集 */ }
+      return { seen: {} };
+    }
+    function endingDataById(id) {
+      var out = null;
+      (G.data.endings || []).forEach(function (ed) { if (ed && ed.id === id) out = ed; });
+      return out;
+    }
+    function endingTitleOf(id) {
+      var ed = endingDataById(id);
+      if (ed && ed.title) return ed.title;
+      if (id === 'ed-nothing' && G.endings && G.endings.builtinFallback)
+        return G.endings.builtinFallback().title;
+      return '结局';
+    }
+    // 当前局结局入册：仅在 endingId 非空且未记录时写一次；写的是 localStorage 全局册，
+    // 与 state/存档零接触。at 不写（重复渲染逐字节幂等）。
+    function recordGalleryEnding() {
+      var id = state.endingId;
+      if (!id) return;
+      var store = root.localStorage;
+      if (!store || !store.getItem || !store.setItem) return;
+      var raw;
+      try { raw = store.getItem(GALLERY_KEY); } catch (e) { return; }   // 隐私模式：软失败
+      var seen = {};
+      if (raw) {
+        try {
+          var obj = JSON.parse(raw);
+          if (obj && typeof obj === 'object' && obj.seen && typeof obj.seen === 'object')
+            seen = obj.seen;
+        } catch (e) { seen = {}; }
+      }
+      if (Object.prototype.hasOwnProperty.call(seen, id)) return;
+      seen[id] = { title: endingTitleOf(id), week: state.week };
+      try { store.setItem(GALLERY_KEY, JSON.stringify({ seen: seen })); }
+      catch (e) { return; }
+      galleryUnreadId = id;
+    }
+    function endingDirHint(ed) {
+      var out = [];
+      var cond = (ed && ed.cond) || {};
+      var req = (ed && ed.require) || {};
+      if (req.minFails !== undefined) out.push('挂科警告');
+      if (cond.endReason) out.push('提前结束');
+      Object.keys(cond).forEach(function (k) {
+        if (k === 'endReason') return;
+        out.push(ENDING_DIR_CN[k] || '其他方向');
+      });
+      return out.length ? out.join(' · ') : '什么都没发生';
+    }
+    function shortLine(s, n) {
+      s = String(s || '');
+      return s.length > n ? s.slice(0, n) + '…' : s;
+    }
+    function renderGalleryPage() {
+      var seen = galleryRead().seen;
+      var wrap = el('div', 'gallery-page');
+      var head = el('div', 'gallery-head');
+      var endings = G.data.endings || [];
+      var got = 0;
+      endings.forEach(function (ed) {
+        if (ed && Object.prototype.hasOwnProperty.call(seen, ed.id)) got += 1;
+      });
+      head.appendChild(el('h3', 'gallery-title', '结局图鉴'));
+      head.appendChild(el('p', 'gallery-hint', '已收集 ' + got + ' / ' + endings.length +
+        ' · 还没走到的结局只给方向'));
+      wrap.appendChild(head);
+      var grid = el('div', 'gallery-grid');
+      endings.forEach(function (ed) {
+        if (!ed || !ed.id) return;
+        var rec = Object.prototype.hasOwnProperty.call(seen, ed.id) ? seen[ed.id] : null;
+        var card = el('div', 'ending-card' + (rec ? '' : ' locked'));
+        if (rec) {
+          card.appendChild(el('h4', 'ending-name', rec.title || ed.title || '结局'));
+          card.appendChild(el('p', 'ending-hint',
+            shortLine((ed.lines || [])[0], 26)));
+          card.appendChild(el('span', 'ending-week', '第' + (rec.week || '?') + '周'));
+        } else {
+          card.appendChild(el('h4', 'ending-name', '？？？'));
+          card.appendChild(el('p', 'ending-hint', endingDirHint(ed)));
+        }
+        grid.appendChild(card);
+      });
+      wrap.appendChild(grid);
+      var run = el('div', 'ending-run card');
+      if (state.ended) {
+        run.appendChild(el('p', 'ending-run-title', '本局：' + endingTitleOf(state.endingId)));
+      } else {
+        run.appendChild(el('p', 'ending-run-title', '本局尚未定局'));
+        if (G.endings && G.endings.dims) {
+          var dims = G.endings.dims(state);
+          var mini = el('div', 'dims-mini');
+          cfg.DIM_KEYS.forEach(function (k) {
+            var row = el('div', 'dim-row');
+            row.appendChild(el('span', 'dim-label', DIM_CN[k] || k));
+            var track = el('div', 'dim-track');
+            var bar = el('span', 'dim-bar');
+            bar.style.width = dims[k] + '%';
+            track.appendChild(bar);
+            row.appendChild(track);
+            row.appendChild(el('span', 'dim-num', dims[k] + '/100'));
+            mini.appendChild(row);
+          });
+          run.appendChild(mini);
+        }
+      }
+      wrap.appendChild(run);
       return wrap;
     }
 
@@ -2088,6 +2471,7 @@
 
     function render() {
       devWarns.length = 0;
+      recordGalleryEnding();   // W5：本局结局入全局图鉴（幂等 localStorage，软失败、零写 state）
       syncCaseFeed();       // W3：线索到账差分（角标/ toast），纯呈现零写 state
       renderClueToast();    // 无 setTimeout 面此处挂一轮、下一轮 render 自清
       renderStatus(); renderTiers(); renderStatuses(); renderSettings(); renderTheme();
