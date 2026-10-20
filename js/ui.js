@@ -809,6 +809,11 @@
       var v = caseFindById(verdicts, prog.verdict);
       box.appendChild(el('p', 'recap-verdict', v ? (v.text || '') : ''));
       box.appendChild(el('p', 'recap-chain', '证据链闭合'));
+      // W4 复盘文案：真相段 + 本次收束的后果。真值全在 data/case.js（引擎不判“哪种收束正确”）；
+      // 旧表缺 truth/epilogue 时逐段跳过（优雅降级，不抛也不留空标签）。
+      var cd = caseDataNow();
+      if (cd && cd.truth) box.appendChild(el('p', 'recap-truth', cd.truth));
+      if (v && v.epilogue) box.appendChild(el('p', 'recap-epilogue', v.epilogue));
       return box;
     }
     // 指认点击：唯一写 state 的入口之一（引擎负责对/错与扣好感只扣一次）；本函数只把
@@ -833,16 +838,34 @@
       var hyps = (cd && cd.hypotheses) || [];
       var verdicts = (cd && cd.verdicts) || [];
       var prog = (G.case && G.case.progress) ? G.case.progress(state)
-        : { found: 0, total: clues.length, chapter: '', hit: '', verdict: '' };
+        : { started: false, found: 0, total: clues.length, chapter: '', hit: '', verdict: '' };
       var owned = {}, ownedMeta = {};
       if (G.case && G.case.list) G.case.list(state).forEach(function (c) {
         owned[c.id] = true; ownedMeta[c.id] = { week: c.week, day: c.day };
       });
       var wrap = el('div', 'case-page');
-      // 1) 案件头：章名 + 已归档 N / M + 章节刻度
+      // 0) W4 未启动空态：章一引子 + 主按钮「查看匿名帖」→ G.case.start（唯一写点=玩家点击）。
+      //    刻意保留下方板面（锁定卡不泄密），W3 的零线索走查契约不变；启动后本块整段消失。
+      if (!prog.started && cd) {
+        var introBox = el('div', 'case-intro');
+        var ch0 = chapters[0];
+        if (ch0 && ch0.intro) introBox.appendChild(el('p', 'case-intro-text', ch0.intro));
+        introBox.appendChild(btn('case-start', '查看匿名帖', function () {
+          if (G.case && G.case.start) G.case.start(state);
+          render();                       // toast/角标差分由 syncCaseFeed 在 render 尾处理
+        }));
+        wrap.appendChild(introBox);
+      }
+      // 1) 案件头：章名（+ W4 时间窗提示）+ 已归档 N / M + 章节刻度
       var head = el('div', 'case-head');
       var meta = el('div', 'case-meta');
-      meta.appendChild(el('span', 'case-chapter', caseChapterName(prog.chapter) || '未分章'));
+      var chLine = el('span', 'case-chapter-line');
+      chLine.appendChild(el('span', 'case-chapter', caseChapterName(prog.chapter) || '未分章'));
+      var curCh = caseFindById(chapters, prog.chapter);
+      if (prog.started && curCh && Array.isArray(curCh.week) && curCh.week.length === 2)
+        chLine.appendChild(el('span', 'case-weeks',
+          '第' + curCh.week[0] + '–' + curCh.week[1] + '周'));
+      meta.appendChild(chLine);
       meta.appendChild(el('span', 'case-progress',
         '已归档 ' + prog.found + ' / ' + prog.total));
       head.appendChild(meta);

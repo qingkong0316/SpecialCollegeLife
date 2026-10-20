@@ -710,7 +710,9 @@ button.app-tile:disabled { opacity: .45; cursor: not-allowed; transform: none; }
   padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md);
   background: var(--panel); border: 1px solid var(--off); }
 .case-meta { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
+.case-chapter-line { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
 .case-chapter { font-size: .84rem; font-weight: 700; color: var(--fg); }
+.case-weeks { font-size: .68rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .case-progress { flex: none; font-size: .74rem; color: var(--muted);
   font-variant-numeric: tabular-nums; }
 .chapter-steps { display: flex; gap: 4px; }
@@ -795,7 +797,16 @@ button.verdict-row.chosen { border-color: var(--gold); font-weight: 700; }
   border: 1px solid var(--gold); font-size: .66rem; }
 .recap-clues, .recap-verdict, .recap-chain { margin: 0; font-size: .78rem; color: var(--fg); }
 .recap-chain { color: var(--energy); font-weight: 700; }
+.recap-truth { margin: 0; font-size: .78rem; line-height: 1.6; color: var(--fg); }
+.recap-epilogue { margin: 0; font-size: .78rem; line-height: 1.6; color: var(--muted); }
 .case-empty { margin: 12px 0; text-align: center; font-size: .86rem; color: var(--muted); }
+
+/* W4 未启动空态：引子 + 主按钮（入口只此一处，点击即 G.case.start）。 */
+.case-intro { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3);
+  background: var(--panel); border: 1px solid var(--off); border-radius: var(--r-md); }
+.case-intro-text { margin: 0; font-size: .82rem; line-height: 1.55; color: var(--muted); }
+button.case-start { width: 100%; min-height: 44px; border: none; border-radius: var(--r-sm);
+  background: var(--accent); color: var(--on-accent); font-weight: 700; }
 
 .clue-toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom));
   z-index: var(--z-toast); max-width: min(340px, 88vw); padding: 10px 16px;
