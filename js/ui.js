@@ -1351,6 +1351,9 @@
         : (cfg.EXAM_WINDOWS || []).some(function (w) {
             return state.week >= w[0] && state.week <= w[1];
           });
+      // 考试窗是「周级」信息，不是每格都有考试：只给周级提示，绝不把 28 格全打上「考」
+      // （逐格打＝玩家以为每节课都考试，且会盖掉课程/预约的读法）。
+      if (exam) head.appendChild(el('p', 'week-exam-hint', '本周是考试周 · 具体考试照常进事件'));
       var grid = el('div', 'week-grid');
       grid.appendChild(el('span', 'week-corner', ''));
       G.clock.SLOTS.forEach(function (sl) {
@@ -1368,14 +1371,12 @@
                 a.day === day && a.slot === sl) ap = a;
           });
           var cls = 'week-cell' + (co ? ' has-course' : '') + (ap ? ' has-appt' : '') +
-            (exam ? ' has-exam' : '') +
             (idx === curIdx ? ' now' : (idx < curIdx ? ' past' : ''));
           var cell = el('div', cls);
           cell.setAttribute('data-day', String(day));
           cell.setAttribute('data-slot', sl);
           if (co) cell.appendChild(el('span', 'week-course', co.name || co.id));
           if (ap) cell.appendChild(el('span', 'week-appt', npcLabel(ap.npc)));
-          if (exam) cell.appendChild(el('span', 'week-exam', '考'));
           grid.appendChild(cell);
         });
       }
@@ -1383,7 +1384,6 @@
       var legend = el('div', 'week-legend');
       legend.appendChild(el('span', 'week-key week-key-course', '课'));
       legend.appendChild(el('span', 'week-key week-key-appt', '约'));
-      legend.appendChild(el('span', 'week-key week-key-exam', '考'));
       wrap.appendChild(legend);
       var all = state.appointments || [];
       var pending = all.filter(function (a) { return a.status === 'pending'; }).sort(apptSort);
@@ -1618,8 +1618,10 @@
       var list = el('div', 'ledger-list');
       rows.slice(-12).forEach(function (r) {
         var row = el('div', 'ledger-row');
+        // history.s 生产面是段名（'morning'）；手搓/旧测试可能给下标 —— 两形都认。
+        var slotKey = (typeof r.h.s === 'number') ? G.clock.SLOTS[r.h.s] : r.h.s;
         row.appendChild(el('span', 'ledger-when',
-          '第' + r.h.w + '周 ' + dayCn(r.h.d) + ' ' + (SLOT_CN[r.h.s] || r.h.s || '')));
+          '第' + r.h.w + '周 ' + dayCn(r.h.d) + ' ' + (SLOT_CN[slotKey] || slotKey || '')));
         row.appendChild(el('span', 'ledger-name', r.name));
         var cls = (r.delta === null || !r.delta) ? 'ledger-zero'
           : (r.delta > 0 ? 'ledger-pos' : 'ledger-neg');

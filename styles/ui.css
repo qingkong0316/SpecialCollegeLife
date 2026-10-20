@@ -864,22 +864,20 @@ button.case-start { width: 100%; min-height: 44px; border: none; border-radius: 
   padding: 4px 5px; border-radius: var(--r-sm); background: var(--panel);
   border: 1px solid var(--off); font-size: .66rem; overflow: hidden; }
 .week-cell.past { background: var(--panel-2); color: var(--muted); }
-.week-cell.past .week-course, .week-cell.past .week-appt, .week-cell.past .week-exam {
-  color: var(--muted); }
+.week-cell.past .week-course, .week-cell.past .week-appt { color: var(--muted); }
 .week-cell.now { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 .week-cell.has-course { border-left: 3px solid var(--accent); }
 .week-cell.has-appt { border-bottom-color: var(--gold); }
-.week-cell.has-exam { background-image: linear-gradient(180deg, var(--panel), var(--panel-2)); }
 .week-course { font-weight: 700; line-height: 1.3; color: var(--fg); }
 .week-appt { font-weight: 700; line-height: 1.3; color: var(--accent); }
-.week-exam { font-weight: 700; line-height: 1.3; color: var(--gold); }
+/* 考试是周级信息：只给一行提示，不逐格染色/打「考」 */
+.week-exam-hint { margin: 0 0 6px; font-size: .74rem; color: var(--gold); }
 .week-legend { display: flex; gap: var(--sp-3); font-size: var(--fs-xs); color: var(--muted); }
 .week-key { display: inline-flex; align-items: center; gap: 4px; }
 .week-key::before { content: ''; width: 8px; height: 8px; border-radius: 2px;
   background: var(--panel-2); border: 1px solid var(--off); }
 .week-key-course::before { background: var(--accent); }
 .week-key-appt::before { background: var(--gold); }
-.week-key-exam::before { background: var(--stress); }
 .week-appts { display: flex; flex-direction: column; gap: var(--sp-2); }
 .appt-title { margin: 0; font-size: .84rem; color: var(--fg); }
 .appt-list { display: flex; flex-direction: column; gap: 6px; }

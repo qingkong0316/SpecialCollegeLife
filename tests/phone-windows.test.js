@@ -214,11 +214,12 @@ test('W5-P6 日程手账：28 格、当前段 .now、课程与本周预约、考
     n.getAttribute('data-slot') === 'midday');
   assert.ok(/(^|\s)has-appt(\s|$)/.test(apptCell.className), '预约格 has-appt');
   assert.ok(textOf(apptCell).indexOf('赵一鸣') >= 0, '预约格显示 NPC 名');
-  assert.strictEqual(cells.filter(n => /(^|\s)has-exam(\s|$)/.test(n.className)).length, 28,
-    '第 8 周在考试窗内，每格带 has-exam');
+  assert.strictEqual(cells.filter(n => /(^|\s)has-exam(\s|$)/.test(n.className)).length, 0,
+    '考试是周级信息，不得给 28 格逐格打「考」（会盖掉课程/预约读法）');
+  assert.ok(textOf(ui).indexOf('本周是考试周') >= 0, '第 8 周须有周级考试提示');
   assert.ok(textOf(byClass(ui, 'week-legend')[0]).indexOf('课') >= 0, '图例含课');
   assert.ok(textOf(byClass(ui, 'week-legend')[0]).indexOf('约') >= 0, '图例含约');
-  assert.ok(textOf(byClass(ui, 'week-legend')[0]).indexOf('考') >= 0, '图例含考');
+  assert.ok(textOf(byClass(ui, 'week-legend')[0]).indexOf('考') < 0, '图例不再有逐格考');
   const pendingNames = byClass(ui, 'appt-row').map(n => byClass(n, 'appt-name')[0]._text);
   assert.deepStrictEqual(pendingNames, ['赵一鸣', '林知遥'], '在途预约按周/日/段排序');
   assert.strictEqual(c.Game.exams.inWindow(8), true, '前置：第 8 周在考试窗');
