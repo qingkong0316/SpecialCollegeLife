@@ -74,6 +74,8 @@
     'sc-002': 'npc_zhao', 'sc-009': 'npc_chen' };
   var DIM_CN = { academic: '学业', network: '关系', experience: '体验',
                  self: '自我', selfreliance: '自立' };
+  // W6 帮助页：状态卡/技能 mods 白名单键 → 玩家可见中文（引擎键契约不变）。
+  var MOD_CN = { energyCap: '精力上限', energy: '过夜恢复', prepBonus: '卷面加成' };
   function mount(state, opts) {
     var doc = root.document;
     if (!doc) return;
@@ -139,8 +141,9 @@
     var settleTitle = null;   // P3j-W2：结算卡标题（如「在图书馆主馆 · 自习」）；null=无标题行
     var phoneRecap = null;    // P3j-W3：日终「睡前手机」结算浮层数据 {week,day,notifs:[{app,title,body,time}],summary}；null=关
     // W2 手机壳页路由：null=收壳 / 'home'=App 宫格 / 'study'=学业二级页 / 'case'=线索墙 /
-    // 'relations'=人物志 / 'week'=日程手账 / 'gallery'=结局图鉴。
-    // 纯呈现态，绝不入 state；recap（跨日睡前结算）优先级高于本变量——两者都空才是整机 off。
+    // 'relations'=人物志 / 'week'=日程手账 / 'gallery'=结局图鉴 / 'ledger'=账本 /
+    // 'help'=帮助（W6 十宫格）。纯呈现态，绝不入 state；recap（跨日睡前结算）优先级高于
+    // 本变量——两者都空才是整机 off。
     var phonePage = null;
     // W5 结局红点（mount 闭包，绝不入档）：galleryUnreadId=本次 mount 新记入册的结局；
     // lastEndingId=上次打开图鉴时的本局结局。二者不等才在宫格点红点。
@@ -154,7 +157,9 @@
     //   clueToast    主线线索归档 toast {title}；null=无
     //   toastTimer   4s 自动收起句柄（仅浏览器 setTimeout 面；假 DOM 无表走下一轮 render 清理）
     //   lastClueCount 上一次 render 的已获线索数（toast 差分的基线；首挂按当前档初始化）
+    //   lastDetailClueId 上一次渲染的详情选中线索（W6：选中变化才挂 .enter 滑入，重渲不重播）
     var caseClueId = null, caseUnread = 0, caseWrong = null, caseAnimated = {};
+    var lastDetailClueId = null;
     var clueToast = null, toastTimer = null;
     // 已见线索 id（toast 标题取「这一拍新到账」那条；差分仍以条数为闸，见 syncCaseFeed）。
     var caseSeen = caseOwnedNow();
@@ -205,6 +210,11 @@
     var sceneVeil = el('div', 'scene-veil');
     var sceneVignette = el('div', 'stage-vignette off');
     var scenePortrait = el('img', 'scene-portrait off');
+    // W6 立绘表情交叉淡入：ghost 是「上一帧」的旧图，压在新立绘之上淡出；
+    // 只在 scenePortrait 的 src 真变化时登场，pointer-events:none 不吃点击。
+    // 计时器句柄只在浏览器 setTimeout 面存在；假 DOM 无表，改由下一次 paintStage 清 on。
+    var scenePortraitGhost = el('img', 'scene-portrait-ghost');
+    var portraitGhostTimer = null;
     var sceneName = el('p', 'scene-name off');   // P3k-T3 说话者名牌（台词上方胶囊，按 npc 着色）
     var boxLines = el('p', 'scene-lines');
     var boxChoices = el('div', 'choices');
@@ -231,12 +241,13 @@
     // 挂/摘进设置条（renderKfHint）。纯呈现，零写 state、零碰 rngCounter（复放面零扰动）。
     var kfHint = el('p', 'kf-hint', '快进/自动中·遇选项或未读会停');
     // P3e-final I-7：舞台装配抽成 mount 域幂等函数 ensureStage()。
-    // 缺陷面：renderEnded() 的 clear(panelScene) 把 8 个舞台子节点整批摘走（假 DOM 里
+    // 缺陷面：renderEnded() 的 clear(panelScene) 把舞台子节点整批摘走（假 DOM 里
     // 置 child.parent=null，真 DOM 里同 removeChild），而 devJump 只把 state.ended 置回
     // false、从不回挂 ⇒ ended 之后再进 scene 相演的是一台空舞台。首挂与 render() 的非
     // ended 分支共用本函数，按**同一 append 顺序**幂等回挂（D2 层叠契约：bg→veil→
-    // vignette→name→lines→next-line→portrait→choices，同 z 层内 DOM 序即层叠序；
-    // P3k-T3 名牌插在台词之前，故舞台子节点 7→8，tests/ui-smoke.test.js 的 I-7 钉同步抬档）。
+    // vignette→name→lines→next-line→portrait→ghost→choices，同 z 层内 DOM 序即层叠序；
+    // P3k-T3 名牌插在台词之前，故舞台子节点 7→8；W6 ghost 紧跟立绘之后（旧帧淡出层）⇒ 9，
+    // tests/ui-smoke.test.js 的 I-7 钉同步抬档）。
     // 在位判据同时读 parentNode 与 parent：真浏览器元素上只有 parentNode（无 parent），
     // tests/fake-dom.js 的节点只有 parent（无 parentNode）——任一已指向 panelScene 即
     // 视为在位、不再 appendChild（真 DOM 里重复 append 同节点=移动，会重放一次性动画）。
@@ -252,6 +263,8 @@
       if (!stageAttached(boxLines)) panelScene.appendChild(boxLines);
       if (!stageAttached(btnNextLine)) panelScene.appendChild(btnNextLine);
       if (!stageAttached(scenePortrait)) panelScene.appendChild(scenePortrait);
+      // W6：ghost 在立绘之后入树 ⇒ 同 z 层内压在新立绘上做旧帧淡出（台词 z3 仍在上）。
+      if (!stageAttached(scenePortraitGhost)) panelScene.appendChild(scenePortraitGhost);
       if (!stageAttached(boxChoices)) panelScene.appendChild(boxChoices);
     }
     ensureStage();   // 首挂装配（旧形制是一串 panelScene.appendChild(...)，语义逐位等价）
@@ -323,6 +336,12 @@
       sceneBg.style.backgroundImage = "url('assets/img/bg/" + bg + ".png')";
       // P3e-C2：换景即换 BGM（同 bg 键口径）。存在性守卫——假 DOM/复放测试无 audio 模块，no-op。
       if (G.audio) G.audio.bgm(bg);
+      // W6：上一帧 ghost 先落回基态。浏览器另有 220ms 表（on→基态即触发 CSS opacity 过渡）；
+      // 假 DOM/复放面没有 setTimeout，靠「下一次 paintStage」清 on——不抛、不留计时器。
+      if (portraitGhostTimer && root.clearTimeout) root.clearTimeout(portraitGhostTimer);
+      portraitGhostTimer = null;
+      if (scenePortraitGhost.className !== 'scene-portrait-ghost')
+        scenePortraitGhost.className = 'scene-portrait-ghost';
       var npc = (ev && ev.scene && ev.scene.npc) || (ev && EVENT_SPEAKER[ev.id]) || null;
       // P3k-T3 名牌：具名说话者上胶囊，旁白/无具名隐藏。纯呈现，零写 state/零 rng。
       if (npc && NPC_NAME[npc]) {
@@ -335,8 +354,23 @@
       var mood = (ev && ev.scene && ev.scene.portrait) || 'neutral';
       var vis = npc ? npcVisual(npc) : {};
       if (vis.stem && vis.moods) {
-        scenePortrait.src = 'assets/img/portrait/' +
+        var nextSrc = 'assets/img/portrait/' +
           vis.stem + '-' + (vis.moods[mood] || 'neutral') + '.png';
+        var oldSrc = scenePortrait.src || '';
+        var oldVisible = !/(^|\s)off(\s|$)/.test(scenePortrait.className);
+        // 表情/立绘真变化：旧帧交给 ghost 垫在新图之上淡出（220ms）；同图重绘不重播。
+        if (oldSrc && oldSrc !== nextSrc && oldVisible) {
+          scenePortraitGhost.src = oldSrc;
+          scenePortraitGhost.alt = scenePortrait.alt || '';
+          scenePortraitGhost.className = 'scene-portrait-ghost on';
+          if (root.setTimeout) {
+            portraitGhostTimer = root.setTimeout(function () {
+              scenePortraitGhost.className = 'scene-portrait-ghost';
+              portraitGhostTimer = null;
+            }, 220);
+          }
+        }
+        scenePortrait.src = nextSrc;
         scenePortrait.alt = npc;
         scenePortrait.className = 'scene-portrait';
       } else {
@@ -680,6 +714,8 @@
       if (phonePage === 'relations') return '人物志';
       if (phonePage === 'week') return '日程手账';
       if (phonePage === 'gallery') return '结局图鉴';
+      if (phonePage === 'ledger') return '账本';
+      if (phonePage === 'help') return '帮助';
       return '学业';
     }
     function renderPhoneShell() {
@@ -698,13 +734,15 @@
       else if (phonePage === 'relations') body = renderRelationsPage();
       else if (phonePage === 'week') body = renderWeekPage();
       else if (phonePage === 'gallery') body = renderGalleryPage();
+      else if (phonePage === 'ledger') body = renderLedgerPage();
+      else if (phonePage === 'help') body = renderHelpPage();
       else body = renderStudyPage();
       scr.appendChild(body);
       phoneBox.appendChild(scr);
     }
-    // 宫格：八个可用入口（学业/线索/课表/笔记本/技能 + W5 关系/日程/结局）。课表/笔记本/技能
-    // 直接委托既有浮层——openOverlay(kind) 会顺带收壳，等效「App 打开即全屏浮层」；
-    // 其余五页是本壳内的二级页。
+    // 宫格：十个可用入口（学业/线索/课表/笔记本/技能/关系/日程/结局 + W6 账本/帮助）。
+    // 课表/笔记本/技能直接委托既有浮层——openOverlay(kind) 会顺带收壳，等效「App 打开即
+    // 全屏浮层」；其余七页是本壳内的二级页。Esc 逐级返回由全局键盘分派统一处理。
     function caseCanAccuseNow() {
       if (!G.case || !G.case.progress) return false;
       var prog = G.case.progress(state);
@@ -720,7 +758,9 @@
         ['技能', function () { openOverlay('skill'); render(); }],
         ['关系', function () { navPhone('relations'); }],
         ['日程', function () { navPhone('week'); }],
-        ['结局', function () { navPhone('gallery'); }]
+        ['结局', function () { navPhone('gallery'); }],
+        ['账本', function () { navPhone('ledger'); }],
+        ['帮助', function () { navPhone('help'); }]
       ].forEach(function (t, i) {
         var b = btn('app-tile', t[0], t[1]);
         b.style.animationDelay = (i * 30) + 'ms';   // 逐个浮入（关键帧只动 transform/opacity）
@@ -1016,7 +1056,8 @@
       wrap.appendChild(board);
       // 5) 线索详情：全文/来源/获得时间/关联 chips（chips 只读，不设点击）
       if (activeClue) {
-        var det = el('div', 'clue-detail');
+        // W6：选中线索变化时挂一次性 .enter 滑入；同一选择重渲不重播（lastDetailClueId 判等）。
+        var det = el('div', 'clue-detail' + (activeId !== lastDetailClueId ? ' enter' : ''));
         det.appendChild(el('h3', 'clue-detail-title', activeClue.title || ''));
         var dmeta = el('div', 'clue-detail-meta');
         dmeta.appendChild(el('span', 'clue-source', caseSourceLabel(activeClue.source)));
@@ -1032,6 +1073,7 @@
         det.appendChild(chips);
         wrap.appendChild(det);
       }
+      lastDetailClueId = activeId;   // W6：记录本帧选中态（null=无详情），供下一次判 .enter
       // 6) 指认：三行假设，只露「拼图 x/y」与引擎首条拒绝原因；按钮闸=canAccuse。
       var ded = el('div', 'deduction');
       ded.appendChild(el('h3', 'deduction-title', '指认'));
@@ -1208,11 +1250,15 @@
       head.appendChild(el('p', 'rel-hint', '出没消息只来自你亲眼见到或打听来的'));
       wrap.appendChild(head);
       var list = el('div', 'rel-list');
+      var relIdx = 0;
       (G.data.npcs || []).forEach(function (n) {
         if (!n || !n.id) return;
         var r = (state.npcRelations || {})[n.id] || null;
         var met = !!(r && r.met);
         var card = el('div', 'rel-card' + (met ? '' : ' unmet'));
+        // W6：与宫格同形制的一次性 stagger（30ms/档，9 张起同拍；只动 transform/opacity）。
+        card.style.animationDelay = (Math.min(relIdx, 8) * 30) + 'ms';
+        relIdx++;
         var cardHead = el('div', 'rel-card-head');
         cardHead.appendChild(el('span', 'rel-name', n.name || n.id));
         cardHead.appendChild(el('span', 'rel-arch', shortArchetype(n)));
@@ -1440,10 +1486,14 @@
         ' · 还没走到的结局只给方向'));
       wrap.appendChild(head);
       var grid = el('div', 'gallery-grid');
+      var endIdx = 0;
       endings.forEach(function (ed) {
         if (!ed || !ed.id) return;
         var rec = Object.prototype.hasOwnProperty.call(seen, ed.id) ? seen[ed.id] : null;
         var card = el('div', 'ending-card' + (rec ? '' : ' locked'));
+        // W6：图鉴卡与宫格同形制的一次性 stagger（30ms/档，9 张起同拍）。
+        card.style.animationDelay = (Math.min(endIdx, 8) * 30) + 'ms';
+        endIdx++;
         if (rec) {
           card.appendChild(el('h4', 'ending-name', rec.title || ed.title || '结局'));
           card.appendChild(el('p', 'ending-hint',
@@ -1479,6 +1529,198 @@
         }
       }
       wrap.appendChild(run);
+      return wrap;
+    }
+
+    // ---- W6 账本 / 帮助（spec §3 窗口 #5/#7）----
+    // 两页都是纯只读呈现：只读 state/data 与 G.economy/G.activities 纯查询，
+    // 零写 state、零碰 rngCounter。账本只统计「行动」可追溯的收支——history 不记金额，
+    // 金额一律回到 data/activities 的 cost.money/income 现值推导；事件里的进出账不入账。
+    function ledgerMoney(n) { return '¥' + Math.round(n); }
+    function ledgerSigned(n) {
+      if (!n) return '¥0';
+      return (n > 0 ? '+' : '−') + '¥' + Math.abs(Math.round(n));
+    }
+    function ledgerDeltaText(n) {
+      if (n === null || n === undefined || !n) return '—';
+      return (n > 0 ? '+' : '−') + Math.abs(Math.round(n));
+    }
+    function renderLedgerPage() {
+      var wrap = el('div', 'ledger-page');
+      var head = el('div', 'ledger-head');
+      head.appendChild(el('h3', 'ledger-title', '账本'));
+      head.appendChild(el('p', 'ledger-sub', '只统计可追溯的收支；事件里的进出账暂未入账'));
+      wrap.appendChild(head);
+      var income = 0, spend = 0, classCount = 0, rows = [];
+      (state.history || []).forEach(function (h) {
+        if (!h) return;
+        if (h.category === 'class') {
+          classCount++;
+          rows.push({ h: h, name: '上课', delta: null });
+          return;
+        }
+        var a = (h.activityId && G.activities && G.activities.byId)
+          ? G.activities.byId(h.activityId) : null;
+        if (!a) {
+          rows.push({ h: h, name: h.activityId ? '未知行动' : '其他', delta: null });
+          return;
+        }
+        var inc = a.income || 0;
+        var out = (a.cost && a.cost.money) || 0;
+        income += inc;
+        spend += out;
+        rows.push({ h: h, name: a.name || a.id, delta: inc - out });
+      });
+      // 概览四格：余额 / 周固定支出 / 下次发放周 / 生活费乘子
+      var stats = el('div', 'ledger-stats');
+      function stat(label, value) {
+        var box = el('div', 'ledger-stat');
+        box.appendChild(el('span', 'ledger-stat-label', label));
+        box.appendChild(el('span', 'ledger-stat-num', value));
+        stats.appendChild(box);
+      }
+      stat('当前余额', ledgerMoney(state.resources.money));
+      var weekly = (G.economy && G.economy.WEEKLY_FIXED) ? G.economy.WEEKLY_FIXED(state) : 0;
+      stat('每周固定支出', ledgerMoney(weekly));
+      var nextWeek = null;
+      (cfg.ALLOWANCE_WEEKS || []).forEach(function (w) {
+        if (nextWeek === null && w >= state.week) nextWeek = w;
+      });
+      stat('下次生活费发放周', nextWeek === null ? '本学期已发完' : '第' + nextWeek + '周');
+      var mult = (G.economy && G.economy.expectMult) ? G.economy.expectMult(state) : 1;
+      stat('发放乘子', mult === 1 ? '全额' : '×' + mult);
+      wrap.appendChild(stats);
+      if (mult < 1) wrap.appendChild(el('p', 'ledger-warn',
+        '家里期望偏低：发放周生活费只按 ' + '×' + mult + ' 发放。'));
+      // 行动收支：收入/支出/净额三行（0 显示 ¥0，不造总额）
+      var flows = el('div', 'ledger-flows');
+      function flow(label, text, cls) {
+        var row = el('div', 'ledger-flow');
+        row.appendChild(el('span', 'ledger-flow-label', label));
+        row.appendChild(el('span', 'ledger-flow-num ' + cls, text));
+        flows.appendChild(row);
+      }
+      flow('行动收入', ledgerSigned(income), income > 0 ? 'ledger-pos' : 'ledger-zero');
+      flow('行动支出', spend > 0 ? '−' + ledgerMoney(spend) : '¥0',
+        spend > 0 ? 'ledger-neg' : 'ledger-zero');
+      var net = income - spend;
+      flow('行动净额', ledgerSigned(net),
+        net > 0 ? 'ledger-pos' : (net < 0 ? 'ledger-neg' : 'ledger-zero'));
+      wrap.appendChild(flows);
+      if (classCount) wrap.appendChild(el('p', 'ledger-class-note',
+        '上课 ' + classCount + ' 段 · 只计次数，不入账'));
+      // 最近 12 条：history 本身按时间追加，slice(-12) 即保留时间序
+      if (!rows.length) {
+        wrap.appendChild(el('p', 'ledger-empty', '还没有可追溯的账目'));
+        return wrap;
+      }
+      wrap.appendChild(el('h4', 'ledger-list-title', '最近记录'));
+      var list = el('div', 'ledger-list');
+      rows.slice(-12).forEach(function (r) {
+        var row = el('div', 'ledger-row');
+        row.appendChild(el('span', 'ledger-when',
+          '第' + r.h.w + '周 ' + dayCn(r.h.d) + ' ' + (SLOT_CN[r.h.s] || r.h.s || '')));
+        row.appendChild(el('span', 'ledger-name', r.name));
+        var cls = (r.delta === null || !r.delta) ? 'ledger-zero'
+          : (r.delta > 0 ? 'ledger-pos' : 'ledger-neg');
+        row.appendChild(el('span', 'ledger-delta ' + cls, ledgerDeltaText(r.delta)));
+        list.appendChild(row);
+      });
+      wrap.appendChild(list);
+      return wrap;
+    }
+    function helpModText(key, v) {
+      var cn = MOD_CN[key] || key;
+      var n = Number(v);
+      if (isNaN(n)) return cn + ' ' + v;
+      return cn + ' ' + (n > 0 ? '+' : (n < 0 ? '−' : '')) + Math.abs(n);
+    }
+    function renderHelpPage() {
+      var wrap = el('div', 'help-page');
+      var head = el('div', 'help-head');
+      head.appendChild(el('h3', 'help-title', '帮助'));
+      head.appendChild(el('p', 'help-hint', '只解释机制，不改动进度：状态卡、技能点与键位都在这里。'));
+      wrap.appendChild(head);
+      // 1) 状态卡全表：名称 / 正负面 / 日界 / 效果（mods 三键译中文）
+      var secStatus = el('section', 'help-section');
+      secStatus.appendChild(el('h4', 'help-sec-title', '状态卡'));
+      secStatus.appendChild(el('p', 'help-line',
+        '状态按「日界」自动消退；数值为正=有利，为负=不利，同类可叠加。'));
+      var table = el('div', 'help-status-table');
+      var headRow = el('div', 'help-status-head');
+      ['名称', '正负', '剩余日界', '效果'].forEach(function (t) {
+        headRow.appendChild(el('span', 'help-status-th', t));
+      });
+      table.appendChild(headRow);
+      var statuses = cfg.STATUSES || {};
+      Object.keys(statuses).forEach(function (id) {
+        var d = statuses[id];
+        if (!d) return;
+        var row = el('div', 'help-status-row');
+        row.appendChild(el('span', 'help-status-name', d.name || id));
+        var buff = d.kind === 'buff';
+        row.appendChild(el('span', 'help-status-kind ' + (buff ? 'buff' : 'debuff'),
+          buff ? '正面' : '负面'));
+        row.appendChild(el('span', 'help-status-dur',
+          typeof d.dur === 'number' ? d.dur + ' 个日界' : '—'));
+        var mods = [];
+        Object.keys(d.mods || {}).forEach(function (k) { mods.push(helpModText(k, d.mods[k])); });
+        row.appendChild(el('span', 'help-status-mods', mods.length ? mods.join('、') : '无数值效果'));
+        table.appendChild(row);
+      });
+      secStatus.appendChild(table);
+      wrap.appendChild(secStatus);
+      // 2) 技能树：点数公式（单源见 js/skills.js 注释）、节点数与入口
+      var secSkill = el('section', 'help-section');
+      secSkill.appendChild(el('h4', 'help-sec-title', '技能点'));
+      secSkill.appendChild(el('p', 'help-line',
+        '每周结算按「本周有成长的属性维度数」发放 0–5 点技能点（五维各算一维，涨了才发）。'));
+      var nodes = (G.data.skills && G.data.skills.nodes) || [];
+      secSkill.appendChild(el('p', 'help-line',
+        '技能树共 ' + nodes.length + ' 个节点，分学习 / 代码 / 运动 / 艺术四线。'));
+      secSkill.appendChild(el('p', 'help-line',
+        '入口：手机 → 技能（或设置条「技能」）。'));
+      wrap.appendChild(secSkill);
+      // 3) 键位（Tab 未绑定，不写）
+      var secKeys = el('section', 'help-section');
+      secKeys.appendChild(el('h4', 'help-sec-title', '键位'));
+      var keys = el('ul', 'help-keys');
+      [
+        ['Space/Enter', '推进对话与业务段'],
+        ['Ctrl（长按）', '已读快进；遇未读或选项自动停'],
+        ['H', '隐藏界面（截图模式）'],
+        ['Esc', '关闭浮层；手机内逐级返回']
+      ].forEach(function (k) {
+        var li = el('li', 'help-key');
+        li.appendChild(el('span', 'help-key-name', k[0]));
+        li.appendChild(el('span', 'help-key-desc', k[1]));
+        keys.appendChild(li);
+      });
+      secKeys.appendChild(keys);
+      wrap.appendChild(secKeys);
+      // 4) 浮层导航：手机每页一句话
+      var secNav = el('section', 'help-section');
+      secNav.appendChild(el('h4', 'help-sec-title', '手机各页'));
+      var nav = el('ul', 'help-nav');
+      [
+        ['学业', '成绩、绩点、复习与出勤。'],
+        ['线索', '案件线索墙、连线与指认。'],
+        ['课表', '本周课表浮层，一格一课。'],
+        ['笔记本', '已收集情报的归纳页。'],
+        ['技能', '技能树与修习入口。'],
+        ['关系', '人物志：阶段、好感与出没。'],
+        ['日程', '周历、预约与考试窗。'],
+        ['结局', '结局图鉴与本局五维。'],
+        ['账本', '可追溯的行动收支摘要。'],
+        ['帮助', '状态卡、技能点与键位说明。']
+      ].forEach(function (p) {
+        var li = el('li', 'help-nav-item');
+        li.appendChild(el('span', 'help-nav-name', p[0]));
+        li.appendChild(el('span', 'help-nav-desc', p[1]));
+        nav.appendChild(li);
+      });
+      secNav.appendChild(nav);
+      wrap.appendChild(secNav);
       return wrap;
     }
 
@@ -2264,7 +2506,12 @@
         return;
       }
       panelActs.appendChild(el('p', 'end-title', ed.title));
-      (ed.lines || []).forEach(function (t) { panelActs.appendChild(el('p', 'end-line', t)); });
+      // W6 结局逐行入场：每行 60ms 阶梯（最多 8 档，第 9 行起同拍）；关键帧只动 opacity/transform。
+      (ed.lines || []).forEach(function (t, i) {
+        var ln = el('p', 'end-line ending-line', t);
+        ln.style.animationDelay = (Math.min(i, 8) * 60) + 'ms';
+        panelActs.appendChild(ln);
+      });
       var dims = G.endings.dims(state);
       G.data.config.DIM_KEYS.forEach(function (k) {
         panelActs.appendChild(el('p', 'end-dim', (DIM_CN[k] || k) + ' ' + dims[k] + '/100'));

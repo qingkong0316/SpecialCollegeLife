@@ -1524,20 +1524,20 @@ test('ui: 场景相点常驻浮层钮后 has-choices 须被复位(Issue 02 立�
 });
 
 // ---- P3e 表现层重构整枝收尾 I-7（先于本波的缺陷；D2 刚触碰同段装配链，收尾一并堵死）----
-// 缺陷面：renderEnded() 首行 clear(panelScene) 把 8 个舞台子节点（sceneBg/sceneVeil/
+// 缺陷面：renderEnded() 首行 clear(panelScene) 把舞台子节点（sceneBg/sceneVeil/
 // sceneVignette/scene-name 名牌/boxLines/btnNextLine/scenePortrait/boxChoices）整批摘走，而 W-F devJump
 // 只把 state.ended 置回 false、从不回补 ⇒ ended 之后再进 scene 相演的是一台**空舞台**
 // （无背景/无台词层/无名牌/无「下一句」/无立绘/无选项槽），且这些节点沦为游离节点再也回不来。
 // 钉形制：走生产路径（renderEnded → dev 抽屉「开学」跳转 → renderSceneFor 进 scene 相），
-// 断言 panelScene 恒 8 子节点 + 关键类在树内 + 装配顺序逐位一致 + 重复 render 幂等不重挂。
-// P3k-T3 抬档：说话者名牌插在台词之前，舞台子节点 7→8（本钉按 P3j-W1 先例就地改数，非弱化）。
-test('ui: ended 清空舞台后经 devJump 回 plan 须幂等回补 8 个舞台子节点(P3e-final I-7)', () => {
+// 断言 panelScene 恒 N 子节点 + 关键类在树内 + 装配顺序逐位一致 + 重复 render 幂等不重挂。
+// P3k-T3 抬档：说话者名牌插在台词之前 ⇒ 7→8；W6 抬档：立绘 ghost 紧跟 portrait ⇒ 8→9。
+test('ui: ended 清空舞台后经 devJump 回 plan 须幂等回补 9 个舞台子节点(P3e-final I-7)', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'eng'], tut: 'done' });
   const s = api.state, rc = s.rngCounter;
   const hasCls = (n, cls) => (' ' + n.className + ' ').indexOf(' ' + cls + ' ') >= 0;
   const sceneBox = () => ui.descendants().find(n => /(^|\s)scene(\s|$)/.test(n.className || ''));
-  assert.strictEqual(sceneBox().children.length, 8,
-    '前置：舞台装配应 8 子节点（bg/veil/vignette/name/lines/next-line/portrait/choices），实得 ' +
+  assert.strictEqual(sceneBox().children.length, 9,
+    '前置：舞台装配应 9 子节点（bg/veil/vignette/name/lines/next-line/portrait/ghost/choices），实得 ' +
     sceneBox().children.length);
   // 走生产 ended 路：renderEnded() 的 clear(panelScene) 即缺陷来源
   s.ended = true; api.render();
@@ -1550,19 +1550,21 @@ test('ui: ended 清空舞台后经 devJump 回 plan 须幂等回补 8 个舞台�
   c.Game.ui.__test.renderSceneFor({ id: 'p3e-i7', scene: { lines: ['回到舞台。'], npc: null },
     choices: [{ text: 'A', reply: { lines: ['ok'] } }] });
   const kids = sceneBox().children;
-  assert.strictEqual(kids.length, 8,
-    'ended→plan 再进 scene：舞台须被 ensureStage 幂等回补为 8 子节点，实得 ' + kids.length +
-    '（旧缺陷：演空舞台，8 节点全游离）');
-  ['scene-bg', 'scene-veil', 'stage-vignette', 'scene-name', 'scene-lines', 'scene-portrait', 'choices']
+  assert.strictEqual(kids.length, 9,
+    'ended→plan 再进 scene：舞台须被 ensureStage 幂等回补为 9 子节点，实得 ' + kids.length +
+    '（旧缺陷：演空舞台，全部节点游离）');
+  ['scene-bg', 'scene-veil', 'stage-vignette', 'scene-name', 'scene-lines', 'scene-portrait',
+    'scene-portrait-ghost', 'choices']
     .forEach(cls => assert.ok(kids.some(n => hasCls(n, cls)), '舞台子节点缺类：' + cls));
   assert.ok(kids.some(n => n.tag === 'button' && hasCls(n, 'next-line')), '「下一句」钮须回挂');
   // 层叠契约（D2 钉同一意图）：回补顺序须与 mount 首挂装配顺序逐位一致
   assert.deepStrictEqual(kids.map(n => n.className.split(/\s+/)[0]),
     ['scene-bg', 'scene-veil', 'stage-vignette', 'scene-name', 'scene-lines', 'next-line',
-     'scene-portrait', 'choices'], 'ensureStage 回补顺序须与首挂 append 顺序逐位一致');
+     'scene-portrait', 'scene-portrait-ghost', 'choices'],
+    'ensureStage 回补顺序须与首挂 append 顺序逐位一致');
   // 幂等：连续全量 render 不得重复挂载（真 DOM 里重复 append = 移动节点，会打断一次性动画）
   api.render(); api.render();
-  assert.strictEqual(sceneBox().children.length, 8, 'ensureStage 幂等：重复 render 后仍恰 8 子节点');
+  assert.strictEqual(sceneBox().children.length, 9, 'ensureStage 幂等：重复 render 后仍恰 9 子节点');
   assert.strictEqual(s.rngCounter, rc, '舞台回补零烧 rngCounter（呈现层铁律）');
 });
 
