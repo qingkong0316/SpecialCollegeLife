@@ -382,4 +382,16 @@ test('W4-C14 ES5 纪律：data/events/case.js 代码面零 let/const/箭头/模�
   assert.ok(!/(^|[^\w$])(class|import|export)[ \t]/m.test(src), '含 ES6 关键字');
 });
 
+// ── 15. 晚启动不软锁：手机里的「查看匿名帖」任何周都能点，故每条发放事件的周窗必须
+// 开到第 17 周之后——否则第 8 周之后才想起来查案的玩家会永久缺第一章线索，指认永远凑不满。
+test('W4-C15 晚启动不软锁：所有案件事件周窗尾部 ≥17，第 12 周启动仍能补齐', () => {
+  const c = loadFull();
+  c.Game.data.eventsCase.forEach(ev => {
+    const w = ev.when.week;
+    assert.ok(Array.isArray(w) && w[0] <= 12 && w[1] >= 17,
+      ev.id + ' 周窗 ' + JSON.stringify(w) +
+      ' 会让第 12 周才启动的玩家永久错过（软锁：拼图凑不满 ⇒ 指认永不可用）');
+  });
+});
+
 module.exports = { cases };
