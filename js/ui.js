@@ -95,20 +95,24 @@
     // 反之亦然。kind:'table'|'note'|'loc'|'skill'|null(关全部)；只翻这四个 mount 闭包呈现变量，
     // 绝不写 state/碰 rngCounter（复放逐位一致不破）。可见性仍由 renderTimetable/renderLocModal/
     // renderNotebook/renderSkills 依四变量决定，class 契约一字不改。
+    // W2：手机壳（phonePage）同吃这把单闸——开任何别的浮层即收壳（openPhone 随后再置页）。
     function openOverlay(kind, id) {
       tableOpen = (kind === 'table');
       noteOpen = (kind === 'note');
       skillOpen = (kind === 'skill');
       locModalId = (kind === 'loc') ? id : null;
+      phonePage = null;
     }
     // P3k-T1 浮层互斥单闸：可交互浮层（课表/笔记本/地点弹窗/睡前手机/技能树）收敛成一把闸；
     // 开任一即冻结推进/键盘（见 Task2）。settleFlash 是一次性差分浮条（下一 render 即清），
     // 不拦推进，故不入闸——这解决了 P3j W2/W3 结算卡与手机浮层可与彼此、与地点弹窗叠加的口径缺陷。
+    // W2：手机壳宫格/二级页与睡前手机同属阻塞式浮层，一并入闸。
     function isOverlayOpen() {
-      return tableOpen || noteOpen || locModalId !== null || phoneRecap !== null || skillOpen;
+      return tableOpen || noteOpen || locModalId !== null || phoneRecap !== null || skillOpen ||
+        phonePage !== null;
     }
     function closeAllOverlays() {
-      openOverlay(null);          // 清 tableOpen/noteOpen/skillOpen/locModalId
+      openOverlay(null);          // 清 tableOpen/noteOpen/skillOpen/locModalId + phonePage
       phoneRecap = null;          // 睡前手机也在闸内（它是全屏阻塞式结算）
     }
     // P3b Task2 抽屉态（mount 闭包域，每局重挂自然重置）：组头默认全展开（undefined=开）。
@@ -122,6 +126,9 @@
     var settleFlash = null;   // P3d W3：段结算差分浮条（一次性，plan 相渲染即清）
     var settleTitle = null;   // P3j-W2：结算卡标题（如「在图书馆主馆 · 自习」）；null=无标题行
     var phoneRecap = null;    // P3j-W3：日终「睡前手机」结算浮层数据 {week,day,notifs:[{app,title,body,time}],summary}；null=关
+    // W2 手机壳页路由：null=收壳 / 'home'=App 宫格 / 'study'=学业二级页。纯呈现态，绝不入 state；
+    // recap（跨日睡前结算）优先级高于本变量——两者都空才是整机 off（见 renderPhone）。
+    var phonePage = null;
     // P3k-T2 隐藏 UI 截图模式（H 键）：纯 mount 闭包呈现态，零写 state/存档、零碰 rngCounter
     // （复放铁律）。可见性只经 renderTheme 那一行拼接挂 body.ui-hidden，别处不得直写 body.className。
     var uiHidden = false;
@@ -251,6 +258,8 @@
     settingsBar.appendChild(btn('toggle-skills', '技能', function () {
       openOverlay(skillOpen ? null : 'skill'); render();
     }));
+    // W2：手机壳入口（宫格 → 二级页）。与其余浮层同吃单闸；睡前 recap 在场时导航让位（见 openPhone）。
+    settingsBar.appendChild(btn('phone-open', '手机', function () { openPhone('home'); }));
     // P3d W5b（用户指令 #2·D2 收尾）：引导管理升为正式设置面入口（dev 抽屉按钮保留并
     // 改名让位）。「不再看引导」写 off=永久静默；「重看引导」reset 回首启按当前相补位。
     if (TUT) {
@@ -585,24 +594,136 @@
     }
     function renderPhone() {
       clear(phoneBox);
-      if (!phoneRecap) { phoneBox.className = 'phone off'; return; }
-      phoneBox.className = 'phone';
+      // W2：手机从「睡前日结算」升级为二级窗口外壳——recap（跨日）最优先，其次 phonePage 宫格/
+      // 二级页，两者皆空才整机 off。recap 分支的 DOM/类名/文案一字未动（P3j-W3 钉逐字可查）。
+      if (phoneRecap) {
+        phoneBox.className = 'phone';
+        var scr = el('div', 'phone-screen');
+        scr.appendChild(el('div', 'phone-status', '第' + phoneRecap.week + '周 · ' + dayCn(phoneRecap.day) + ' · 23:30'));
+        scr.appendChild(el('div', 'phone-title', '睡前刷手机'));
+        var list = el('div', 'phone-notifs');
+        phoneRecap.notifs.forEach(function (n) {
+          var card = el('div', 'notif-card');
+          card.appendChild(el('span', 'notif-app', n.app));
+          card.appendChild(el('span', 'notif-time', n.time || ''));
+          card.appendChild(el('p', 'notif-title', n.title));
+          card.appendChild(el('p', 'notif-body', n.body));
+          list.appendChild(card);
+        });
+        scr.appendChild(list);
+        scr.appendChild(el('p', 'phone-summary', phoneRecap.summary));
+        scr.appendChild(btn('phone-close', '睡了,晚安', function () { phoneRecap = null; render(); }));
+        phoneBox.appendChild(scr);
+        return;
+      }
+      if (!phonePage) { phoneBox.className = 'phone off'; return; }
+      renderPhoneShell();
+    }
+
+    // ---- W2 手机壳：宫格 + 学业二级页（§1 口径 1「一个手机壳装所有二级窗口」）----
+    // 纯呈现：phonePage 只在 mount 闭包。宫格只放已实现的四页（学业/课表/笔记本/技能）——
+    // 未实现的 App 不画死钮，等 W3+ 有真实二级页再补（线索墙等）。学业页只读 state/data 与
+    // G.exams.prepPct 纯查询：零写 state、零 rng、零 .phone 节点之外的 DOM 副作用。
+    function navPhone(page) {
+      if (phoneRecap) return;             // 日结算优先级最高：app 导航一律让位
+      phonePage = page || 'home';
+      render();
+    }
+    function openPhone(page) {
+      if (phoneRecap) return;             // 同上：睡前 recap 未关时点「手机」不换页
+      openOverlay(null);                  // 先挤掉课表/笔记本/技能/地点弹窗（单闸互斥）
+      phonePage = page || 'home';
+      render();
+    }
+    function renderPhoneShell() {
+      phoneBox.className = 'phone app';
       var scr = el('div', 'phone-screen');
-      scr.appendChild(el('div', 'phone-status', '第' + phoneRecap.week + '周 · ' + dayCn(phoneRecap.day) + ' · 23:30'));
-      scr.appendChild(el('div', 'phone-title', '睡前刷手机'));
-      var list = el('div', 'phone-notifs');
-      phoneRecap.notifs.forEach(function (n) {
-        var card = el('div', 'notif-card');
-        card.appendChild(el('span', 'notif-app', n.app));
-        card.appendChild(el('span', 'notif-time', n.time || ''));
-        card.appendChild(el('p', 'notif-title', n.title));
-        card.appendChild(el('p', 'notif-body', n.body));
-        list.appendChild(card);
-      });
-      scr.appendChild(list);
-      scr.appendChild(el('p', 'phone-summary', phoneRecap.summary));
-      scr.appendChild(btn('phone-close', '睡了,晚安', function () { phoneRecap = null; render(); }));
+      var home = phonePage === 'home';
+      var head = el('div', 'phone-head');
+      head.appendChild(btn('phone-back', home ? '关闭' : '返回', function () {
+        if (home) { phonePage = null; render(); } else navPhone('home');
+      }));
+      head.appendChild(el('h2', 'phone-head-title', home ? '手机' : '学业'));
+      scr.appendChild(head);
+      scr.appendChild(home ? renderPhoneHome() : renderStudyPage());
       phoneBox.appendChild(scr);
+    }
+    // 宫格：四个可用入口（学业/课表/笔记本/技能）。课表/笔记本/技能直接委托既有浮层——
+    // openOverlay(kind) 会顺带收壳，等效「App 打开即全屏浮层」；学业是本壳内的二级页。
+    function renderPhoneHome() {
+      var grid = el('div', 'phone-home');
+      [
+        ['学业', function () { navPhone('study'); }],
+        ['课表', function () { openOverlay('table'); render(); }],
+        ['笔记本', function () { openOverlay('note'); render(); }],
+        ['技能', function () { openOverlay('skill'); render(); }]
+      ].forEach(function (t, i) {
+        var b = btn('app-tile', t[0], t[1]);
+        b.style.animationDelay = (i * 30) + 'ms';   // 逐个浮入（关键帧只动 transform/opacity）
+        // 选课相课表浮层自隐（renderTimetable 既有口径），此处禁入免得「点了什么都不出」的死路。
+        if (t[0] === '课表' && phase === 'enroll') b.disabled = true;
+        grid.appendChild(b);
+      });
+      return grid;
+    }
+    // 学业页（只读成绩单）：表头四统计（按学分加权 GPA / 已修学分 / 挂科数 / 出勤合计）+
+    // 每门一行（课名/学分/分数/GPA/复习%/出勤/挂科徽章）+ 口径说明。退课留痕行
+    // （courseGrades[cid].dropped）不进成绩单；分数未出或为 0 一律显示「—」（不误报 0 分）。
+    function studyCourse(cid) {
+      var out = null;
+      (G.data.courses || []).forEach(function (c) { if (c.id === cid) out = c; });
+      return out;
+    }
+    function renderStudyPage() {
+      var wrap = el('div', 'study-page');
+      var rows = [];
+      var creditDone = 0, wSum = 0, wCredit = 0, failN = 0, attendN = 0;
+      (state.courses || []).forEach(function (cid) {
+        var g = (state.courseGrades || {})[cid] || null;
+        if (g && g.dropped) return;                    // 退课留痕：分数原样保留但不进成绩单
+        var co = studyCourse(cid) || { id: cid, name: cid, credits: 0 };
+        var credits = co.credits || 0;
+        var att = (state.attendance || {})[cid] || 0;
+        var scored = !!(g && g.phase);                 // 已出分（mid/final）
+        var shown = scored && !!g.score;               // 可显示分数（0 与未出分都走「—」）
+        attendN += att;
+        if (scored) { wSum += (g.gpa || 0) * credits; wCredit += credits; }
+        if (g && g.phase === 'final' && !g.fail) creditDone += credits;
+        if (g && g.fail) failN++;
+        rows.push({ co: co, g: g, credits: credits, att: att, scored: scored, shown: shown,
+          prep: (G.exams && G.exams.prepPct) ? G.exams.prepPct(state, cid) : 0 });
+      });
+      var head = el('div', 'study-head');
+      function stat(label, value) {
+        var d = el('div', 'study-stat');
+        d.appendChild(el('span', 'study-stat-label', label));
+        d.appendChild(el('span', 'study-stat-num', value));
+        return d;
+      }
+      head.appendChild(stat('加权 GPA', wCredit ? (wSum / wCredit).toFixed(2) : '—'));
+      head.appendChild(stat('已修学分', String(creditDone)));
+      head.appendChild(stat('挂科数', String(failN)));
+      head.appendChild(stat('出勤', attendN + ' 段'));
+      wrap.appendChild(head);
+      if (!(state.courses || []).length) wrap.appendChild(el('p', 'study-empty', '这学期还没选课'));
+      rows.forEach(function (r) {
+        var row = el('div', 'study-row' + (r.g && r.g.fail ? ' failed' : ''));
+        var main = el('div', 'study-main');
+        main.appendChild(el('span', 'study-name', r.co.name));
+        main.appendChild(el('span', 'study-score', r.shown ? String(r.g.score) : '—'));
+        row.appendChild(main);
+        var sub = el('div', 'study-sub');
+        sub.appendChild(el('span', 'study-meta', r.credits + ' 学分'));
+        sub.appendChild(el('span', 'study-gpa',
+          'GPA ' + (r.scored ? Number(r.g.gpa || 0).toFixed(1) : '—')));
+        sub.appendChild(el('span', 'study-prep', '复习 ' + r.prep + '%'));
+        sub.appendChild(el('span', 'study-attend', '出勤 ' + r.att + ' 段'));
+        if (r.g && r.g.fail) sub.appendChild(el('span', 'study-badge-fail', '挂'));
+        row.appendChild(sub);
+        wrap.appendChild(row);
+      });
+      wrap.appendChild(el('p', 'study-hint', '分数与出勤来自教务系统；复习进度按目标课程累计。'));
+      return wrap;
     }
 
     // ---- P3f-W3 抵达旁白 ----
@@ -1719,6 +1840,8 @@
         if (e.repeat) return;                                  // I2：自动重复一律不吃
         var k = e.key;
         if (k === 'Escape') {
+          // W2：手机壳逐级返回——二级页先回宫格；宫格/其余浮层仍一按全关（recap 也照旧全关）。
+          if (phonePage && phonePage !== 'home') { navPhone('home'); return; }
           if (isOverlayOpen()) { closeAllOverlays(); render(); }
           else if (tutStep != null) tutQuit();
           return;

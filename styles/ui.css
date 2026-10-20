@@ -638,3 +638,57 @@ body.ui-hidden #app { padding-bottom: 0; }
    由 renderKfHint 挂/摘——关闭即撤下，不留残影。 */
 button.auto.on { color: var(--accent); font-weight: 700; }
 .kf-hint { font-size: .72rem; color: var(--muted); align-self: center; }
+
+/* ---- W2 手机壳 App 宫格 + 学业二级页（设计稿 §1 口径 1「一个手机壳装所有二级窗口」）----
+   机身沿用 .phone/.phone-screen 的固定全屏装置（z 仍走 --z-modal，不新增层级）；壳内改吃主题
+   token：.phone.app 的屏幕面取 --bg/--fg，浅深两主题下正文与底都是既有 AA 配对。本段零新色值
+   （阴影走 --sh-*，描边走 --off/--accent/--gold），零 backdrop-filter，关键帧只动 transform/opacity。
+   宫格只画已实现的四页，未实现 App 不画死钮（W3 起有真实二级页再补）。 */
+.phone.app .phone-screen { background: var(--bg); color: var(--fg);
+  box-shadow: var(--sh-2), inset 0 0 0 1px var(--off); }
+.phone-head { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.phone-head-title { flex: 1; margin: 0; font-size: 1.08rem; font-weight: 700;
+  text-align: center; color: var(--fg); }
+button.phone-back { flex: none; min-width: 44px; min-height: 44px; padding: 8px 12px;
+  background: var(--panel); border: 1.5px solid var(--muted); border-radius: var(--r-sm);
+  color: var(--fg); font-size: .82rem; text-align: center; }
+button.phone-back:hover:where(:not(:disabled)) { background: var(--panel-2); border-color: var(--accent); }
+
+/* App 宫格：4 列 × 2 行位（W2 只落 4 个入口，空位留给后续波次）；瓦片 ≥44px 触控、键盘可达 */
+.phone-home { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); }
+button.app-tile { min-height: 72px; min-width: 44px; display: flex; align-items: center;
+  justify-content: center; text-align: center; padding: 6px 4px; font-size: .84rem; font-weight: 600;
+  background: var(--panel); border: 1px solid var(--off); border-radius: var(--r-md); color: var(--fg);
+  animation: app-tile-in .24s var(--ease-cubic) backwards; }
+button.app-tile:hover:where(:not(:disabled)) { background: var(--panel-2); border-color: var(--accent); }
+button.app-tile:active { transform: translateY(1px) scale(.98); }
+button.app-tile:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+button.app-tile:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+@keyframes app-tile-in { from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { button.app-tile { animation: none; } }
+
+/* 学业页（只读成绩单）：表头四统计 + 每门一行（课名/分数主行，学分/GPA/复习/出勤/挂科副行） */
+.study-page { display: flex; flex-direction: column; }
+.study-head { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--sp-2);
+  margin-bottom: var(--sp-3); }
+.study-stat { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px;
+  border-radius: var(--r-md); background: var(--panel); border: 1px solid var(--off); }
+.study-stat-label { font-size: .72rem; letter-spacing: .04em; color: var(--muted); }
+.study-stat-num { font-size: 1.02rem; font-weight: 700; color: var(--fg);
+  font-variant-numeric: tabular-nums; }
+.study-row { display: flex; flex-direction: column; gap: 2px; padding: 9px 11px;
+  margin-bottom: 6px; border-radius: var(--r-sm); background: var(--panel);
+  border: 1px solid var(--off); }
+.study-row.failed { border-left: 3px solid var(--gold); }
+.study-main { display: flex; align-items: baseline; gap: var(--sp-2); }
+.study-name { flex: 1; font-size: .92rem; font-weight: 700; color: var(--fg); }
+.study-score { font-size: 1.02rem; font-weight: 700; color: var(--fg);
+  font-variant-numeric: tabular-nums; }
+.study-sub { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center;
+  font-size: .76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.study-badge-fail { padding: 0 6px; border-radius: var(--r-pill); border: 1px solid var(--gold);
+  color: var(--gold); font-size: .7rem; font-weight: 700; line-height: 1.5; }
+.study-empty { margin: 24px 0; text-align: center; font-size: .92rem; color: var(--muted); }
+.study-hint { margin: 14px 2px 0; padding-top: 10px; font-size: .74rem; line-height: 1.5;
+  color: var(--muted); border-top: 1px solid var(--off); }

@@ -1679,6 +1679,22 @@ test('P3k-T1 浮层单闸：四类可交互浮层互斥、phone 入闸、settleF
   api.__test.setSkip(false);
   api.__test.closeAllOverlays();
   assert.strictEqual(s.rngCounter, rc, 'phone 入闸走查全程零抽样');
+  // W2：手机壳（宫格/二级页）沿用同一把闸——开壳即入闸、闸内 tick 冻结、closeAllOverlays 一并收壳。
+  // 摘掉 isOverlayOpen 里的 `|| phonePage !== null` 或 openOverlay 里的 `phonePage = null`，本段即红。
+  dom.findButtonExact(ui, '手机').click();
+  assert.strictEqual(api.__test.isOverlayOpen(), true, '手机宫格开壳必须入闸');
+  assert.ok(ui.descendants().some(n => /(^|\s)phone-home(\s|$)/.test(n.className)),
+    '前置：宫格应可见');
+  api.__test.setSkip(true);
+  const slotInShell = s.slot;
+  api.__test.tick();
+  assert.strictEqual(s.slot, slotInShell, '宫格闸内 tick 冻游标（不得隔着手机壳推进段）');
+  api.__test.setSkip(false);
+  api.__test.closeAllOverlays();
+  api.render();
+  assert.ok(!api.__test.isOverlayOpen(), 'closeAllOverlays 须一并收壳（phonePage 清空）');
+  assert.ok(ui.descendants().some(n => n.className === 'phone off'), '收壳后整机回 off');
+  assert.strictEqual(s.rngCounter, rc, '手机壳入闸走查零抽样');
 });
 
 // ---- P3k-T2 全局键盘推进 + 隐藏 UI 截图模式 ----
