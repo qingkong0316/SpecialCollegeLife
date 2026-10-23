@@ -647,7 +647,7 @@ button.phone-close { width: 100%; min-height: 44px; border: none; border-radius:
    （隐藏≠暂停，报告 §7 P1-6 定为保留推进能力）。
    P3k 终检 F：.scene .next-line 补进清单——它是同一颗外设（btnAdvance 已被 .advance 隐掉），
    漏它=截图画面右下角留一颗虚线按钮；推进能力走键盘与点台词面，不受影响。 */
-body.ui-hidden .hud, body.ui-hidden .map-grid, body.ui-hidden .actions,
+body.ui-hidden .hud, body.ui-hidden .map-tools, body.ui-hidden .map-grid, body.ui-hidden .actions,
 body.ui-hidden .settings, body.ui-hidden .advance, body.ui-hidden .advance-fast,
 body.ui-hidden .dev, body.ui-hidden .backlog, body.ui-hidden .scene .next-line { visibility: hidden; }
 body.ui-hidden #app { padding-bottom: 0; }
@@ -1199,3 +1199,40 @@ button.loc.selected {
 /* 抵达旁白后的「这一段做什么」选项：沿用 .choice 形制，只补提示与安静项 */
 .arrival-pick-hint { margin: 0 0 6px; font-size: .8rem; line-height: 1.45; color: var(--muted); }
 button.choice-quiet { background: var(--panel); border-color: var(--off); color: var(--muted); }
+
+/* ---- UX 波（二）：地图搜索/最近去过 + 计划留存 ----
+   只复用既有 token（零新色值、零关键帧、零过渡）；按钮触控目标 ≥44px。
+   .map-tools 是 #app 的常驻节点（排在 .map-grid 之前、不在地图内），过滤只重画
+   .map-locs ⇒ 输入框节点/value/焦点不随过滤重建。窄屏时搜索行与最近行可换行。 */
+.map-tools { display: flex; flex-direction: column; gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md);
+  background: var(--panel); border: 1px solid var(--off); }
+.map-search-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+input.map-search { flex: 1 1 160px; min-width: 0; min-height: 44px; padding: 6px 12px;
+  font: inherit; font-size: var(--fs-sm); color: var(--fg); background: var(--bg);
+  border: 1px solid var(--off); border-radius: var(--r-sm); }
+input.map-search::placeholder { color: var(--muted); }
+input.map-search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.map-search-clear { flex: 0 0 auto; min-height: 44px; min-width: 44px;
+  padding: 6px 14px; font-size: var(--fs-sm); text-align: center;
+  color: var(--fg); background: var(--panel-2); border: 1px solid var(--off);
+  border-radius: var(--r-sm); }
+.map-recent { display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--sp-1) var(--sp-2); }
+.map-recent-label { flex: none; font-size: var(--fs-xs); font-weight: 700;
+  letter-spacing: .05em; color: var(--muted); }
+.map-recent-empty { font-size: var(--fs-xs); color: var(--muted); }
+button.recent-pill { flex: 0 1 auto; min-height: 44px; padding: 6px 12px;
+  font-size: var(--fs-xs); text-align: center; color: var(--fg);
+  background: var(--panel-2); border: 1px solid var(--off); border-radius: var(--r-pill); }
+/* 空结果提示浮在地图中央（.map-locs 是 inset:0 的定位层，不参与地点 pill 的绝对定位）。 */
+.map-locs .map-empty { position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%); z-index: 2; width: max-content; max-width: 84%;
+  margin: 0; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm);
+  background: var(--panel); color: var(--fg); font-size: var(--fs-sm);
+  line-height: 1.5; text-align: center; }
+.plan-tools { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.plan-tools button { flex: 1 1 0; min-height: 44px; text-align: center; }
+.plan-tool-note, .plan-tool-hint { flex: 1 1 100%; margin: 0; font-size: var(--fs-xs);
+  line-height: 1.5; color: var(--muted); }
+.plan-tool-hint { color: var(--accent); }

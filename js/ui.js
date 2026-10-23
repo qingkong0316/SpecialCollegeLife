@@ -12,6 +12,11 @@
                       npc: '证词', record: '教务记录' };
   // W5 结局图鉴全局册（跨档收集；与 state/存档零耦合，缺席/抛错一律软失败）。
   var GALLERY_KEY = 'ucls:gallery';
+  // UX 波（二）：计划留存 / 地图最近去过——只写本机 localStorage，绝不入 state/存档。
+  // 形状 'ucls:plan'  = { "<seed>": { "<week>": { "<day>-<slot>": { activity, loc } } } }
+  //      'ucls:recent'= [locId, ...]（最新在前，至多 5）
+  var PLAN_KEY = 'ucls:plan';
+  var RECENT_KEY = 'ucls:recent';
   // W5 关系页去向/状态译名（纯呈现；引擎键仍是 clock.SLOTS 与 appointment.status）。
   var APPT_STATUS_CN = { pending: '待赴约', kept: '已赴约',
                          broke: '爽约', cancelled: '已取消' };
@@ -152,7 +157,12 @@
     // P2/P3 排程（仪表盘）：纯 mount 闭包操作辅助，**绝不入 state/存档**——
     // planSlot 键 '<week>-<day>-<slot>'，值 { activity:id, loc:id }；换周后旧键自然失配。
     // planPickKey=页内选择器当前对准的槽（纯呈现态，null=未开）。
-    var planSlot = {}, planPickKey = null;
+    // UX 波（二）：挂载时只从 'ucls:plan' 回灌「当前 seed + 当前周」；每次计划变更只落
+    // 当前周（别的周/别的 seed 原样保留，单 seed 至多留最近 4 周）。存储缺席/坏档软失败。
+    var planSlot = {}, planPickKey = null, planHint = '';
+    // 地图搜索/最近去过（纯呈现态，零写 state/零 rng）：mapQuery=输入框过滤词；
+    // recentLocs=最近抵达的地点 id（最新在前，至多 5；挂载时从 'ucls:recent' 回灌）。
+    var mapQuery = '', recentLocs = [];
     // W5 结局红点（mount 闭包，绝不入档）：galleryUnreadId=本次 mount 新记入册的结局；
     // lastEndingId=上次打开图鉴时的本局结局。二者不等才在宫格点红点。
     var galleryUnreadId = '';
@@ -203,6 +213,161 @@
       }); return b;
     }
 
+    // ---- UX 波（二）本机小存储：计划留存 / 最近去过（全部软失败，绝不抛）----
+    // 隐私模式/无 localStorage/写满配额一律静默：读回 null、写回 false，游戏照常可玩。
+    function storeGet(key) {
+      var store = root.localStorage;
+      if (!store || !store.getItem) return null;
+      try { return store.getItem(key); } catch (e) { return null; }
+    }
+    function storeSet(key, val) {
+      var store = root.localStorage;
+      if (!store || !store.setItem) return false;
+      try { store.setItem(key, val); return true; } catch (e) { return false; }
+    }
+    function plainObj(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+    // 'ucls:plan' 整册读取：坏 JSON/非对象一律当空册（轻校验，不猜不改）。
+    function planReadAll() {
+      var raw = storeGet(PLAN_KEY);
+      if (!raw) return {};
+      try {
+        var obj = JSON.parse(raw);
+        return plainObj(obj) ? obj : {};
+      } catch (e) { return {}; }
+    }
+    function planSeedBucket(all, seed) {
+      var b = all[String(seed)];
+      return plainObj(b) ? b : null;
+    }
+    function planWeekBucket(bucket, week) {
+      var w = bucket && bucket[String(week)];
+      return plainObj(w) ? w : null;
+    }
+    // 段条目轻校验：只认 { activity:string, loc:string }；其余一律忽略，绝不抛。
+    function planEntryOk(e) {
+      return plainObj(e) && typeof e.activity === 'string' && e.activity &&
+        typeof e.loc === 'string' && e.loc;
+    }
+    // 存储键（<day>-<slot>）→ 合法天数/段名；非法键不导入。
+    function planStoredSlot(key) {
+      var m = /^(\d+)-([a-z_]+)$/.exec(key);
+      if (!m) return null;
+      var day = Number(m[1]);
+      if (!(day >= 1 && day <= G.clock.DAYS)) return null;
+      if (G.clock.SLOTS.indexOf(m[2]) < 0) return null;
+      return { day: day, slot: m[2] };
+    }
+    // 挂载回灌：只把当前 seed + 当前周装进 planSlot（键恢复成 '<week>-<day>-<slot>'）。
+    function loadPlanForWeek() {
+      var bucket = planSeedBucket(planReadAll(), state.seed);
+      var week = planWeekBucket(bucket, state.week);
+      if (!week) return;
+      Object.keys(week).forEach(function (key) {
+        var s = planStoredSlot(key);
+        if (!s) return;
+        var e = week[key];
+        if (!planEntryOk(e)) return;
+        planSlot[state.week + '-' + s.day + '-' + s.slot] =
+          { activity: e.activity, loc: e.loc };
+      });
+    }
+    // 当前周导出（键去掉周前缀，落成 <day>-<slot>）。
+    function planCurrentEntries() {
+      var out = {};
+      Object.keys(planSlot).forEach(function (key) {
+        var parts = key.split('-');
+        if (parts.length !== 3) return;
+        if (Number(parts[0]) !== state.week) return;
+        var p = planSlot[key];
+        if (!planEntryOk(p)) return;
+        out[parts[1] + '-' + parts[2]] = { activity: p.activity, loc: p.loc };
+      });
+      return out;
+    }
+    // 落盘：只重写当前 seed 的当前周；别的 seed/周原样保留，单 seed 只留最近 4 周。
+    // 当前周清空后删键（不留空壳）；seed 桶空了连桶一起删。
+    function persistPlan() {
+      var all = planReadAll();
+      var seed = String(state.seed);
+      var bucket = planSeedBucket(all, seed) || {};
+      var entries = planCurrentEntries();
+      if (Object.keys(entries).length) bucket[String(state.week)] = entries;
+      else delete bucket[String(state.week)];
+      var weeks = Object.keys(bucket).filter(function (k) {
+        return /^\d+$/.test(k);
+      }).map(Number).sort(function (a, b) { return a - b; });
+      while (weeks.length > 4) delete bucket[String(weeks.shift())];
+      if (Object.keys(bucket).length) all[seed] = bucket;
+      else delete all[seed];
+      storeSet(PLAN_KEY, JSON.stringify(all));
+    }
+    function planClearCurrentWeek() {
+      Object.keys(planSlot).forEach(function (key) {
+        if (Number(key.split('-')[0]) === state.week) delete planSlot[key];
+      });
+    }
+    // 套用上周：从存储读 state.week-1；无上一周/没有条目 ⇒ 页内 hint，不改当前周。
+    // 有 ⇒ 先清空当前周再整份拷贝（不是合并），立即落盘并回显「第N周 · X 段」。
+    function planApplyLastWeek() {
+      var prev = state.week - 1;
+      var bucket = planSeedBucket(planReadAll(), state.seed);
+      var week = prev >= 1 ? planWeekBucket(bucket, prev) : null;
+      var entries = [];
+      if (week) Object.keys(week).forEach(function (key) {
+        var s = planStoredSlot(key);
+        var e = week[key];
+        if (s && planEntryOk(e)) entries.push({ day: s.day, slot: s.slot, e: e });
+      });
+      if (!entries.length) { planHint = '还没有上周的计划'; render(); return; }
+      planClearCurrentWeek();
+      entries.forEach(function (x) {
+        planSlot[state.week + '-' + x.day + '-' + x.slot] =
+          { activity: x.e.activity, loc: x.e.loc };
+      });
+      planPickKey = null;
+      persistPlan();
+      planHint = '已套用第' + prev + '周 · ' + entries.length + ' 段';
+      render();
+    }
+    function planClearWeek() {
+      planClearCurrentWeek();
+      planPickKey = null;
+      planHint = '';
+      persistPlan();
+      render();
+    }
+    // 'ucls:recent'：只认已知地点 id 的字符串，去重、至多 5；坏档当空表。
+    function recentRead() {
+      var raw = storeGet(RECENT_KEY);
+      if (!raw) return [];
+      try {
+        var arr = JSON.parse(raw);
+        if (!Array.isArray(arr)) return [];
+        var out = [];
+        arr.forEach(function (id) {
+          if (typeof id !== 'string' || !id) return;
+          if (!G.map.byId(id) || out.indexOf(id) >= 0 || out.length >= 5) return;
+          out.push(id);
+        });
+        return out;
+      } catch (e) { return []; }
+    }
+    function recentWrite() {
+      storeSet(RECENT_KEY, JSON.stringify(recentLocs.slice(0, 5)));
+    }
+    // 抵达即记一笔（玩家移动的既有路径，零新增 state）：去重置顶、封顶 5、软失败落盘。
+    function rememberLoc(id) {
+      if (!id || !G.map.byId(id)) return;
+      var at = recentLocs.indexOf(id);
+      if (at >= 0) recentLocs.splice(at, 1);
+      recentLocs.unshift(id);
+      if (recentLocs.length > 5) recentLocs.length = 5;
+      recentWrite();
+    }
+    // 挂载回灌（骨架装配前）：计划只装当前周；最近去过整表。两者都绝不抛。
+    loadPlanForWeek();
+    recentLocs = recentRead();
+
     // ---- 骨架 ----
     var app = doc.getElementById('app');
     clear(app);
@@ -210,6 +375,29 @@
     var tierBox = el('div', 'tiers');
     var statusBox = el('div', 'status-chips off');   // polish-loop 状态效果 chips（buff/debuff 卡；空表 off 自隐）
     var panelMap = el('section', 'map-grid');
+    // UX 波（二）地图工具条：搜索 + 最近去过。**必须挂在 panelMap 之外**（它是常驻节点，
+    // renderMap 只重画 .map-locs，输入框节点/value/焦点在过滤时不重建）。纯呈现，零写 state。
+    var mapTools = el('div', 'map-tools off');
+    var mapSearchRow = el('div', 'map-search-row');
+    var mapSearch = el('input', 'map-search');
+    mapSearch.type = 'search';
+    mapSearch.setAttribute('placeholder', '搜地点 / 区域');
+    mapSearch.setAttribute('aria-label', '搜地点 / 区域');
+    mapSearch.addEventListener('input', function () {
+      mapQuery = String(mapSearch.value || '');
+      renderMap();   // 只重画地图：工具条不在重画区，输入焦点/输入法状态不被打断
+    });
+    var mapRecent = el('div', 'map-recent');
+    var mapSearchClear = btn('map-search-clear', '清空', function () {
+      mapQuery = '';
+      mapSearch.value = '';
+      if (mapSearch.focus) mapSearch.focus();
+      renderMap();
+    });
+    mapSearchRow.appendChild(mapSearch);
+    mapSearchRow.appendChild(mapSearchClear);
+    mapTools.appendChild(mapSearchRow);
+    mapTools.appendChild(mapRecent);
     var panelActs = el('section', 'actions');
     var panelScene = el('section', 'scene');
     // P3d ADV 三层舞台：背景图/暗色遮罩/立绘槽（台词与选项在 z 上层，CSS 分层）
@@ -362,7 +550,7 @@
     // 是宽屏魔数，窄屏时间头换行即压脸）——外层一次 sticky，内层随流，永不互叠。
     var hud = el('div', 'hud');
     hud.appendChild(statusbar); hud.appendChild(tierBox); hud.appendChild(statusBox);   // P3j-W1：去冗余 .stats 三条 bar，状态统一由 .tiers 卡片承载；polish-loop 状态 chips 紧随其后
-    [hud, panelMap, panelActs, panelScene, advanceWrap, settingsBar, tutBox, tableOverlay, locModal, noteOverlay, skillOverlay, phoneBox, clueToastBox, settingsSheet]
+    [hud, mapTools, panelMap, panelActs, panelScene, advanceWrap, settingsBar, tutBox, tableOverlay, locModal, noteOverlay, skillOverlay, phoneBox, clueToastBox, settingsSheet]
       .forEach(function (n) { app.appendChild(n); });
 
     // ---- 打字机 ----
@@ -1666,6 +1854,14 @@
         wrap.appendChild(el('p', 'plan-hint', '选课结束后，这里才会出现这一周的行动格。'));
         return wrap;
       }
+      // UX 波（二）计划工具行：套用上周 / 清空本周 + 本机留存说明 + 一次性反馈。
+      // 只动 planSlot 与 'ucls:plan'，零写 state、零 rng。
+      var tools = el('div', 'plan-tools');
+      tools.appendChild(btn('plan-apply-last', '套用上周', function () { planApplyLastWeek(); }));
+      tools.appendChild(btn('plan-clear-week', '清空本周', function () { planClearWeek(); }));
+      wrap.appendChild(tools);
+      wrap.appendChild(el('p', 'plan-tool-note', '计划会自动留存（本机）'));
+      if (planHint) wrap.appendChild(el('p', 'plan-tool-hint', planHint));
       // 7 天 × 4 段网格：沿用 .week-grid 视觉语言（课程/预约同源），每格多一个计划槽。
       // 课格是 div（不可聚焦/不可排）；非课格是 button（≥44px、键盘可达）。
       var grid = el('div', 'plan-grid');
@@ -1733,6 +1929,8 @@
           var b = btn('plan-option', a.name, function () {
             planSlot[pickKey] = { activity: a.id, loc: a.location };
             planPickKey = null;
+            planHint = '';
+            persistPlan();   // UX 波（二）：每次计划变更只落当前周（软失败）
             render();
           });
           // 行动名做按钮文字（旧钉 findButtonExact 仍可按名点选），地点作副标单独上屏。
@@ -1743,7 +1941,10 @@
         picker.appendChild(opts);
         if (curPlan) {
           picker.appendChild(btn('plan-clear', '清除', function () {
-            delete planSlot[pickKey]; planPickKey = null; render();
+            delete planSlot[pickKey]; planPickKey = null;
+            planHint = '';
+            persistPlan();   // UX 波（二）：清除也落盘（当前周条目可能清空）
+            render();
           }));
         }
         picker.appendChild(btn('plan-picker-close', '收起', function () {
@@ -2158,6 +2359,7 @@
     }
     function arriveAt(locId) {
       state.location = locId; state.pendingAction = null; locModalId = null;
+      rememberLoc(locId);   // UX 波（二）：最近去过（纯本机 localStorage，软失败）
       // P3h：移动后地图视图自动切到目的地所属（校外→城市图 / 校内→校园图）。纯呈现态。
       mapView = locView(G.map.byId(locId));
       var lines = arrivalLines(locId, slotName());
@@ -2354,13 +2556,34 @@
       });
       mapCanvas.appendChild(mapGateBtn);
     }
+    // 最近去过：常驻工具条里的第二行（最新在前，最多 5 枚 .recent-pill）。点 pill = 玩家
+    // 手动移动（复用 arriveAt，抵达旁白/行动选择行为原样）；空表给一句引导，不藏整行。
+    function renderMapTools() {
+      clear(mapRecent);
+      mapRecent.appendChild(el('span', 'map-recent-label', '最近去过'));
+      if (!recentLocs.length) {
+        mapRecent.appendChild(el('span', 'map-recent-empty', '还没有去过别处'));
+        return;
+      }
+      recentLocs.forEach(function (id) {
+        var l = G.map.byId(id);
+        if (!l) return;
+        mapRecent.appendChild(btn('recent-pill', l.name || id, function () {
+          arriveAt(id);
+        }));
+      });
+    }
     function renderMap() {
       if (!mapCanvas) buildMapShell();
       clear(mapLocRow);
       if (mapCanvas.parent !== panelMap) panelMap.appendChild(mapCanvas);  // 假 DOM append 不去重
       mapCanvas.style.backgroundImage = "url('" + MAP_BG[mapView] + "')";
+      // UX 波（二）：搜索只筛当前视图的 pill（名称 + 区域）；空结果给可行动提示。
+      var q = mapQuery, shown = 0;
       G.data.locations.forEach(function (l) {
         if (locView(l) !== mapView) return;   // 只画当前视图（校内/校外）的地点
+        if (q && (l.name + ' ' + (l.region || '')).indexOf(q) < 0) return;
+        shown++;
         var p = locPos(l.id);
         var reach = G.map.isReachable(state, l.id, slotName());
         // W-A/W-B：点地点=开详情弹窗（场景图+可干什么+谁出没），移动在弹窗内「前往」。
@@ -2381,6 +2604,10 @@
         });
         mapLocRow.appendChild(b);
       });
+      if (q && !shown) {
+        mapLocRow.appendChild(el('p', 'map-empty',
+          '没有匹配的地点（试试切换视图或清空）'));
+      }
       // 出校门/返回校园 钮文案随视图切换。
       mapGateBtn.textContent = (mapView === 'in') ? '出校门 →' : '← 返回校园';
       mapGateBtn.style.left = '20%'; mapGateBtn.style.top = '93%';
@@ -3051,6 +3278,10 @@
         if (typeof sn === 'number') { tutStep = sn; G.tutorial.write(sn); }
         else { tutStep = null; G.tutorial.write(TUT.LS_DONE); }
       }
+      // UX 波（二）：读档可能换 seed/周——计划闭包按新档重新回灌（只读本机存储），
+      // 防上一局/上一 seed 的排程串到新档；选择器与提示同栏作废。
+      planSlot = {}; planPickKey = null; planHint = '';
+      loadPlanForWeek();
       render();
     }
     // W-F 测试跳转：直接改时钟游标（仅测流程用；跳过段不补算 history，是 dev 工具非玩法）。
@@ -3228,6 +3459,9 @@
       // 纯呈现类：零写 state、零碰 rngCounter、零新抽样（复放面逐字节不变）。
       var planning = !state.ended && phase === 'plan';
       panelMap.className = 'map-grid' + (planning ? '' : ' off') + lit;
+      // UX 波（二）：地图工具条只随地图出现在 plan 相；搜索/最近列表每轮随 mount 闭包重画。
+      mapTools.className = 'map-tools' + (planning ? '' : ' off');
+      renderMapTools();
       panelActs.className = 'actions' + (phase === 'scene' ? ' off' : '');
       panelScene.className = 'scene' + (phase === 'scene' ? '' : ' off');
       btnNextLine.className = 'next-line' + (phase === 'scene' ? '' : ' off');
