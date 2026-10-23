@@ -2481,10 +2481,13 @@
             render();
           });
         // U4 数值可见：行动钮副标消耗/收益（读 activities.js 现成 cost/income 字段，零新数据）
+        // UX 波：疲劳徽标补位——fatigueWeek 正值=积累（+N疲劳），负值=恢复（−N疲劳），
+        // 与 energy/money 同一符号口径；三者皆零则整串不挂。
         var parts = [];
         if (a.cost && a.cost.energy) parts.push((a.cost.energy < 0 ? '+' : '−') + Math.abs(a.cost.energy) + '精力');
         var netMoney = (a.income || 0) - ((a.cost && a.cost.money) || 0);
         if (netMoney) parts.push((netMoney > 0 ? '+' : '−') + Math.abs(netMoney) + '元');
+        if (a.fatigueWeek) parts.push((a.fatigueWeek > 0 ? '+' : '−') + Math.abs(a.fatigueWeek) + '疲劳');
         if (parts.length) b.appendChild(el('span', 'act-cost', '（' + parts.join(' ') + '）'));
         panelActs.appendChild(b);
       });
