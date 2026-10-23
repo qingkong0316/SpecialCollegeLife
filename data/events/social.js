@@ -340,7 +340,7 @@
     mk({ id: 'so-keyevt_npc_zhao_4', layer: 'npc', source: 'academic', npc: 'npc_zhao',
          portrait: 'angry', loc: 'teach_new', slot: ['evening_class'], week: [12, 18], once: true,
          flags: { keyevt_npc_zhao_3: true }, npcGate: { stage: '>=3' },
-         lines: ['老教学楼的阶梯教室，老师今天按名单点人。',
+         lines: ['新教学楼的阶梯教室，老师今天按名单点人。',
                  '点到你的名字时，他替你应了一声——比应自己的名字轻。',
                  '老师抬头：「刚才谁答的？」'],
          choices: [
