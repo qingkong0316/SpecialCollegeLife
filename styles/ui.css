@@ -1111,3 +1111,11 @@ button:active:not(:disabled) { filter: brightness(.95); }
 .app-icon { width: 24px; height: 24px; border-radius: 7px; object-fit: contain;
   flex: 0 0 auto; box-shadow: var(--sh-1); }
 body.theme-dark .app-icon { box-shadow: var(--sh-1); }
+
+/* ---- 2026-10-23 人物志档案：无剧透简介常显；故事简介按阶段/keyevt 放行（只读 state）---- */
+.rel-bio { margin: 4px 0 6px; font-size: .82rem; line-height: 1.55; color: var(--fg); }
+button.rel-profile-btn { margin-top: 6px; min-height: 40px; background: var(--panel);
+  border: 1px solid var(--off); color: var(--fg); }
+.rel-story { margin: 6px 0 0; padding: 8px 10px; border-left: 3px solid var(--gold);
+  background: var(--panel-2); font-size: .82rem; line-height: 1.6; color: var(--fg); }
+.rel-story-locked { margin: 6px 0 0; font-size: .8rem; color: var(--muted); }

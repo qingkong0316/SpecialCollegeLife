@@ -167,7 +167,8 @@
     //   lastClueCount 上一次 render 的已获线索数（toast 差分的基线；首挂按当前档初始化）
     //   lastDetailClueId 上一次渲染的详情选中线索（W6：选中变化才挂 .enter 滑入，重渲不重播）
     var caseClueId = null, caseUnread = 0, caseWrong = null, caseAnimated = {};
-    var lastDetailClueId = null;
+    // W-NPC（2026-10-23）：人物志档案展开态（mount 闭包；档案文本来自 data/npcs 的 bio/story）。
+    var relProfileId = null;    var lastDetailClueId = null;
     var clueToast = null, toastTimer = null;
     // 已见线索 id（toast 标题取「这一拍新到账」那条；差分仍以条数为闸，见 syncCaseFeed）。
     var caseSeen = caseOwnedNow();
@@ -1345,6 +1346,8 @@
         var aff = r.affection || 0;
         var thr = relThresholdsOf(n) || {};
         var nextThr = thr[stage + 1];
+        // 无剧透简介：见到人就能读（data/npcs.bio 由 docs/NPC人物与故事线 提供）。
+        if (n.bio) card.appendChild(el('p', 'rel-bio', n.bio));
         var meta = el('div', 'rel-meta');
         meta.appendChild(el('span', 'rel-stage', names[stage] || '陌生'));
         meta.appendChild(el('span', 'rel-aff', stage >= 4 ? ('好感 ' + aff + ' · 已到顶')
@@ -1387,6 +1390,19 @@
         if (state.flags['keyevt_' + n.id + '_4']) evts.push('4');
         if (evts.length)
           card.appendChild(el('p', 'rel-keyevt', '个人线关键事件 ' + evts.join('/') + ' 已发生'));
+        // 档案：简介随时可读；故事简介按阶段/关键事件放行（防开局剧透）。
+        if (n.story) {
+          var openProfile = relProfileId === n.id;
+          card.appendChild(btn('rel-profile-btn', openProfile ? '收起档案' : '档案', function () {
+            relProfileId = openProfile ? null : n.id;
+            render();
+          }));
+          if (openProfile) {
+            var storyUnlocked = stage >= 2 || !!state.flags['keyevt_' + n.id + '_3'];
+            if (storyUnlocked) card.appendChild(el('p', 'rel-story', n.story));
+            else card.appendChild(el('p', 'rel-story-locked', '继续相处，才能听到 TA 的故事'));
+          }
+        }
         list.appendChild(card);
       });
       wrap.appendChild(list);
