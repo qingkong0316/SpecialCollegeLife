@@ -1160,3 +1160,18 @@ button.loc:focus-visible, button.map-gate:focus-visible {
   /* 尾块重复 ghost 降级：既有钉取「最后一个 reduced-motion 媒体块」做切片断言。 */
   .scene-portrait-ghost { transition: none; }
 }
+
+/* 命中区加高：地点胶囊原来 30px 高，桌面鼠标也偏窄；只加内边距/最小高度，不改坐标与位移。
+   地图上药丸间距按 ≥8% 横 / ≥7% 纵标定，+4px 高、+8px 宽仍在安全区内。 */
+button.loc { min-height: 34px; padding: 4px 7px; max-width: 72px; }
+button.map-gate { min-height: 34px; padding: 7px 14px; }
+
+/* 选中态与 hover 区分：hover=金色可点提示，selected=青色「已选中」环；两者都保留居中、都不缩放。
+   （旧 selected 的 1.12 倍放大是第二个「鼠标下目标变大」来源，一并去掉。） */
+button.loc.selected {
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent), var(--sh-2);
+  filter: none;
+}

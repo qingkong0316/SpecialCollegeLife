@@ -50,3 +50,22 @@ test('map-hover: 悬停反馈仍在（描边/阴影/亮度/焦点环），不是
 });
 
 module.exports = { cases };
+
+test('map-hover: 命中区加高到 34px，且仍不引入位移/缩放', () => {
+  assert.ok(/button\.loc \{ min-height: 34px; padding: 4px 7px; max-width: 72px; \}/.test(FLAT),
+    '地点胶囊命中区应加高到 34px（原 30px 偏窄）');
+  assert.ok(/button\.map-gate \{ min-height: 34px; padding: 7px 14px; \}/.test(FLAT),
+    '校门钮命中区应加高到 34px');
+  assert.ok(FLAT.indexOf('scale(') < 0, '加高段不得夹带 scale');
+});
+
+test('map-hover: index.html 样式链接带版本查询串（file:// 防旧 CSS 缓存导致改动不生效）', () => {
+  const html = fs.readFileSync(path.join(H.ROOT, 'index.html'), 'utf8');
+  assert.ok(/styles\/base\.css\?v=/.test(html), 'base.css 缺缓存版本串');
+  assert.ok(/styles\/ui\.css\?v=/.test(html), 'ui.css 缺缓存版本串');
+});
+
+test('map-hover: 选中态用 accent 环区分、仍不缩放不位移', () => {
+  assert.ok(/button\.loc\.selected \{ transform: translate\(-50%, -50%\); z-index: 6; border-color: var\(--accent\); box-shadow: 0 0 0 3px var\(--accent\)/.test(FLAT),
+    '选中态须保留 translate 并用 accent 环，不得回到 scale');
+});
