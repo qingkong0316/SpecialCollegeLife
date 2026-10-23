@@ -212,8 +212,10 @@ button.enroll-group { width: 100%; font-weight: 600; background: var(--panel); }
 }
 .tut-bubble { position: absolute; left: 50%; transform: translateX(-50%); bottom: 9vh;
   z-index: var(--z-guide-bubble); display: flex; flex-direction: column; gap: 6px;
-  max-width: min(92vw, 560px); background: var(--panel);
-  border: 1px solid var(--gold); border-radius: 10px; padding: 12px 14px; }
+  max-width: min(92vw, 560px);
+  background-color: var(--glass-tint-strong); background-image: var(--glass-sheen);
+  border: 1px solid var(--gold); border-radius: 12px; padding: 12px 14px;
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-edge); }
 .tut-speaker { color: var(--accent); font-weight: 700; font-size: .9rem; }
 .tut-line { font-size: 1rem; }
 .tut-hint { color: var(--muted); font-size: .78rem; }
@@ -316,16 +318,37 @@ body.theme-dark .stage-vignette { box-shadow: inset 0 0 140px 40px rgba(6, 10, 1
 @media (prefers-reduced-motion: reduce) {
   .scene-bg.cam-in, .scene-portrait.cam-in, .scene-portrait.cam-out { scale: 1; }
 }
+/* 2026-10-23 毛玻璃：对白/选项从「近实底 + 金框」改为半透明 tint + 发丝高光。
+   tint 的 alpha 由最坏背景反推（见 base.css --glass-* 注释）；blur 收在下方精确指针媒体查询，
+   触屏端没有 blur 也能靠 .82/.84 的 tint 过 AA。选项背景图覆掉纸纹：纸纹不透明会杀死玻璃。 */
 .scene-lines { position: relative; z-index: 3; min-height: 3.2em;
-  background: rgba(244, 246, 247, .92); color: var(--fg); border-radius: 12px;
-  border: 1px solid rgba(197, 164, 76, .5); padding: 10px 14px; font-size: 1rem; line-height: 1.6;
-  box-shadow: 0 4px 16px rgba(20, 30, 44, .25); }
-body.theme-dark .scene-lines { background: rgba(22, 30, 44, .88); color: #eef2f7; }
+  background-color: var(--glass-tint); background-image: var(--glass-sheen);
+  color: var(--fg); border-radius: 14px;
+  border: 1px solid var(--glass-line); padding: 11px 15px; font-size: 1rem; line-height: 1.6;
+  box-shadow: var(--sh-2), inset 0 1px 0 var(--glass-edge); }
+body.theme-dark .scene-lines { background-color: var(--glass-tint); color: var(--fg); }
 .scene .next-line { position: relative; z-index: 3; align-self: flex-end; }
 .scene .choices { position: relative; z-index: 3; display: flex; flex-direction: column; gap: 8px; }
-.scene .choices button { background: rgba(244, 246, 247, .92); border: 1px solid var(--gold);
-  border-radius: 12px; min-height: 44px; text-align: left; padding: 8px 14px; }
-body.theme-dark .scene .choices button { background: rgba(22, 30, 44, .88); color: #eef2f7; }
+.scene .choices button { background-color: var(--glass-tint);
+  background-image: var(--glass-sheen); background-size: auto; background-repeat: no-repeat;
+  background-blend-mode: normal; border: 1px solid var(--glass-line);
+  border-radius: 12px; min-height: 44px; text-align: left; padding: 8px 14px;
+  box-shadow: inset 0 1px 0 var(--glass-edge);
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease; }
+body.theme-dark .scene .choices button { background-color: var(--glass-tint); color: var(--fg); }
+.scene .choices button:hover:where(:not(:disabled)) {
+  background-color: var(--glass-tint-strong); border-color: var(--gold);
+  box-shadow: inset 0 1px 0 var(--glass-edge), var(--sh-1);
+}
+/* blur 只给局部浮层；全屏 .notebook/.timetable/.skill-tree 不 blur（大面积高斯拖帧）。
+   .loc-card 不重复 blur：.loc-modal 已经把其背后虚化。 */
+@media (hover: hover) and (pointer: fine) {
+  .scene-lines, .scene .choices button, .tut-bubble, .clue-toast,
+  .settings-sheet, .arrival-pick-hint {
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+  }
+}
 
 /* ---- P3k-T3 说话者名牌（台词上方彩底胶囊；拆解报告 §6 行13）----
    层叠：与台词同 z-index:3（组件内层值，非顶层魔数），压在 bg/veil/暗角(z0/z1) 之上——
@@ -408,9 +431,12 @@ button.loc.here { border-color: var(--gold); font-weight: 700;
    靠 rgba(20,30,44,.5) 半透底保证可读——这是本条 Issue 10 用观感换帧率的既定取舍。 */
 @media (hover: hover) and (pointer: fine) { .loc-modal { backdrop-filter: blur(3px); } }
 .loc-modal.off { display: none; }
-/* P3e-A Issue 05：圆角走 --r-lg（=16px，计算值不变），深阴影是本卡差异故保留裸值 */
+/* P3e-A Issue 05：圆角走 --r-lg（=16px，计算值不变）。
+   2026-10-23 玻璃卡：.loc-modal 已把背后虚化，这里不再叠第二层 backdrop-filter。 */
 .loc-card { width: min(420px, 94vw); max-height: 88vh; overflow-y: auto; border-radius: var(--r-lg);
-  background: var(--panel); border: 1px solid var(--off); box-shadow: 0 20px 48px rgba(20, 30, 44, .4);
+  background-color: var(--glass-tint-strong); background-image: var(--glass-sheen);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-edge);
   animation: modal-in .22s ease-out; }
 .loc-card-scene { position: relative; height: 150px; border-radius: 16px 16px 0 0;
   background-size: cover; background-position: center; background-color: var(--panel-2); }
@@ -483,7 +509,8 @@ button.act .act-cost, .actions button .act-cost { display: inline; }
 /* ---- V2 独立课表浮层（仿 真实课表app.jpg：星期列 × 时段行 × 彩色块 课名@教室）----
    全屏 fixed 浮层，同 tutBox 形制零布局位移；配色全走 token，theme-dark 自动反转。 */
 .timetable { position: fixed; inset: 0; z-index: var(--z-panel); overflow-y: auto;
-  background: var(--bg); color: var(--fg); padding: 12px 10px 28px; }
+  background-color: var(--glass-tint-strong); background-image: var(--glass-sheen);
+  color: var(--fg); padding: 12px 10px 28px; }
 .tt-head { display: flex; align-items: center; gap: 8px; max-width: 720px; margin: 0 auto 10px; }
 .tt-title { font-size: 1.25rem; margin: 0; flex: 1; text-align: center; color: var(--fg); }
 button.tt-close { flex: 0 0 auto; min-width: 44px; background: var(--panel);
@@ -503,7 +530,8 @@ button.tt-close { flex: 0 0 auto; min-width: 44px; background: var(--panel);
 
 /* ---- W-E 笔记本浮层（归纳已收集情报，按人物分组·亲见/传闻两档可信度）---- */
 .notebook { position: fixed; inset: 0; z-index: var(--z-panel); overflow-y: auto;
-  background: var(--bg); color: var(--fg); padding: 12px 12px 28px; }
+  background-color: var(--glass-tint-strong); background-image: var(--glass-sheen);
+  color: var(--fg); padding: 12px 12px 28px; }
 .nb-head { display: flex; align-items: center; gap: 8px; max-width: 560px; margin: 0 auto 12px; }
 .nb-title { font-size: 1.25rem; margin: 0; flex: 1; text-align: center; color: var(--fg); }
 button.nb-close { flex: 0 0 auto; min-width: 44px; background: var(--panel);
@@ -522,7 +550,8 @@ button.nb-close { flex: 0 0 auto; min-width: 44px; background: var(--panel);
    正文走 --fg、副标与门槛走 --muted（≥5.7:1）、增益与已修习走 --gold（浅 4.8 / 深 8.4:1）。
    修习钮沿用全局主行动钮的 --accent/--on-accent 配对（同 button.advice-go，按钮形制不另立）。 */
 .skill-tree { position: fixed; inset: 0; z-index: var(--z-panel); overflow-y: auto;
-  background: var(--bg); color: var(--fg); padding: 12px 12px 28px; }
+  background-color: var(--glass-tint-strong); background-image: var(--glass-sheen);
+  color: var(--fg); padding: 12px 12px 28px; }
 .sk-head { display: flex; align-items: center; gap: 8px; max-width: 560px; margin: 0 auto 12px; }
 .sk-title { font-size: 1.25rem; margin: 0; flex: 0 0 auto; color: var(--fg); }
 .sk-points { flex: 1; margin: 0; font-size: .8rem; line-height: 1.4; color: var(--muted); }
@@ -830,8 +859,10 @@ button.case-start { width: 100%; min-height: 44px; border: none; border-radius: 
 
 .clue-toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom));
   z-index: var(--z-toast); max-width: min(340px, 88vw); padding: 10px 16px;
-  border-radius: var(--r-pill); background: var(--panel); color: var(--fg);
-  border: 1px solid var(--gold); box-shadow: var(--sh-2);
+  border-radius: var(--r-pill); background-color: var(--glass-tint-strong);
+  background-image: var(--glass-sheen); color: var(--fg);
+  border: 1px solid var(--gold);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-edge);
   font-size: .82rem; font-weight: 600; text-align: center;
   transform: translateX(-50%); animation: clue-toast-in .24s var(--ease-cubic); }
 @keyframes clue-toast-in { from { opacity: 0; transform: translate(-50%, 10px); }
@@ -1037,8 +1068,9 @@ button.case-start { width: 100%; min-height: 44px; border: none; border-radius: 
 .settings-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-advice);
   max-height: 84vh; overflow-y: auto; padding: var(--sp-3) var(--sp-3)
     calc(var(--sp-4) + env(safe-area-inset-bottom));
-  background: var(--bg); color: var(--fg); border-top: 1px solid var(--off);
-  box-shadow: var(--sh-2); }
+  background-color: var(--glass-tint-strong); background-image: var(--glass-sheen);
+  color: var(--fg); border-top: 1px solid var(--glass-line);
+  box-shadow: var(--glass-shadow), inset 0 1px 0 var(--glass-edge); }
 .settings-sheet:not(.off) { animation: overlay-in .24s ease-out; }
 .settings-sheet-head { display: flex; align-items: center; gap: var(--sp-2);
   margin-bottom: var(--sp-2); }
@@ -1196,9 +1228,15 @@ button.loc.selected {
   filter: none;
 }
 
-/* 抵达旁白后的「这一段做什么」选项：沿用 .choice 形制，只补提示与安静项 */
-.arrival-pick-hint { margin: 0 0 6px; font-size: .8rem; line-height: 1.45; color: var(--muted); }
-button.choice-quiet { background: var(--panel); border-color: var(--off); color: var(--muted); }
+/* 抵达旁白后的「这一段做什么」选项：沿用 .choice 形制，只补提示与安静项。
+   提示直接压在场景图上会掉对比度，改成一枚小玻璃胶囊。 */
+.arrival-pick-hint { display: inline-block; margin: 0 0 8px; padding: 4px 11px;
+  border-radius: var(--r-pill); background-color: var(--glass-tint-strong);
+  background-image: var(--glass-sheen); border: 1px solid var(--glass-line);
+  font-size: .8rem; line-height: 1.45; color: var(--muted);
+  box-shadow: inset 0 1px 0 var(--glass-edge); }
+button.choice-quiet { background-color: var(--glass-tint-strong);
+  border-color: var(--glass-line); color: var(--fg); }
 
 /* ---- UX 波（二）：地图搜索/最近去过 + 计划留存 ----
    只复用既有 token（零新色值、零关键帧、零过渡）；按钮触控目标 ≥44px。
@@ -1236,3 +1274,32 @@ button.recent-pill { flex: 0 1 auto; min-height: 44px; padding: 6px 12px;
 .plan-tool-note, .plan-tool-hint { flex: 1 1 100%; margin: 0; font-size: var(--fs-xs);
   line-height: 1.5; color: var(--muted); }
 .plan-tool-hint { color: var(--accent); }
+
+/* ---- 2026-10-23 玻璃细节收口：滚动条 / 滚动链 / 流内卡同材质高光 ----
+   本段零新色值、零 backdrop-filter（滚动容器不叠模糊）；滚动条颜色走 token，
+   overscroll-behavior 只防「浮层滚到底把主屏一起带走」，不改变任何布局。 */
+.timetable, .notebook, .skill-tree, .settings-sheet, .phone-screen, .loc-card,
+.map-grid, .dev, .backlog { overscroll-behavior: contain; scrollbar-width: thin;
+  scrollbar-color: var(--off) transparent; }
+.timetable::-webkit-scrollbar, .notebook::-webkit-scrollbar, .skill-tree::-webkit-scrollbar,
+.settings-sheet::-webkit-scrollbar, .phone-screen::-webkit-scrollbar, .loc-card::-webkit-scrollbar,
+.map-grid::-webkit-scrollbar, .dev::-webkit-scrollbar, .backlog::-webkit-scrollbar {
+  width: 10px; height: 10px; }
+.timetable::-webkit-scrollbar-thumb, .notebook::-webkit-scrollbar-thumb,
+.skill-tree::-webkit-scrollbar-thumb, .settings-sheet::-webkit-scrollbar-thumb,
+.phone-screen::-webkit-scrollbar-thumb, .loc-card::-webkit-scrollbar-thumb,
+.map-grid::-webkit-scrollbar-thumb, .dev::-webkit-scrollbar-thumb,
+.backlog::-webkit-scrollbar-thumb { background-color: var(--off);
+  border: 3px solid transparent; border-radius: var(--r-pill); background-clip: content-box; }
+.timetable::-webkit-scrollbar-thumb:hover, .notebook::-webkit-scrollbar-thumb:hover,
+.skill-tree::-webkit-scrollbar-thumb:hover, .settings-sheet::-webkit-scrollbar-thumb:hover,
+.phone-screen::-webkit-scrollbar-thumb:hover, .loc-card::-webkit-scrollbar-thumb:hover,
+.map-grid::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
+.timetable::-webkit-scrollbar-track, .notebook::-webkit-scrollbar-track,
+.skill-tree::-webkit-scrollbar-track, .settings-sheet::-webkit-scrollbar-track,
+.phone-screen::-webkit-scrollbar-track, .loc-card::-webkit-scrollbar-track,
+.map-grid::-webkit-scrollbar-track { background: transparent; }
+/* 流内小卡背后没有复杂内容，不 blur；只补同一套斜向微光与顶部高光，材质语言统一。 */
+.today-card, .map-tools { background-image: var(--glass-sheen);
+  box-shadow: inset 0 1px 0 var(--glass-edge); }
+.stat-card { background-image: var(--glass-sheen); }

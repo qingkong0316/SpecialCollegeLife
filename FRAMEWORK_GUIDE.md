@@ -4,7 +4,7 @@
 结论是：绝大多数情况下你只需要改 `data/` 下的表，不需要动 `js/` 一行代码。
 
 - 运行方式：直接用浏览器打开仓库根目录的 `index.html`（零构建、零依赖、零服务器）。
-- 回归方式：`node tests/run.js`（当前 719 钉全绿）。
+- 回归方式：`node tests/run.js`（当前 725 钉全绿）。
 - 静态查表方式：浏览器打开 `tools/checker.html`（数据体检台），`node tools/coverage.js`（事件可达性覆盖率）。
 - **想抄现成的**：`data/samples/ext-content-sample.js` 是一份**真数据**的扩能范例——2 个示范角色（沈语/周姨）+ 3 个示范大学地点（蔷薇园/天文台/老巷糖水铺），含立绘差分绑定、专属剧情（带选项+逐句演出+配音键）、氛围碎片、4 段抵达旁白。它不在 `index.html` 的装载链里（`tests/sample-content.test.js` 有"不得偷偷上线"钉），但每个形状都被测试并进真引擎跑过 checker + 假 DOM 渲染 + 同种子复放，所以抄它不会抄到烂模板。文件头写了三种用法（抄 / 玩 / 测）。
 
@@ -404,5 +404,7 @@ node tools/coverage.js [--json]  # 事件可达性
 5. 计划/设置：排程只写 `state.location/pendingAction`（玩家动作）；`planSlot` 绝不入 state；执行遇事件必须停；底栏不得再长出设置类按钮。
 6. 人物志：`bio` 不许写剧透（阶段 0 就能读）；`story` 只准在阶段≥2 或 `keyevt_<id>_3` 后进 DOM。
 7. 样式：`@keyframes` 只动 `transform/opacity/color`；`url()` 必须是仓库相对且落 `assets/img/`；顶层 `z-index` 用 `var(--z-*)`；毛玻璃只在 `@media (hover:hover)` 里；新色必须过 AA。
+   玻璃面统一吃 `--glass-tint`/`--glass-tint-strong`/`--glass-line`/`--glass-edge`/`--glass-shadow`/`--glass-filter`/`--glass-sheen`（定义在 `styles/base.css` 两主题）；
+   带次要小字的表面用 strong 档，全屏浮层不 blur，`.loc-card` 不叠第二层 blur；touch/高对比/降透明自动退化为可读 tint 或 `--panel`（`tests/glass.test.js` 钉 alpha 下限与最坏背景 AA）。
 5. 不许把参考素材（竞品游戏的图/音频/文本/命名）复制进 `assets/` 或 `data/`。
 6. 存档兼容：新字段只加 `createInitialState`，不 bump 版本；语义变更才写 `MIGRATIONS`。

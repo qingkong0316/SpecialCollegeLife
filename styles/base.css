@@ -47,6 +47,15 @@ body {
   --sh-1: 0 2px 6px rgba(20, 30, 44, .16); --sh-2: 0 10px 28px rgba(20, 30, 44, .22);
   --z-bg: 0; --z-fx: 5; --z-sprite: 10; --z-light: 15; --z-hud: 30;
   --z-advice: 35; --z-guide: 40; --z-guide-hi: 42; --z-guide-bubble: 43; --z-panel: 45; --z-modal: 46; --z-toast: 60;
+  /* 2026-10-23 毛玻璃：tint 的 alpha 由「最坏背景仍过 AA」反推（浅 .82/.90，深 .84/.90）；
+     只给浮层用，blur 收在精确指针媒体查询里。口径见 DEEP_RESEARCH_毛玻璃质感与界面精致度。 */
+  --glass-tint: rgba(246, 248, 249, .82);
+  --glass-tint-strong: rgba(246, 248, 249, .90);
+  --glass-line: rgba(27, 36, 39, .12);
+  --glass-edge: rgba(255, 255, 255, .60);
+  --glass-shadow: 0 18px 44px rgba(20, 30, 44, .26);
+  --glass-filter: blur(12px) saturate(1.18);
+  --glass-sheen: linear-gradient(155deg, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0) 46%);
 }
 body.theme-dark {
   /* 夜间段（晚课段/黄金段）：墨青底加深 + 暖金强调，同变量名整体换光 */
@@ -74,5 +83,23 @@ body.theme-dark {
      narr 8.17——最低 7.89，两主题同守 AA 4.5。 */
   --spk-lin: #2e4a6e; --spk-zhao: #5f3a6e; --spk-chen: #265146; --spk-xiaoman: #6e3a48;
   --spk-narr: #4a4650; --spk-ink: #eef2f4;
+  /* 深主题玻璃：比浅主题略实（亮字压亮背景的余量更薄），强档与浅主题同为 .90。 */
+  --glass-tint: rgba(24, 32, 42, .84);
+  --glass-tint-strong: rgba(24, 32, 42, .90);
+  --glass-line: rgba(255, 255, 255, .16);
+  --glass-edge: rgba(255, 255, 255, .14);
+  --glass-shadow: 0 18px 44px rgba(0, 0, 0, .52);
+  --glass-filter: blur(12px) saturate(1.18);
+  --glass-sheen: linear-gradient(155deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, 0) 46%);
 }
+/* 透明是增强：系统要更高对比/更低透明度时，玻璃退回实底（不依赖 blur 也能读）。 */
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  :root, body.theme-dark {
+    --glass-tint: var(--panel);
+    --glass-tint-strong: var(--panel);
+    --glass-filter: none;
+    --glass-sheen: none;
+  }
+}
+::selection { background: var(--accent); color: var(--on-accent); }
 button { font: inherit; color: inherit; }

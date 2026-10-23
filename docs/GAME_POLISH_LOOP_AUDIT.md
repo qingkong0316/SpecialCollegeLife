@@ -161,3 +161,13 @@
 - **计划留存 + 套用上周**（`a5a27c1`）：计划仍只活 mount 闭包；`ucls:plan` 按 seed+周留最近 4 周，挂载/读档回灌当前周；计划页「套用上周（整周替换）/清空本周」，坏档/无存储软失败。
 - **地图搜索 + 最近去过**（`a5a27c1`）：`.map-tools` 常驻地图外，按名称/区域过滤当前视图药丸、清空恢复；`ucls:recent` 最近 5 个地点，点 pill 复用 `arriveAt` 手动前往；输入只重画地图、不重建输入框。
 - **验证**：`node tests/run.js` **719 passed**；真浏览器实测推进一天 day2→day3（4 段+睡前手机）、搜索「图」26→1→清空 26、最近去过写入 `["lib"]` 并显示图书馆主馆、计划落盘/重挂回灌/套用第7周 1 段；console 0。新增 `play-bar`/`plan-persist`/`map-tools` 三套钉。
+
+## 2026-10-23 追加 · 对话框毛玻璃 × 细节美化（725 绿）
+用户口径：把很多对话框改成透明毛玻璃质感，显得更高级；同时优化其他能变美观的细节。
+- **先调研后施工**：`docs/DEEP_RESEARCH_毛玻璃质感与界面精致度-2026-10-23.md`（NN/g 玻璃定义与误用、MDN `backdrop-filter`/`prefers-contrast`/`prefers-reduced-transparency`、WCAG 1.4.3/1.4.11、Safari 前缀 BCD issue；含 alpha 反推、最坏背景对比度表、性能边界与降级矩阵）。
+- **Token**（`styles/base.css`）：`--glass-tint`（浅 .82/深 .84，只给 `--fg` 正文面）、`--glass-tint-strong`（两主题 .90，给带 `--muted` 小字/大面积阅读面）、`--glass-line`、`--glass-edge`、`--glass-shadow`、`--glass-filter: blur(12px) saturate(1.18)`、`--glass-sheen`；高对比/降透明偏好统一回退 `--panel` 实底并关 blur/sheen。
+- **表面**（`styles/ui.css`）：`.scene-lines`/`.scene .choices button` 换 tint + sheen + 发丝边 + 顶部高光；选项不再吃纸纹（`background-blend-mode: normal`，纸纹不透明会杀死玻璃），hover 升 strong + 金边；`.loc-card` strong + sheen（`.loc-modal` 已虚化背后，不再叠第二层 blur）；`.settings-sheet`/`.tut-bubble`/`.clue-toast` strong + blur；`.notebook`/`.timetable`/`.skill-tree` strong + sheen 但不 blur（全屏大面积高斯拖帧）；`.arrival-pick-hint` 改小玻璃胶囊，避免浅字直接压场景图。
+- **细节**：`::selection` 走 accent/on-accent；滚动条 `scrollbar-color`/`::-webkit-scrollbar-thumb` 走 token；浮层与地图加 `overscroll-behavior: contain`；今日卡/地图工具条/资源卡补同一套 sheen + 顶部高光（流内不 blur）。
+- **测试**：新增 `tests/glass.test.js` 6 钉——token alpha 下限、blur 8–14px、最坏纯黑/纯白合成后 `--fg`/`--muted` 过 AA 4.5、降级媒体查询、9 个表面 token、blur 只给局部浮层、选区/滚动条/滚动链。`node tests/run.js` **725 passed / 0 failed**。
+- **真浏览器**（Edge `file://` + `?v=20261023d` 强制刷新）：`hoverFine=true`；浅主题 `.scene-lines` bg `rgba(246,248,249,.82)` + blur `12px` + 发丝边 + `--sh-2` + 内高光；`.scene .choices button` bg `.82` + `blend normal` + blur；`.settings-sheet` bg `.90` + blur + overscroll contain + scrollbar token；`.loc-card`/`.notebook`/`.timetable`/`.skill-tree` bg `.90` 且 `blur:none`；`.today-card`/`.map-tools` 有 sheen + 顶部高光、`blur:none`。深主题 `body` tint `.84`、对白 `rgba(24,32,42,.84)` + blur、文字 `rgb(236,230,216)`；设置/浮层 `.90`。console **0 条**。
+- **留口**：自动化页 `visibilityState=hidden` 且截图面仍 0×0，故最终观感仍需你刷新眼验；本页曾出现 `:hover` computed 不刷新的旧问题，选项 hover 的 strong/金边以 CSS 级联与静态钉为准。
