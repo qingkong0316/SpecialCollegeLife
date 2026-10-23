@@ -139,3 +139,10 @@
 - **NPC 人物/故事**（`bb9fec7`+`33f18fa`）：`docs/NPC人物与故事线-2026-10-23.md`（调研出处 + 四人总表 + 性格解剖 + 故事简介各含反转 + 三幕场景 + 案件关系 + 台词/细节 + 既有文本对账）；`data/npcs.js` 增 `bio`/`story`；关系页常显简介，档案按钮展开故事，阶段≥2 或 `keyevt_3` 才解锁；5 条 `npc-bio` 钉守「简介不泄剧透 / 未解锁不进 DOM / 零写 state」。
 - 验证：`node tests/run.js` **686 passed / 0 failed**；`tools/coverage.js` 未发放线索 0/死事件 0；真浏览器 console **0 条**；设置页/计划页/关系档案/图标/贴图计算样式均实测。
 - 留口：排程不入存档（方案明确只活本局，刷新即清）；NPC 三幕场景是写作稿，尚未逐场接事件（人物简介/故事简介已进游戏）；贴图是「一套纸纹 + 13 枚入口图标」，不是为每个行动/选项单独出图。
+
+## 2026-10-23 追加 · 地图标签悬停命中性（692 绿）
+用户反馈：鼠标一放到地点标签上，标签跳得太厉害，点都点不到。
+- **根因**：`.loc`/`.map-gate` 靠 `transform: translate(-50%,-50%)` 居中；全站 hover 的 `transform: scale(1.03)`（以及 reduced-motion 的 `transform: none`）把整条 transform 覆盖掉 ⇒ translate 丢失，悬停瞬间标签向右下跳半格；旧的 `.loc:hover scale(1.16)` / `.loc.selected scale(1.12)` 又在鼠标下扩大目标，抖动叠加。
+- **修法**（`98cc59b`+`55795a3`）：全局 hover 位移规则排除 `.loc`/`.map-gate`；地图控件 hover/selected/active 一律保留 `translate(-50%,-50%)`，只用描边/金环/亮度反馈；selected 用 accent 环与 hover 金环区分；命中区 30→34px 高、64→72px 宽，校门钮 34px；补 `focus-visible`；`index.html` 的 base/ui.css 加 `?v=20261023`（file:// 下浏览器缓存旧 CSS 的问题在排查中实锤：旧表只加载 45 条规则，连 inline 样式都不刷新）。
+- **验证**：`node tests/run.js` **692 passed**；真浏览器 hover 前后 `getBoundingClientRect` 与 `transform` 完全一致（45×34，translate -22.5/-17，`matchedHover=true`），不再跳；6 条 `map-hover` 钉锁「不含 scale / 全局 hover 排除 / reduced-motion 不 transform:none / 命中区 / selected / 缓存串」。
+- 环境备注：该自动化页面的 `:hover` 声明不生效（连临时 injected `!important` 与 inline style 都不刷新 computed style），故「悬停的描边/亮度反馈」以 CSS 级联与静态钉为准；用户真机刷新（带版本串）即可看到。
