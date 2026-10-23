@@ -95,8 +95,8 @@ test('W3-P1 宫格第五瓦片「线索」：点击进案件页（.case-board）
   openHome(ui);
   const names = gridOf(ui).children.filter(n => n.tag === 'button').map(n => n._text);
   assert.deepStrictEqual(names,
-    ['学业', '线索', '课表', '笔记本', '技能', '关系', '日程', '结局', '账本', '帮助'],
-    '入口集与顺序');
+    ['学业', '线索', '课表', '笔记本', '技能', '关系', '日程', '计划', '结局', '账本', '帮助'],
+    '入口集与顺序（P2 计划插在日程之后）');
   tile(ui, '线索').click();
   assert.ok(shell(ui), '线索页仍是壳内二级页（不收壳）');
   assert.ok(firstClass(ui, 'case-board'), '案件板在场');

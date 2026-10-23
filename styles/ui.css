@@ -1009,3 +1009,89 @@ button.case-start { width: 100%; min-height: 44px; border: none; border-radius: 
   .scene-portrait-ghost.on { opacity: 0; }
   .ending-line, .clue-detail.enter { animation: none; }
 }
+
+/* ---- P1 设置收口 / P2 计划页 / P3 排程（2026-10-23 方案 §1–§4）----
+   全部只用既有 token（零新色值、零 backdrop-filter）；关键帧复用 overlay-in（只动
+   transform/opacity）；reduced-motion 直接不播。设置页 z 走 --z-advice，低于引导层，
+   从设置里点「重看引导」时气泡仍压在页面上方。 */
+.settings-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-advice);
+  max-height: 84vh; overflow-y: auto; padding: var(--sp-3) var(--sp-3)
+    calc(var(--sp-4) + env(safe-area-inset-bottom));
+  background: var(--bg); color: var(--fg); border-top: 1px solid var(--off);
+  box-shadow: var(--sh-2); }
+.settings-sheet:not(.off) { animation: overlay-in .24s ease-out; }
+.settings-sheet-head { display: flex; align-items: center; gap: var(--sp-2);
+  margin-bottom: var(--sp-2); }
+.settings-sheet-title { flex: 1; margin: 0; font-size: 1.05rem; font-weight: 700;
+  text-align: center; color: var(--fg); }
+.settings-sheet .close { flex: none; min-width: 44px; min-height: 44px; padding: 8px 12px;
+  background: var(--panel); border: 1.5px solid var(--muted); border-radius: var(--r-sm);
+  color: var(--fg); text-align: center; }
+.settings-group { display: flex; flex-direction: column; gap: var(--sp-2);
+  margin-bottom: var(--sp-3); padding-bottom: var(--sp-2); border-bottom: 1px solid var(--off); }
+.settings-group:last-child { border-bottom: none; }
+.settings-title { margin: 0; font-size: .76rem; font-weight: 700; letter-spacing: .08em;
+  color: var(--accent); }
+.settings-group > button { width: 100%; min-height: 44px; }
+.settings-group .dev, .settings-group .backlog { max-height: 38vh; }
+.settings > button { flex: 1 1 0; text-align: center; }
+
+/* 宫格图标：24px 线面图，缺失由 img.onerror 自隐（只留文字，布局不塌）。 */
+button.app-tile { flex-direction: column; gap: 2px; }
+.app-icon { width: 24px; height: 24px; object-fit: contain; display: block; flex: none; }
+
+/* 计划页：资源卡在上、7×4 排程中段、预计推演与执行在下；手机壳本身可滚。 */
+.plan-page { display: flex; flex-direction: column; gap: var(--sp-3); }
+.plan-head { display: flex; flex-direction: column; gap: 2px; }
+.plan-title { margin: 0; font-size: .96rem; color: var(--fg); }
+.plan-sub { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); }
+.plan-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--sp-2); }
+.plan-card { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px;
+  border-radius: var(--r-md); background: var(--panel); border: 1px solid var(--off); }
+.plan-card-label { font-size: .72rem; letter-spacing: .04em; color: var(--muted); }
+.plan-card-num { font-size: 1.02rem; font-weight: 700; color: var(--fg);
+  font-variant-numeric: tabular-nums; }
+.plan-card-sub { font-size: var(--fs-xs); color: var(--muted); }
+.plan-note { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); }
+.plan-page > .plan-empty { margin: 16px 0 0; text-align: center; font-size: .92rem;
+  line-height: 1.6; color: var(--muted); }
+.plan-grid { display: grid; grid-template-columns: 2.4rem repeat(4, minmax(48px, 1fr));
+  gap: 4px; }
+.plan-cell { min-height: 44px; display: flex; flex-direction: column; gap: 1px;
+  padding: 4px 5px; border-radius: var(--r-sm); background: var(--panel);
+  border: 1px solid var(--off); font-size: .64rem; overflow: hidden; text-align: left; }
+button.plan-cell { width: 100%; }
+.plan-cell.is-class { background: var(--panel-2); border-left: 3px solid var(--accent);
+  color: var(--muted); cursor: default; }
+.plan-cell.has-plan { border-left: 3px solid var(--gold); }
+.plan-cell.picking { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.plan-act { font-weight: 700; line-height: 1.3; color: var(--fg); }
+.plan-loc { line-height: 1.3; color: var(--muted); }
+.plan-cell .plan-empty { font-size: .72rem; color: var(--muted); }
+.plan-picker { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3);
+  border-radius: var(--r-md); background: var(--panel); border: 1px solid var(--gold);
+  max-height: 52vh; overflow-y: auto; }
+.plan-picker-title { margin: 0; font-size: .88rem; color: var(--fg); }
+.plan-options { display: flex; flex-direction: column; gap: 6px; }
+button.plan-option { width: 100%; min-height: 44px; padding: 8px 10px; text-align: left;
+  background: var(--panel-2); border: 1px solid var(--off); border-radius: var(--r-sm);
+  color: var(--fg); font-size: .84rem; }
+button.plan-clear { min-height: 44px; color: var(--stress); }
+button.plan-picker-close { min-height: 44px; }
+.plan-projection { display: flex; flex-direction: column; gap: 6px; padding: var(--sp-3);
+  border-radius: var(--r-md); background: var(--panel); border: 1px solid var(--off); }
+.plan-projection-title { margin: 0; font-size: .88rem; color: var(--fg); }
+.plan-projection-line { margin: 0; font-size: .88rem; font-weight: 700; color: var(--fg);
+  font-variant-numeric: tabular-nums; }
+.plan-projection-note { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+.plan-projection-empty { margin: 0; font-size: var(--fs-xs); color: var(--muted); }
+.plan-warn { margin: 0; padding: 6px 9px; border-radius: var(--r-sm);
+  background: var(--panel-2); color: var(--stress); font-size: var(--fs-xs); line-height: 1.45; }
+.plan-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.plan-actions button { flex: 1 1 100%; min-height: 44px; text-align: center; }
+.plan-hint { margin: 0; font-size: var(--fs-xs); line-height: 1.5; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) {
+  .settings-sheet:not(.off) { animation: none; }
+  /* 尾块重复 ghost 降级：既有测试取「最后一个 reduced-motion 媒体块」做切片断言。 */
+  .scene-portrait-ghost { transition: none; }
+}

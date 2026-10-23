@@ -106,27 +106,31 @@
     // 纯呈现态开关，零写 state；唯一写点是用户显式点「修习」→ G.skills.take（那是玩家动作，不是渲染）。
     var skillOpen = false;
     // P3e-D1 三浮层互斥缝（表现层大重构任务 D）：同时只开一个浮层——开课表即关笔记本/弹窗，
-    // 反之亦然。kind:'table'|'note'|'loc'|'skill'|null(关全部)；只翻这四个 mount 闭包呈现变量，
+    // 反之亦然。kind:'table'|'note'|'loc'|'skill'|null(关全部)；只翻呈现类 mount 闭包变量，
     // 绝不写 state/碰 rngCounter（复放逐位一致不破）。可见性仍由 renderTimetable/renderLocModal/
-    // renderNotebook/renderSkills 依四变量决定，class 契约一字不改。
+    // renderNotebook/renderSkills 依变量决定，class 契约一字不改。
     // W2：手机壳（phonePage）同吃这把单闸——开任何别的浮层即收壳（openPhone 随后再置页）。
+    // P1 设置收口：设置页（settingsOpen）是第五类阻塞面，同吃单闸——开手机/浮层即收设置。
+    var settingsOpen = false;
     function openOverlay(kind, id) {
       tableOpen = (kind === 'table');
       noteOpen = (kind === 'note');
       skillOpen = (kind === 'skill');
       locModalId = (kind === 'loc') ? id : null;
       phonePage = null;
+      settingsOpen = false;
+      planPickKey = null;   // 设置/浮层/手机一开，页内选择器随页收起（纯呈现态）
     }
     // P3k-T1 浮层互斥单闸：可交互浮层（课表/笔记本/地点弹窗/睡前手机/技能树）收敛成一把闸；
     // 开任一即冻结推进/键盘（见 Task2）。settleFlash 是一次性差分浮条（下一 render 即清），
     // 不拦推进，故不入闸——这解决了 P3j W2/W3 结算卡与手机浮层可与彼此、与地点弹窗叠加的口径缺陷。
-    // W2：手机壳宫格/二级页与睡前手机同属阻塞式浮层，一并入闸。
+    // W2：手机壳宫格/二级页与睡前手机同属阻塞式浮层，一并入闸。P1 设置页同入闸。
     function isOverlayOpen() {
       return tableOpen || noteOpen || locModalId !== null || phoneRecap !== null || skillOpen ||
-        phonePage !== null;
+        phonePage !== null || settingsOpen;
     }
     function closeAllOverlays() {
-      openOverlay(null);          // 清 tableOpen/noteOpen/skillOpen/locModalId + phonePage
+      openOverlay(null);          // 清 tableOpen/noteOpen/skillOpen/locModalId/phonePage/settingsOpen
       phoneRecap = null;          // 睡前手机也在闸内（它是全屏阻塞式结算）
     }
     // P3b Task2 抽屉态（mount 闭包域，每局重挂自然重置）：组头默认全展开（undefined=开）。
@@ -141,10 +145,14 @@
     var settleTitle = null;   // P3j-W2：结算卡标题（如「在图书馆主馆 · 自习」）；null=无标题行
     var phoneRecap = null;    // P3j-W3：日终「睡前手机」结算浮层数据 {week,day,notifs:[{app,title,body,time}],summary}；null=关
     // W2 手机壳页路由：null=收壳 / 'home'=App 宫格 / 'study'=学业二级页 / 'case'=线索墙 /
-    // 'relations'=人物志 / 'week'=日程手账 / 'gallery'=结局图鉴 / 'ledger'=账本 /
-    // 'help'=帮助（W6 十宫格）。纯呈现态，绝不入 state；recap（跨日睡前结算）优先级高于
-    // 本变量——两者都空才是整机 off。
+    // 'relations'=人物志 / 'week'=日程手账 / 'plan'=仪表盘排程 / 'gallery'=结局图鉴 /
+    // 'ledger'=账本 / 'help'=帮助（P2 起十一宫格）。纯呈现态，绝不入 state；recap（跨日
+    // 睡前结算）优先级高于本变量——两者都空才是整机 off。
     var phonePage = null;
+    // P2/P3 排程（仪表盘）：纯 mount 闭包操作辅助，**绝不入 state/存档**——
+    // planSlot 键 '<week>-<day>-<slot>'，值 { activity:id, loc:id }；换周后旧键自然失配。
+    // planPickKey=页内选择器当前对准的槽（纯呈现态，null=未开）。
+    var planSlot = {}, planPickKey = null;
     // W5 结局红点（mount 闭包，绝不入档）：galleryUnreadId=本次 mount 新记入册的结局；
     // lastEndingId=上次打开图鉴时的本局结局。二者不等才在宫格点红点。
     var galleryUnreadId = '';
@@ -228,7 +236,7 @@
     // W-C（用户 2026-10-13 指令）：删除手动「改配色」钮——配色改由时段自动驱动（见 renderTheme），
     // 玩家不再需要手动切浅/深；themeOverride 随之移除（复放面本就不入 state）。
     var devBtn = btn('toggle-dev', '结算明细', function () { devOpen = !devOpen; renderDev(); });
-    var backlogBtn = btn('toggle-backlog', '回看', function () { backlogOpen = !backlogOpen; renderBacklog(); });
+    var backlogBtn = btn('toggle-backlog', '历史回顾', function () { backlogOpen = !backlogOpen; renderBacklog(); });
     var tutBox = el('div', 'tutorial off');   // D2 引导 overlay 容器（fixed，零布局位移）
     var tableOverlay = el('div', 'timetable off');   // V2 独立课表浮层（fixed，同 tutBox 形制）
     var locModal = el('div', 'loc-modal off');       // W-A 地点详情弹窗（fixed 遮罩+卡片）
@@ -268,15 +276,37 @@
       if (!stageAttached(boxChoices)) panelScene.appendChild(boxChoices);
     }
     ensureStage();   // 首挂装配（旧形制是一串 panelScene.appendChild(...)，语义逐位等价）
-    settingsBar.appendChild(speedBtn);
-    settingsBar.appendChild(devBtn); settingsBar.appendChild(backlogBtn);
+    // ---- P1 设置收口（2026-10-23 方案 §4）----
+    // 常驻设置页：底栏只留 手机/计划/设置 三钮，其余控件**原按钮实例原 handler** 整体搬进
+    // 本页分组（旧钉 findButton 仍能在 DOM 里找到），显隐只翻 mount 闭包 settingsOpen。
+    // 关闭钮是「设置」的唯一退出；开手机/开浮层/执行计划时 openOverlay 会同时收本页。
+    var settingsSheet = el('div', 'settings-sheet off');
+    var settingsSheetHead = el('div', 'settings-sheet-head');
+    settingsSheetHead.appendChild(el('h2', 'settings-sheet-title', '设置'));
+    settingsSheetHead.appendChild(btn('close', '关闭', function () { closeSettings(); }));
+    settingsSheet.appendChild(settingsSheetHead);
+    function settingsGroup(title) {
+      var box = el('div', 'settings-group');
+      box.appendChild(el('h3', 'settings-title', title));
+      settingsSheet.appendChild(box);
+      return box;
+    }
+    var grpSave = settingsGroup('存档');
+    var grpRead = settingsGroup('阅读');
+    var grpPanels = settingsGroup('面板');
+    var grpGuide = settingsGroup('引导');
+    var grpDev = settingsGroup('开发者');
+    grpRead.appendChild(speedBtn);
+    grpDev.appendChild(devBtn);
+    grpRead.appendChild(backlogBtn);
+    grpRead.appendChild(backlogBox);   // 历史回顾展开面跟着控件走（设置页内滚动）
     // polish-loop Quick Menu：即时存读档走独立 quick 槽，与 autoSave 互不覆写；软失败不抛。
-    settingsBar.appendChild(btn('quick-save', '快存', function () {
+    grpSave.appendChild(btn('quick-save', '快存', function () {
       if (!G.save || !G.save.quickSave) return;
       devMsg = G.save.quickSave(state) ? '已快存' : '快存失败（存储不可用）';
       render();
     }));
-    settingsBar.appendChild(btn('quick-load', '快读', function () {
+    grpSave.appendChild(btn('quick-load', '快读', function () {
       if (!G.save || !G.save.quickLoad) return;
       if (G.save.quickHas && !G.save.quickHas()) { devMsg = '暂无快存'; render(); return; }
       tryLoadSave(G.save.quickLoad);   // 复用主读档的引用保持换态（同一 state 对象，P2 集成不变）
@@ -287,38 +317,43 @@
     var btnVoice = btn('voice-replay off', '重播本句', function () {
       if (cueVoice) { if (G.audio) G.audio.voice(cueVoice); }
     });
-    settingsBar.appendChild(btnVoice);
     // P3k-T6 自动播放开关：文案/激活类由 renderSettings 回显（autoOn 是 mount 闭包态，不入 state）。
     // toggleAuto 是 mount 域函数声明（提升），装配处可前向引用，同 tutReplay 形制。
     var autoBtn = btn('auto', '自动：关', function () { toggleAuto(); });
-    settingsBar.appendChild(autoBtn);
+    grpSave.appendChild(autoBtn);
+    grpSave.appendChild(btnVoice);   // 存档组顺序：快存/快读/自动/重播本句（方案 §4）
     // V2：独立「我的课表」浮层开关（选课后有内容；enroll 相 renderTimetable 自动隐藏）
-    settingsBar.appendChild(btn('toggle-timetable', '我的课表', function () {
+    grpPanels.appendChild(btn('toggle-timetable', '我的课表', function () {
       openOverlay(tableOpen ? null : 'table'); render();
     }));
     // W-E：笔记本浮层开关（归纳已收集情报；空态引导去探索）
-    settingsBar.appendChild(btn('toggle-notebook', '笔记本', function () {
+    grpPanels.appendChild(btn('toggle-notebook', '笔记本', function () {
       openOverlay(noteOpen ? null : 'note'); render();
     }));
     // polish-loop：技能树浮层开关（第五类可交互浮层，走同一把 openOverlay 互斥单闸）
-    settingsBar.appendChild(btn('toggle-skills', '技能', function () {
+    grpPanels.appendChild(btn('toggle-skills', '技能', function () {
       openOverlay(skillOpen ? null : 'skill'); render();
     }));
-    // W2：手机壳入口（宫格 → 二级页）。与其余浮层同吃单闸；睡前 recap 在场时导航让位（见 openPhone）。
-    settingsBar.appendChild(btn('phone-open', '手机', function () { openPhone('home'); }));
     // P3d W5b（用户指令 #2·D2 收尾）：引导管理升为正式设置面入口（dev 抽屉按钮保留并
     // 改名让位）。「不再看引导」写 off=永久静默；「重看引导」reset 回首启按当前相补位。
     if (TUT) {
-      settingsBar.appendChild(btn('tutorial-replay', '重看引导', function () { tutReplay(); }));
-      settingsBar.appendChild(btn('tutorial-off', '不再看引导', function () {
+      grpGuide.appendChild(btn('tutorial-replay', '重看引导', function () { tutReplay(); }));
+      grpGuide.appendChild(btn('tutorial-off', '不再看引导', function () {
         G.tutorial.write(TUT.LS_OFF); tutStep = null; render();
       }));
     }
+    grpDev.appendChild(devBox);   // 调试抽屉展开面在设置页内（按钮仍叫「结算明细」，旧钉不变）
+    // P2 底栏三钮：手机（原 phone-open）/ 计划（仪表盘）/ 设置（本页）。顺序即 DOM 序。
+    settingsBar.appendChild(btn('phone-open', '手机', function () { openPhone('home'); }));
+    settingsBar.appendChild(btn('plan-open', '计划', function () {
+      openPhone('plan');   // 与宫格瓦片同一入口；睡前 recap 在场时让位
+    }));
+    settingsBar.appendChild(btn('settings-open', '设置', function () { openSettings(); }));
     // U1 重叠修复：statusbar + 档位条合并进单个 .hud sticky 容器（旧 .tiers sticky top:56px
     // 是宽屏魔数，窄屏时间头换行即压脸）——外层一次 sticky，内层随流，永不互叠。
     var hud = el('div', 'hud');
     hud.appendChild(statusbar); hud.appendChild(tierBox); hud.appendChild(statusBox);   // P3j-W1：去冗余 .stats 三条 bar，状态统一由 .tiers 卡片承载；polish-loop 状态 chips 紧随其后
-    [hud, panelMap, panelActs, panelScene, btnAdvance, devBox, backlogBox, settingsBar, tutBox, tableOverlay, locModal, noteOverlay, skillOverlay, phoneBox, clueToastBox]
+    [hud, panelMap, panelActs, panelScene, btnAdvance, settingsBar, tutBox, tableOverlay, locModal, noteOverlay, skillOverlay, phoneBox, clueToastBox, settingsSheet]
       .forEach(function (n) { app.appendChild(n); });
 
     // ---- 打字机 ----
@@ -694,6 +729,7 @@
     function navPhone(page) {
       if (phoneRecap) return;             // 日结算优先级最高：app 导航一律让位
       phonePage = page || 'home';
+      if (phonePage !== 'plan') planPickKey = null;   // 离开计划页即收页内选择器
       if (phonePage === 'case') {         // 打开线索页＝清未读角标、从板面重新开始
         caseUnread = 0; caseClueId = null; caseWrong = null;
       }
@@ -702,17 +738,33 @@
     }
     function openPhone(page) {
       if (phoneRecap) return;             // 同上：睡前 recap 未关时点「手机」不换页
-      openOverlay(null);                  // 先挤掉课表/笔记本/技能/地点弹窗（单闸互斥）
+      openOverlay(null);                  // 先挤掉课表/笔记本/技能/地点弹窗/设置页（单闸互斥）
       phonePage = page || 'home';
+      if (phonePage !== 'plan') planPickKey = null;
       if (phonePage === 'case') { caseUnread = 0; caseClueId = null; caseWrong = null; }
       if (phonePage === 'gallery') lastEndingId = state.endingId || '';
       render();
+    }
+    // P1 设置页开关（纯呈现态，零写 state、零碰 rngCounter）：recap 未关时让位（同 openPhone）。
+    function openSettings() {
+      if (phoneRecap) return;
+      openOverlay(null);                  // 收手机/全部浮层，再亮设置页
+      settingsOpen = true;
+      render();
+    }
+    function closeSettings() {
+      settingsOpen = false;
+      render();
+    }
+    function renderSettingsSheet() {
+      settingsSheet.className = settingsOpen ? 'settings-sheet' : 'settings-sheet off';
     }
     function phonePageTitle() {
       if (phonePage === 'home') return '手机';
       if (phonePage === 'case') return caseTitle();
       if (phonePage === 'relations') return '人物志';
       if (phonePage === 'week') return '日程手账';
+      if (phonePage === 'plan') return '计划';
       if (phonePage === 'gallery') return '结局图鉴';
       if (phonePage === 'ledger') return '账本';
       if (phonePage === 'help') return '帮助';
@@ -733,6 +785,7 @@
       else if (phonePage === 'case') body = renderCasePage();
       else if (phonePage === 'relations') body = renderRelationsPage();
       else if (phonePage === 'week') body = renderWeekPage();
+      else if (phonePage === 'plan') body = renderPlanPage();
       else if (phonePage === 'gallery') body = renderGalleryPage();
       else if (phonePage === 'ledger') body = renderLedgerPage();
       else if (phonePage === 'help') body = renderHelpPage();
@@ -750,19 +803,30 @@
     }
     function renderPhoneHome() {
       var grid = el('div', 'phone-home');
+      // P4 图标钩子（贴图后续波次生成）：瓦片 = icon-<page>.png + 标签文字；
+      // 图缺失软失败（onerror 隐藏），标签文字一字不动（旧钉按文本找钮）。
+      // 11 格：计划插在日程之后（P2 仪表盘），其余次序沿用 W6 十宫格。
       [
-        ['学业', function () { navPhone('study'); }],
-        ['线索', function () { navPhone('case'); }],
-        ['课表', function () { openOverlay('table'); render(); }],
-        ['笔记本', function () { openOverlay('note'); render(); }],
-        ['技能', function () { openOverlay('skill'); render(); }],
-        ['关系', function () { navPhone('relations'); }],
-        ['日程', function () { navPhone('week'); }],
-        ['结局', function () { navPhone('gallery'); }],
-        ['账本', function () { navPhone('ledger'); }],
-        ['帮助', function () { navPhone('help'); }]
+        ['学业', 'study', function () { navPhone('study'); }],
+        ['线索', 'clue', function () { navPhone('case'); }],
+        ['课表', 'timetable', function () { openOverlay('table'); render(); }],
+        ['笔记本', 'notebook', function () { openOverlay('note'); render(); }],
+        ['技能', 'skills', function () { openOverlay('skill'); render(); }],
+        ['关系', 'relations', function () { navPhone('relations'); }],
+        ['日程', 'week', function () { navPhone('week'); }],
+        ['计划', 'plan', function () { navPhone('plan'); }],
+        ['结局', 'gallery', function () { navPhone('gallery'); }],
+        ['账本', 'ledger', function () { navPhone('ledger'); }],
+        ['帮助', 'help', function () { navPhone('help'); }]
       ].forEach(function (t, i) {
-        var b = btn('app-tile', t[0], t[1]);
+        var b = btn('app-tile', t[0], t[2]);
+        var icon = el('img', 'app-icon');
+        icon.src = 'assets/img/ui/icon-' + t[1] + '.png';
+        icon.alt = '';
+        icon.onerror = function () { this.style.display = 'none'; };   // 软失败：缺图只留文字
+        // 真 DOM：插在文字节点之前（图标在上、标签在下）；假 DOM 无 insertBefore ⇒ 追加即可。
+        if (b.insertBefore) b.insertBefore(icon, b.firstChild);
+        else b.appendChild(icon);
         b.style.animationDelay = (i * 30) + 'ms';   // 逐个浮入（关键帧只动 transform/opacity）
         // 选课相课表浮层自隐（renderTimetable 既有口径），此处禁入免得「点了什么都不出」的死路。
         if (t[0] === '课表' && phase === 'enroll') b.disabled = true;
@@ -1133,8 +1197,9 @@
       (G.data.courses || []).forEach(function (c) { if (c.id === cid) out = c; });
       return out;
     }
-    function renderStudyPage() {
-      var wrap = el('div', 'study-page');
+    // 学业快照：成绩单表头四统计与计划页资源卡共用同一份计算（加权 GPA / 已修学分 /
+    // 挂科数 / 出勤），杜绝两处口径漂移。纯只读 state/data，零 rng。
+    function studySnapshot() {
       var rows = [];
       var creditDone = 0, wSum = 0, wCredit = 0, failN = 0, attendN = 0;
       (state.courses || []).forEach(function (cid) {
@@ -1152,6 +1217,12 @@
         rows.push({ co: co, g: g, credits: credits, att: att, scored: scored, shown: shown,
           prep: (G.exams && G.exams.prepPct) ? G.exams.prepPct(state, cid) : 0 });
       });
+      return { rows: rows, gpaText: wCredit ? (wSum / wCredit).toFixed(2) : '—',
+               creditDone: creditDone, failN: failN, attendN: attendN };
+    }
+    function renderStudyPage() {
+      var wrap = el('div', 'study-page');
+      var snap = studySnapshot();
       var head = el('div', 'study-head');
       function stat(label, value) {
         var d = el('div', 'study-stat');
@@ -1159,13 +1230,13 @@
         d.appendChild(el('span', 'study-stat-num', value));
         return d;
       }
-      head.appendChild(stat('加权 GPA', wCredit ? (wSum / wCredit).toFixed(2) : '—'));
-      head.appendChild(stat('已修学分', String(creditDone)));
-      head.appendChild(stat('挂科数', String(failN)));
-      head.appendChild(stat('出勤', attendN + ' 段'));
+      head.appendChild(stat('加权 GPA', snap.gpaText));
+      head.appendChild(stat('已修学分', String(snap.creditDone)));
+      head.appendChild(stat('挂科数', String(snap.failN)));
+      head.appendChild(stat('出勤', snap.attendN + ' 段'));
       wrap.appendChild(head);
       if (!(state.courses || []).length) wrap.appendChild(el('p', 'study-empty', '这学期还没选课'));
-      rows.forEach(function (r) {
+      snap.rows.forEach(function (r) {
         var row = el('div', 'study-row' + (r.g && r.g.fail ? ' failed' : ''));
         var main = el('div', 'study-main');
         main.appendChild(el('span', 'study-name', r.co.name));
@@ -1404,6 +1475,252 @@
       else listE.appendChild(el('p', 'appt-empty', '还没有已结束的预约'));
       secE.appendChild(listE);
       wrap.appendChild(secE);
+      return wrap;
+    }
+
+    // ---- P2 计划页 / P3 排程（仪表盘资源管理 + 排程推演；方案 2026-10-23 §1–§3）----
+    // 纯呈现页：资源卡/网格/预计推演只读 state/data 与纯查询。计划槽只活在 mount 闭包
+    // （planSlot），绝不写 state.plan、不入存档：它是操作辅助，不是游戏事实。唯一写 state 的
+    // 路径是玩家点「执行本段/今天/到事件」→ 既有玩家动作（移动 + pendingAction + onAdvance）。
+    function planKeyOf(week, day, slot) { return week + '-' + day + '-' + slot; }
+    function planSigned(n) {
+      n = Math.round(n);
+      return (n > 0 ? '+' : (n < 0 ? '−' : '±')) + Math.abs(n);
+    }
+    function planCard(label, value, sub) {
+      var card = el('div', 'plan-card');
+      card.appendChild(el('span', 'plan-card-label', label));
+      card.appendChild(el('span', 'plan-card-num', value));
+      if (sub) card.appendChild(el('span', 'plan-card-sub', sub));
+      return card;
+    }
+    function planLocName(id) {
+      var l = G.map.byId(id);
+      return l ? (l.name || id) : id;
+    }
+    // 本周计划合计：负 cost.energy = 回精力，故精力增量取 −cost.energy；钱包增量 = 收入 − 支出。
+    // 同时收集地点在对应时段不开门/行动与时段不合的风险（只读判定，不改计划）。
+    function planTotals() {
+      var out = { count: 0, energy: 0, money: 0, fatigue: 0, badLoc: [], badSlot: [] };
+      Object.keys(planSlot).forEach(function (key) {
+        var p = planSlot[key];
+        if (!p) return;
+        var parts = key.split('-');
+        if (Number(parts[0]) !== state.week) return;   // 旧周计划自然失配，不参与本周推演
+        var a = G.activities.byId(p.activity);
+        if (!a) return;
+        var day = Number(parts[1]), slot = parts[2];
+        out.count++;
+        out.energy -= a.cost.energy;
+        out.money += (a.income || 0) - (a.cost.money || 0);
+        out.fatigue += a.fatigueWeek || 0;
+        var loc = G.map.byId(p.loc || a.location);
+        if (!G.map.isOpen(loc, slot))
+          out.badLoc.push({ day: day, slot: slot, act: a.name, loc: planLocName(p.loc || a.location) });
+        if ((a.slotType || []).indexOf(slot) < 0)
+          out.badSlot.push({ day: day, slot: slot, act: a.name });
+      });
+      return out;
+    }
+    // 执行入口的共用写点：当前槽有计划且不是课段 ⇒ 玩家「自己移动到计划地点并做计划行动」。
+    // 与手动玩法同一对既有字段（state.location / state.pendingAction），零新 state 字段。
+    function applyPlanAtCurrent() {
+      if (state.ended || phase !== 'plan' || isClass()) return;
+      var p = planSlot[planKeyOf(state.week, state.day, slotName())];
+      if (!p) return;
+      var a = G.activities.byId(p.activity);
+      if (!a) return;
+      state.location = p.loc;
+      state.pendingAction = a.id;
+    }
+    function openPlanPicker(key) { planPickKey = key; render(); }
+    function executePlanSegment() {
+      applyPlanAtCurrent();
+      phonePage = null;          // 执行＝收手机（计划页不再挡着段推进）
+      planPickKey = null;        // 页内选择器不跨执行残留（旧周旧槽的闭包键一律作废）
+      render();                  // 先收壳：即使 onAdvance 在终局/场景相 no-op 也不留半开手机
+      onAdvance();
+    }
+    // 执行今天：至少走一段，遇事件/终局/跨日/睡前手机即停；至多 8 段防死循环。
+    // 选项永不由机器点：phase==='scene' 一律停（玩家自己选）。
+    function executePlanToday() {
+      phonePage = null;
+      planPickKey = null;
+      render();
+      var w0 = state.week, d0 = state.day, n = 0;
+      while (n < 8 && !state.ended && phase === 'plan' && !phoneRecap &&
+             state.week === w0 && state.day === d0) {
+        applyPlanAtCurrent();
+        onAdvance();
+        n++;
+        if (phase === 'scene' || state.ended) break;
+        if (phoneRecap || state.week !== w0 || state.day !== d0) break;
+      }
+      render();
+    }
+    // 执行到事件：跨日不停（周内日结算顺手收起，纯闭包数据不落盘），直到事件/终局/本周结束，
+    // 至多 40 段。遇事件仍停在 scene 相，选项等玩家点。
+    function executePlanToEvent() {
+      phonePage = null;
+      planPickKey = null;
+      render();
+      var w0 = state.week, n = 0;
+      while (n < 40 && !state.ended && phase === 'plan' && !phoneRecap &&
+             state.week === w0) {
+        applyPlanAtCurrent();
+        onAdvance();
+        n++;
+        if (phase === 'scene' || state.ended) break;
+        if (state.week !== w0) break;      // 周界：保持 doStep 刚生成的周/日结算面
+        if (phoneRecap) phoneRecap = null; // 周内跨日：收起日结算继续（跨日不停）
+      }
+      render();
+    }
+    function renderPlanPage() {
+      var wrap = el('div', 'plan-page');
+      var head = el('div', 'plan-head');
+      head.appendChild(el('h3', 'plan-title', '计划'));
+      head.appendChild(el('p', 'plan-sub', '排好这一周，再按回合推进'));
+      wrap.appendChild(head);
+      // 资源卡（只读 state）：每张与 state 同值；预计值只出现在下方排程推演，绝不混写。
+      var cap = (G.fatigue && G.fatigue.energyCap) ? G.fatigue.energyCap(state) : cfg.ENERGY_BASE;
+      var mult = (G.economy && G.economy.expectMult) ? G.economy.expectMult(state) : 1;
+      var expect = (typeof state.expectation === 'number') ? state.expectation : cfg.EXPECT_BASELINE;
+      var snap = studySnapshot();
+      var walked = (state.history || []).filter(function (h) { return h && h.w === state.week; }).length;
+      var cards = el('div', 'plan-cards');
+      cards.appendChild(planCard('钱包', '¥' + Math.round(state.resources.money)));
+      cards.appendChild(planCard('精力', Math.round(state.resources.energy) +
+        ' / ' + Math.round(cap)));
+      cards.appendChild(planCard('疲劳', Math.round(state.resources.fatigue) +
+        ' / ' + cfg.FATIGUE_CAP));
+      cards.appendChild(planCard('压力', Math.round(state.attrs.stress) + ' / 100'));
+      cards.appendChild(planCard('家里期望', String(Math.round(expect)), '发放 ×' + mult));
+      cards.appendChild(planCard('加权 GPA', snap.gpaText));
+      cards.appendChild(planCard('已修学分', String(snap.creditDone)));
+      cards.appendChild(planCard('本周已走', walked + ' 段'));
+      wrap.appendChild(cards);
+      wrap.appendChild(el('p', 'plan-note', '数值来自当前存档；预计值见下方排程'));
+      if (!state.enrolled) {
+        wrap.appendChild(el('p', 'plan-empty', '选完课再来排程'));
+        wrap.appendChild(el('p', 'plan-hint', '选课结束后，这里才会出现这一周的行动格。'));
+        return wrap;
+      }
+      // 7 天 × 4 段网格：沿用 .week-grid 视觉语言（课程/预约同源），每格多一个计划槽。
+      // 课格是 div（不可聚焦/不可排）；非课格是 button（≥44px、键盘可达）。
+      var grid = el('div', 'plan-grid');
+      grid.appendChild(el('span', 'week-corner', ''));
+      G.clock.SLOTS.forEach(function (sl) {
+        grid.appendChild(el('span', 'week-slot-head', SLOT_CN[sl] || sl));
+      });
+      var curIdx = (state.day - 1) * G.clock.SPP + state.slot;
+      // 每格一个独立激活记录（ES5 var 无块作用域）：点击闭包必须捕获自己的 key，
+      // 否则所有格的 openPlanPicker 都指向循环末格（本波实现期踩过的坑）。
+      function planCellAt(day, sl, key, co, ap, plan, idx) {
+        var cls = 'plan-cell week-cell' + (co ? ' is-class' : '') +
+          (ap ? ' has-appt' : '') + (plan && !co ? ' has-plan' : '') +
+          (planPickKey === key ? ' picking' : '') +
+          (idx === curIdx ? ' now' : (idx < curIdx ? ' past' : ''));
+        var cell;
+        if (co) {
+          cell = el('div', cls);
+          cell.setAttribute('title', '本周有课');
+          cell.setAttribute('aria-label', (co.name || co.id) + ' · 本周有课');
+        } else {
+          cell = btn(cls, '', function () { openPlanPicker(key); });
+          cell.setAttribute('aria-label', '排程 ' + dayCn(day) + ' ' + (SLOT_CN[sl] || sl));
+        }
+        cell.setAttribute('data-day', String(day));
+        cell.setAttribute('data-slot', sl);
+        cell.setAttribute('data-key', key);
+        if (co) {
+          cell.appendChild(el('span', 'week-course', co.name || co.id));
+        } else if (plan) {
+          var pa = G.activities.byId(plan.activity);
+          cell.appendChild(el('span', 'plan-act', pa ? pa.name : '计划'));
+          cell.appendChild(el('span', 'plan-loc', planLocName(plan.loc)));
+        } else {
+          cell.appendChild(el('span', 'plan-empty', '＋'));
+        }
+        if (ap) cell.appendChild(el('span', 'week-appt', npcLabel(ap.npc)));
+        return cell;
+      }
+      for (var day = 1; day <= G.clock.DAYS; day++) {
+        grid.appendChild(el('span', 'week-day-head', dayCn(day)));
+        for (var si = 0; si < G.clock.SLOTS.length; si++) {
+          var sl = G.clock.SLOTS[si];
+          var idx = (day - 1) * G.clock.SPP + si;
+          var key = planKeyOf(state.week, day, sl);
+          var co = G.schedule.courseAt(state, day, sl);
+          var ap = null;
+          (state.appointments || []).forEach(function (a) {
+            if (!ap && a.status === 'pending' && a.week === state.week &&
+                a.day === day && a.slot === sl) ap = a;
+          });
+          grid.appendChild(planCellAt(day, sl, key, co, ap, planSlot[key] || null, idx));
+        }
+      }
+      wrap.appendChild(grid);
+      // 页内行动选择器（不是新浮层）：列出 data/activities 全部行动 + 原生地点；
+      // 已排槽给「清除」。选项是按钮，长表在 .plan-picker 内滚动。
+      if (planPickKey) {
+        var pickKey = planPickKey;
+        var curPlan = planSlot[pickKey] || null;
+        var picker = el('div', 'plan-picker');
+        picker.appendChild(el('h4', 'plan-picker-title', '这段做什么'));
+        var opts = el('div', 'plan-options');
+        (G.data.activities || []).forEach(function (a) {
+          var b = btn('plan-option', a.name + ' · ' + planLocName(a.location), function () {
+            planSlot[pickKey] = { activity: a.id, loc: a.location };
+            planPickKey = null;
+            render();
+          });
+          b.setAttribute('data-activity', a.id);
+          opts.appendChild(b);
+        });
+        picker.appendChild(opts);
+        if (curPlan) {
+          picker.appendChild(btn('plan-clear', '清除', function () {
+            delete planSlot[pickKey]; planPickKey = null; render();
+          }));
+        }
+        picker.appendChild(btn('plan-picker-close', '收起', function () {
+          planPickKey = null; render();
+        }));
+        wrap.appendChild(picker);
+      }
+      // 预计推演（只读闭包计划）：明确与当前值分开，标「不含事件与状态修正」。
+      var t = planTotals();
+      var proj = el('section', 'plan-projection');
+      proj.appendChild(el('h4', 'plan-projection-title', '预计推演'));
+      proj.appendChild(el('p', 'plan-projection-line',
+        '预计精力 ' + planSigned(t.energy) + ' / 钱包 ' + planSigned(t.money) +
+        ' / 疲劳 ' + planSigned(t.fatigue)));
+      proj.appendChild(el('p', 'plan-projection-note', '预计不含事件与状态修正，实际以结算为准'));
+      if (!t.count) proj.appendChild(el('p', 'plan-projection-empty', '还没有排任何行动'));
+      if (t.energy < 0)
+        proj.appendChild(el('p', 'plan-warn',
+          '排程净消耗精力 ' + Math.abs(Math.round(t.energy)) + '，精力可能见底'));
+      if (state.resources.energy + t.energy < 0)
+        proj.appendChild(el('p', 'plan-warn', '照此排程，精力会见底'));
+      t.badLoc.forEach(function (w) {
+        proj.appendChild(el('p', 'plan-warn',
+          dayCn(w.day) + ' ' + (SLOT_CN[w.slot] || w.slot) + '：' + w.loc +
+          ' 此时段不开门（计划《' + w.act + '》去不了）'));
+      });
+      t.badSlot.forEach(function (w) {
+        proj.appendChild(el('p', 'plan-warn',
+          dayCn(w.day) + ' ' + (SLOT_CN[w.slot] || w.slot) + '：《' + w.act +
+          '》不在此时段'));
+      });
+      wrap.appendChild(proj);
+      var actions = el('div', 'plan-actions');
+      actions.appendChild(btn('plan-exec-one', '执行本段', function () { executePlanSegment(); }));
+      actions.appendChild(btn('plan-exec-day', '执行今天', function () { executePlanToday(); }));
+      actions.appendChild(btn('plan-exec-event', '执行到事件', function () { executePlanToEvent(); }));
+      wrap.appendChild(actions);
+      wrap.appendChild(el('p', 'plan-hint',
+        '只有点上面的执行按钮才会按计划自动移动；普通游玩仍要自己在地图上走。'));
       return wrap;
     }
 
@@ -2729,6 +3046,7 @@
       renderLocModal();    // W-A 地点详情弹窗（locModalId 空或非 plan 相即自隐）
       renderNotebook();    // W-E 笔记本浮层（noteOpen 关即自隐）
       renderSkills();      // polish-loop 技能树浮层（skillOpen 关即自隐）
+      renderSettingsSheet();   // P1 常驻设置页（settingsOpen 关即自隐）
       renderPhone();       // P3j-W3 睡前手机日结算浮层（phoneRecap 为 null 即自隐）
       // 地图随段换光（§12.5）：lit-<段> 类挂地图容器，CSS filter/遮罩实现，不重画底图
       var lit = ' lit-' + slotName();

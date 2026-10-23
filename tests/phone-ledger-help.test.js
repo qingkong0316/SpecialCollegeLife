@@ -111,14 +111,14 @@ function keyframeBlock(css, name) {
     '@keyframes ' + name + ' 须同时动 opacity/transform');
 }
 
-// 1. 十宫格 + 两页入闸 + Esc 逐级返回
-test('W6-L1 十宫格：账本/帮助各开二级页并入单闸；Esc 二级页→宫格→收壳', () => {
+// 1. 十一宫格 + 两页入闸 + Esc 逐级返回
+test('W6-L1 十一宫格：账本/帮助各开二级页并入单闸；Esc 二级页→宫格→收壳', () => {
   const { c, ui, api } = mountUI({ courses: ['math'] });
   openHome(ui);
   const names = gridOf(ui).children.filter(n => n.tag === 'button').map(n => n._text);
   assert.deepStrictEqual(names,
-    ['学业', '线索', '课表', '笔记本', '技能', '关系', '日程', '结局', '账本', '帮助'],
-    '十宫格入口集与顺序');
+    ['学业', '线索', '课表', '笔记本', '技能', '关系', '日程', '计划', '结局', '账本', '帮助'],
+    '十一宫格入口集与顺序（P2 计划插在日程之后）');
   [['账本', 'ledger-page'], ['帮助', 'help-page']].forEach(([name, cls]) => {
     if (!shell(ui)) openHome(ui);
     tile(ui, name).click();

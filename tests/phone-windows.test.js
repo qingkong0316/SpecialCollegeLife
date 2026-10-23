@@ -85,14 +85,14 @@ function openPage(ui, name) {
   tile(ui, name).click();
 }
 
-// 1. 宫格十入口 + 三页各入单闸；开其它浮层即收壳
-test('W5-P1 宫格十入口：关系/日程/结局各开二级页并入单闸，开课表浮层即收壳', () => {
+// 1. 宫格十一入口 + 三页各入单闸；开其它浮层即收壳
+test('W5-P1 宫格十一入口：关系/日程/结局各开二级页并入单闸，开课表浮层即收壳', () => {
   const { ui, api } = mountUI({ courses: ['math'] });
   openHome(ui);
   const names = gridOf(ui).children.filter(n => n.tag === 'button').map(n => n._text);
   assert.deepStrictEqual(names,
-    ['学业', '线索', '课表', '笔记本', '技能', '关系', '日程', '结局', '账本', '帮助'],
-    '十个功能瓦片与顺序');
+    ['学业', '线索', '课表', '笔记本', '技能', '关系', '日程', '计划', '结局', '账本', '帮助'],
+    '十一个功能瓦片与顺序（P2 计划插在日程之后）');
   [
     ['关系', 'rel-list', '人物志'],
     ['日程', 'week-grid', '日程手账'],
