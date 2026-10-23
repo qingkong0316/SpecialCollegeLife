@@ -144,6 +144,15 @@ test('P1 设置页：开页入闸、Esc 收页、开手机挤掉设置；页内�
   assert.strictEqual(titleOf(ui), '手机');
   press(c, 'Escape');
   assert.strictEqual(shell(ui), null, 'Esc 收手机');
+  // 设置页自带「关闭」钮（.settings-sheet .close）：收页并出闸。
+  dom.findButtonExact(ui, '设置').click();
+  assert.ok(!isOff(sheet()));
+  const closeBtn = dom.findButtonExact(sheet(), '关闭');
+  assert.ok(closeBtn, '设置页缺关闭钮');
+  assert.ok(/(^|\s)close(\s|$)/.test(closeBtn.className), '关闭钮挂 .close');
+  closeBtn.click();
+  assert.ok(isOff(sheet()), '关闭钮收设置页');
+  assert.strictEqual(api.__test.isOverlayOpen(), false, '关闭钮出闸');
 });
 
 // 3. P2：计划瓦片入页；资源卡与种子 state 1:1（钱/精力/疲劳/压力/期望/GPA/学分/本周已走）。
