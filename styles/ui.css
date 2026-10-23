@@ -340,15 +340,13 @@ button.loc { position: absolute; transform: translate(-50%, -50%);
 button.loc.far { color: #fff; opacity: .5; }
 button.loc.here { border-color: var(--gold); font-weight: 700;
   box-shadow: 0 0 0 3px rgba(197, 164, 76, .5), 0 2px 8px rgba(20, 30, 44, .34); }
-button.loc:hover { transform: translate(-50%, -50%) scale(1.16); z-index: 6; }
-button.loc.selected { border-color: var(--accent); transform: translate(-50%, -50%) scale(1.12);
-  z-index: 6; box-shadow: 0 0 0 3px rgba(47, 93, 107, .45), 0 3px 10px rgba(20, 30, 44, .3); }
+/* hover/selected 的反馈统一放在文件尾「地图标签悬停命中性」块：绝不改 transform（居中会丢）。 */
 /* P3h：出校门/返回校园 切换钮（贴校门位置，底图左下牌坊一带）。 */
 .map-gate { position: absolute; transform: translate(-50%, -50%); z-index: 5;
   padding: 5px 12px; border-radius: 999px; font-size: .72rem; font-weight: 700; cursor: pointer;
   background: var(--accent); color: var(--on-accent); border: 1px solid rgba(255, 255, 255, .5);
   box-shadow: 0 3px 10px rgba(0, 0, 0, .4); transition: transform .16s ease; }
-.map-gate:hover { transform: translate(-50%, -50%) scale(1.06); }
+/* .map-gate:hover 的反馈同样在文末悬停命中性块；这里不再写 scale。 */
 .npc-badge { position: absolute; right: -7px; top: -7px; min-width: 16px; height: 16px;
   border-radius: 50%; background: var(--fg); color: var(--bg); font-size: .58rem;
   line-height: 16px; text-align: center; border: 1px solid var(--bg); }
@@ -560,8 +558,10 @@ button.advice-go { flex: 0 0 auto; min-height: 40px; background: var(--accent);
 /* polish-loop 立绘呼吸感：入场后用 CSS translate（独立于 transform，不覆盖 has-choices 的 translateY 位移）做 ±2px 微浮动 */
 @keyframes portrait-breathe { 0%, 100% { translate: 0 0; } 50% { translate: 0 -2px; } }
 /* polish-loop 按钮微悬停缩放（目标明列「微悬停缩放效果」）；disabled/active 不吃——:active 按下回弹由既有规则负责，:not(:active) 防本行覆盖它 */
-button:hover:where(:not(:disabled)):not(:active) { transform: scale(1.03); }
-@media (prefers-reduced-motion: reduce) { button:hover:where(:not(:disabled)):not(:active) { transform: none; } }
+button:hover:where(:not(:disabled)):not(:active):not(.loc):not(.map-gate) { transform: scale(1.03); }
+@media (prefers-reduced-motion: reduce) {
+  button:hover:where(:not(:disabled)):not(:active):not(.loc):not(.map-gate) { transform: none; }
+}
 .timetable:not(.off), .notebook:not(.off), .skill-tree:not(.off) { animation: overlay-in .24s ease-out; }
 .map-avatar.moving { animation: avatar-bob .5s ease; }
 @media (prefers-reduced-motion: reduce) {
@@ -1125,3 +1125,38 @@ button.rel-profile-btn { margin-top: 6px; min-height: 40px; background: var(--pa
    地点的照片药丸用内联 style.backgroundImage，内联优先级更高，不会被这里覆盖。 */
 button[class] { background-image: var(--btn-paper); background-size: 180px auto;
   background-repeat: repeat; background-blend-mode: multiply; }
+
+/* ---- 2026-10-23 地图标签悬停命中性（用户反馈：鼠标一放上去标签就跳，点都点不到）----
+   根因：.loc / .map-gate 用 transform: translate(-50%,-50%) 居中；全站 hover 的
+   `transform: scale(1.03)` 选择器（以及 reduced-motion 的 transform:none）把整条
+   transform 覆盖掉，translate 丢失 ⇒ 悬停瞬间标签向右下跳半格；原来的 .loc:hover
+   scale(1.16) 又在鼠标下扩大目标，抖动叠加。
+   修法：① 全局 hover 位移规则排除地图控件；② 地图控件 hover/selected/active 一律
+   保留 translate、只用描边/阴影/亮度做反馈；③ 键盘焦点给可见环；④ 不再动 transform。 */
+button.loc { transition: border-color .16s ease, box-shadow .16s ease, filter .16s ease; }
+button.loc:hover, button.loc.selected {
+  transform: translate(-50%, -50%);   /* 居中不变；不缩放、不位移 */
+  z-index: 6;
+  border-color: var(--gold);
+  background-color: var(--panel-2);
+  box-shadow: 0 0 0 3px var(--gold), var(--sh-2);
+  filter: brightness(1.06);
+}
+button.loc:active { transform: translate(-50%, -50%); filter: brightness(.96); }
+button.map-gate { transition: border-color .16s ease, box-shadow .16s ease, filter .16s ease; }
+button.map-gate:hover {
+  transform: translate(-50%, -50%);   /* 居中不变；不缩放 */
+  border-color: var(--gold);
+  background: var(--accent);
+  box-shadow: var(--sh-2);
+  filter: brightness(1.06);
+}
+button.map-gate:active { transform: translate(-50%, -50%); filter: brightness(.96); }
+button.loc:focus-visible, button.map-gate:focus-visible {
+  outline: 2px solid var(--gold); outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  button.loc, button.map-gate { transition: none; }
+  /* 尾块重复 ghost 降级：既有钉取「最后一个 reduced-motion 媒体块」做切片断言。 */
+  .scene-portrait-ghost { transition: none; }
+}
