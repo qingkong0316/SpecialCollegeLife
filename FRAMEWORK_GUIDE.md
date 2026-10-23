@@ -4,7 +4,7 @@
 结论是：绝大多数情况下你只需要改 `data/` 下的表，不需要动 `js/` 一行代码。
 
 - 运行方式：直接用浏览器打开仓库根目录的 `index.html`（零构建、零依赖、零服务器）。
-- 回归方式：`node tests/run.js`（当前 665 钉全绿）。
+- 回归方式：`node tests/run.js`（当前 686 钉全绿）。
 - 静态查表方式：浏览器打开 `tools/checker.html`（数据体检台），`node tools/coverage.js`（事件可达性覆盖率）。
 - **想抄现成的**：`data/samples/ext-content-sample.js` 是一份**真数据**的扩能范例——2 个示范角色（沈语/周姨）+ 3 个示范大学地点（蔷薇园/天文台/老巷糖水铺），含立绘差分绑定、专属剧情（带选项+逐句演出+配音键）、氛围碎片、4 段抵达旁白。它不在 `index.html` 的装载链里（`tests/sample-content.test.js` 有"不得偷偷上线"钉），但每个形状都被测试并进真引擎跑过 checker + 假 DOM 渲染 + 同种子复放，所以抄它不会抄到烂模板。文件头写了三种用法（抄 / 玩 / 测）。
 
@@ -102,6 +102,8 @@
   archetype: '示范',                // 人设标签（文本面用）
   source: 'academic',              // 'academic' 校内 / 'external' 校外
   romance: true,                    // 是否可进恋爱线
+  bio: '一句无剧透简介（人物志常显）',
+  story: '故事简介（剧透；人物志档案里阶段≥2 或 keyevt_3 才解锁）',
   portraits: { neutral: '…' },      // 设计期人设键（美术台账用，引擎不消费）
   schedule: {                       // 出没表：键 '<day 1-7>-<slot>'，值 [{loc, w}]
     '1-midday': [{ loc: 'lib', w: 6 }, { loc: 'gym', w: 4 }]
@@ -351,6 +353,7 @@ st_sprint: { name: '考前冲刺', kind: 'buff', dur: 3, mods: { prepBonus: 10 }
 | 按钮贴图 | `assets/img/ui/btn-paper.png` 全站按钮纸纹底（`background-blend-mode: multiply`，深色主题自动变暗）；11 枚宫格图标 `icon-<page>.png`，缺失时隐藏 img、文字仍可读 |
 | 手机壳（10 个二级窗口） | ui.js `renderPhoneShell` + `phonePage`（学业/线索/课表/笔记本/技能/关系/日程/结局/账本/帮助），同一把 `openOverlay` 单闸 |
 | 线索墙 / 推理板 | ui.js `renderCasePage`：线索卡、锁定卡不泄密、SVG 连线、章进度、指认/收束/复盘；数据在 `data/case.js` |
+| 人物志档案 | 关系页每张卡的「档案」：`bio` 常显、`story` 按阶段/keyevt 解锁（未解锁只给方向，防开局剧透）；文案源 `docs/NPC人物与故事线-2026-10-23.md` |
 | 关系 / 日程 / 结局图鉴 / 账本 / 帮助 | ui.js 各 `render*Page`；只读 state，零写、零 rng |
 | 浮层互斥（同一时刻只有一个能挡推进） | ui.js `openOverlay` + `isOverlayOpen` |
 | 键盘 `Space/Enter` 推进、`Esc` 关闭 | ui.js `onKey`（`e.repeat` 一律不吃） |
@@ -375,6 +378,7 @@ node tools/coverage.js [--json]  # 事件可达性
 | 期望度 / 经济拉扯 | `expectation.test.js`、`economy.test.js`、`main.test.js`（末账）、`personas.test.js` |
 | `data/skills.js` / 技能接线 | `skills.test.js`（点数发放/门槛零写/三消费口/解锁行动/可达性/ES5/装载链）、`ui-smoke.test.js`（第五类浮层入单闸）、`save.test.js`（缺 skills 键的旧档补基线） |
 | `data/case.js` / `data/events/case.js` / 案件接线 | `case.test.js`（引擎）、`case-content.test.js`（12 线索发放/晚启动/复放/工具）、`case-ui.test.js`（板面/指认/收束）、`checker.test.js` |
+| 人物志档案 / NPC 文案 | `npc-bio.test.js`（简介不泄剧透/阶段或 keyevt 解锁/零写 state） |
 | 计划/排程/设置 | `plan-settings.test.js`（资源 1:1/计划槽闭包/执行停事件/设置页可达/单闸）、`ui-assets.test.js`（贴图资产） |
 | 手机壳 / 二级窗口 | `phone-ui.test.js`、`phone-windows.test.js`、`phone-ledger-help.test.js`、`ui-smoke.test.js`（单闸） |
 | `js/save.js` / 版本 | `save.test.js` |
@@ -392,6 +396,7 @@ node tools/coverage.js [--json]  # 事件可达性
 3. 数据表：`tools/checker.html` 无 error；新增 flag 已进 `data/flags.js`。
 4. 案件：`node tools/coverage.js` 的「未发放线索」必须为 0；案件事件必须 `case_started` 门控且周窗尾部 ≥17；`node tests/run.js` 里 `case-content` 的晚启动钉不得红。
 5. 计划/设置：排程只写 `state.location/pendingAction`（玩家动作）；`planSlot` 绝不入 state；执行遇事件必须停；底栏不得再长出设置类按钮。
-6. 样式：`@keyframes` 只动 `transform/opacity/color`；`url()` 必须是仓库相对且落 `assets/img/`；顶层 `z-index` 用 `var(--z-*)`；毛玻璃只在 `@media (hover:hover)` 里；新色必须过 AA。
+6. 人物志：`bio` 不许写剧透（阶段 0 就能读）；`story` 只准在阶段≥2 或 `keyevt_<id>_3` 后进 DOM。
+7. 样式：`@keyframes` 只动 `transform/opacity/color`；`url()` 必须是仓库相对且落 `assets/img/`；顶层 `z-index` 用 `var(--z-*)`；毛玻璃只在 `@media (hover:hover)` 里；新色必须过 AA。
 5. 不许把参考素材（竞品游戏的图/音频/文本/命名）复制进 `assets/` 或 `data/`。
 6. 存档兼容：新字段只加 `createInitialState`，不 bump 版本；语义变更才写 `MIGRATIONS`。
