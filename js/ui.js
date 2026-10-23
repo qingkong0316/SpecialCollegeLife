@@ -228,6 +228,14 @@
     var boxLines = el('p', 'scene-lines');
     var boxChoices = el('div', 'choices');
     var btnAdvance = btn('advance', '推进本段', function () { onAdvance(); });
+    // UX 波主屏批量推进：保留「推进本段」原钮原类原 handler，旁边再挂一行副钮。
+    // 两钮都只是「反复调用既有 onAdvance」的驱动壳：不代点选项、不写新 state、零 rng。
+    var advanceFast = el('div', 'advance-fast');
+    advanceFast.appendChild(btn('advance-day', '推进一天', function () { fastAdvanceDay(); }));
+    advanceFast.appendChild(btn('advance-event', '推进到事件', function () { fastAdvanceToEvent(); }));
+    var advanceWrap = el('div', 'advance-wrap');
+    advanceWrap.appendChild(btnAdvance);
+    advanceWrap.appendChild(advanceFast);
     var btnNextLine = btn('next-line', '下一句', function () { tapLine(); });
     boxLines.addEventListener('click', function () { tapLine(); });
     var devBox = el('section', 'dev');
@@ -354,7 +362,7 @@
     // 是宽屏魔数，窄屏时间头换行即压脸）——外层一次 sticky，内层随流，永不互叠。
     var hud = el('div', 'hud');
     hud.appendChild(statusbar); hud.appendChild(tierBox); hud.appendChild(statusBox);   // P3j-W1：去冗余 .stats 三条 bar，状态统一由 .tiers 卡片承载；polish-loop 状态 chips 紧随其后
-    [hud, panelMap, panelActs, panelScene, btnAdvance, settingsBar, tutBox, tableOverlay, locModal, noteOverlay, skillOverlay, phoneBox, clueToastBox, settingsSheet]
+    [hud, panelMap, panelActs, panelScene, advanceWrap, settingsBar, tutBox, tableOverlay, locModal, noteOverlay, skillOverlay, phoneBox, clueToastBox, settingsSheet]
       .forEach(function (n) { app.appendChild(n); });
 
     // ---- 打字机 ----
@@ -644,6 +652,42 @@
       if (state.week !== wBefore || state.day !== dBefore) { openOverlay(null); phoneRecap = buildDayRecap(wBefore, dBefore); }
       phase = state.ended ? 'ended' : 'plan';
       render();
+    }
+
+    // ---- UX 波：主屏批量推进（推进一天 / 推进到事件）----
+    // 两钮都只是把既有 onAdvance() 连点若干次：
+    //   · 未选行动时照旧空过/上课；已选 pendingAction 由第一段消费，后续段自然没有行动。
+    //   · 永不调用 G.scenes.applyChoice——遇事件一律停在 scene 相，选项等玩家自己点。
+    //   · 零新 rng、零新 state 写点（state 只经 onAdvance→main.step 既有路径变化）；
+    //     手机/设置/课表/笔记本/地点弹窗/技能树任一开着时整体 no-op。
+    function fastAdvanceAllowed() {
+      return !isOverlayOpen() && !state.ended && phase === 'plan';
+    }
+    // 推进一天：到日界（通常 4 段）/事件/终局/睡前手机/8 段上限，先到先停。
+    function fastAdvanceDay() {
+      if (!fastAdvanceAllowed()) return;
+      var w0 = state.week, d0 = state.day, n = 0;
+      while (n < 8 && !state.ended && phase === 'plan' && !phoneRecap &&
+             state.week === w0 && state.day === d0) {
+        onAdvance();
+        n++;
+        if (phase === 'scene' || state.ended || phoneRecap) break;
+        if (state.week !== w0 || state.day !== d0) break;
+      }
+    }
+    // 推进到事件：跨日不停，周内睡前手机按计划页同款口径收起继续；周界即停且保留
+    // doStep 刚生成的周/日结算面（刻意的快进行为：跨日通知不逐条拦路，只停周界）。
+    function fastAdvanceToEvent() {
+      if (!fastAdvanceAllowed()) return;
+      var w0 = state.week, n = 0;
+      while (n < 40 && !state.ended && phase === 'plan' && !phoneRecap &&
+             state.week === w0) {
+        onAdvance();
+        n++;
+        if (phase === 'scene' || state.ended) break;
+        if (state.week !== w0) break;
+        if (phoneRecap) phoneRecap = null;
+      }
     }
 
     // ---- P3j-W3 睡前手机日结算（通知流）----
@@ -2460,8 +2504,63 @@
       }));
       return wrap;
     }
+    // ---- UX 波：今日提醒卡（主屏只读摘要）----
+    // 信息源全是现成纯查询：courseAt / state.appointments / exams.inWindow / case.progress。
+    // 零写 state、零 rng；旧 vm 装载面缺 exams/case 时走存在性守卫（缺什么就少一行）。
+    // 当前段是课时 render() 走 renderClass（不调 renderActs），故两张 plan 面都挂本卡，
+    // 「本节有课」分支才有可见落点。
+    function todayRow(tag, text) {
+      var row = el('div', 'today-row');
+      if (tag) row.appendChild(el('span', 'today-tag', tag));
+      row.appendChild(el('span', 'today-text', text));
+      return row;
+    }
+    function todayCardNode() {
+      var card = el('div', 'today-card');
+      card.appendChild(el('h3', 'today-title', '今日提醒'));
+      var rows = [];
+      // 1) 今天剩余课次：当前段若就是课，单独点名；之后最多列 3 条（超出补 …）。
+      var upcoming = [];
+      if (G.schedule && G.schedule.courseAt) {
+        G.clock.SLOTS.forEach(function (sl, i) {
+          if (i < state.slot) return;                  // 已过的段不再预告
+          var co = G.schedule.courseAt(state, state.day, sl);
+          if (co) upcoming.push({ slot: sl, name: co.name });
+        });
+      }
+      if (upcoming.length && upcoming[0].slot === slotName()) {
+        rows.push({ tag: '本节有课：', text: upcoming[0].name });
+        upcoming = upcoming.slice(1);
+      }
+      for (var i = 0; i < upcoming.length && i < 3; i++) {
+        rows.push({ tag: '课：',
+          text: upcoming[i].name + ' · ' + (SLOT_CN[upcoming[i].slot] || upcoming[i].slot) +
+            (i === 2 && upcoming.length > 3 ? ' …' : '') });
+      }
+      // 2) 今天的待赴约（data 序，最多 2 条）。
+      (state.appointments || []).filter(function (a) {
+        return a && a.status === 'pending' && a.week === state.week && a.day === state.day;
+      }).slice(0, 2).forEach(function (a) {
+        var lc = (G.map && G.map.byId) ? G.map.byId(a.loc) : null;
+        rows.push({ tag: '约：',
+          text: (NPC_NAME[a.npc] || a.npc) + ' · ' + (lc ? lc.name : a.loc) + ' · ' +
+            (SLOT_CN[a.slot] || a.slot) });
+      });
+      // 3) 考试周。4) 案件证据已够且尚未收束（指认入口在手机线索页）。
+      if (G.exams && G.exams.inWindow && G.exams.inWindow(state.week))
+        rows.push({ tag: '考：', text: '本周是考试周，注意复习' });
+      if (G.case && G.case.progress) {
+        var prog = G.case.progress(state);
+        if (prog && prog.canAccuse && prog.canAccuse.length && !prog.verdict)
+          rows.push({ tag: '线索：', text: '证据够了，可以去手机线索页指认' });
+      }
+      if (!rows.length) card.appendChild(el('p', 'today-empty', '今天没有硬安排'));
+      else rows.forEach(function (r) { card.appendChild(todayRow(r.tag, r.text)); });
+      return card;
+    }
     function renderActs() {
       clear(panelActs);
+      panelActs.appendChild(todayCardNode());
       panelActs.appendChild(adviceNode());
       var loc = G.map.byId(state.location);
       var hint = '当前地点：' + (loc ? loc.name : state.location);
@@ -2868,6 +2967,7 @@
     }
     function renderClass() {
       clear(panelActs);
+      panelActs.appendChild(todayCardNode());
       panelActs.appendChild(adviceNode());
       var co = G.schedule.courseAt(state, state.day, slotName());
       panelActs.appendChild(el('p', 'class-note',
@@ -3132,6 +3232,10 @@
       panelScene.className = 'scene' + (phase === 'scene' ? '' : ' off');
       btnNextLine.className = 'next-line' + (phase === 'scene' ? '' : ' off');
       btnAdvance.className = 'advance' + (phase === 'scene' || phase === 'enroll' ? ' off' : '');
+      // UX 波：批量推进行跟主推进钮同相显隐，并把终局也算进 off（ended 时主钮只剩禁用态，
+      // 副钮没有理由留在屏上）。纯呈现类，零写 state、零 rng。
+      advanceFast.className = 'advance-fast' +
+        (phase === 'scene' || phase === 'enroll' || state.ended ? ' off' : '');
       if (phase !== 'scene') { clear(boxChoices); resetCue(); }   // render 头已重建 panelScene.className（丢 has-choices）
       // 审后重要#2：演出态单源复位——镜头类与「重播本句」钮的配音键都是场景内一次性态，
       // 一切离开 scene 相的路径（演完/读档/devJump/终局）都要过 render，故闸口只在此一处：
