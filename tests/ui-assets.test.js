@@ -46,3 +46,13 @@ test('assets: UI 目录不夹带 vibe_images 原图/水印版（入库只收裁�
 });
 
 module.exports = { cases };
+
+test('assets: 按钮纸纹在 CSS 里接线（裸 button + 带 class 的按钮都要吃到）', () => {
+  const css = fs.readFileSync(path.join(H.ROOT, 'styles', 'ui.css'), 'utf8');
+  assert.ok(/--btn-paper:\s*url\("\.\.\/assets\/img\/ui\/btn-paper\.png"\)/.test(css),
+    '缺 --btn-paper 变量（路径必须是 styles/ 相对的 ../assets/img/ui/btn-paper.png）');
+  assert.ok(/button\s*\{[^}]*background-image:\s*var\(--btn-paper\)/.test(css),
+    '裸 button 未接纸纹');
+  assert.ok(/button\[class\]\s*\{[^}]*background-image:\s*var\(--btn-paper\)/.test(css),
+    '带 class 的按钮（app-tile/advance/choice…）未接纸纹（background 简写会盖掉裸选择器）');
+});

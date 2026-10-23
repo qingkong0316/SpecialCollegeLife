@@ -1119,3 +1119,9 @@ button.rel-profile-btn { margin-top: 6px; min-height: 40px; background: var(--pa
 .rel-story { margin: 6px 0 0; padding: 8px 10px; border-left: 3px solid var(--gold);
   background: var(--panel-2); font-size: .82rem; line-height: 1.6; color: var(--fg); }
 .rel-story-locked { margin: 6px 0 0; font-size: .8rem; color: var(--muted); }
+
+/* 按钮类规则（.app-tile/.advance/.choice…）的 background 简写会盖掉裸 button 选择器；
+   用 button[class]（0,1,1）提一档，让「每个按钮都有纸纹底」真正生效。
+   地点的照片药丸用内联 style.backgroundImage，内联优先级更高，不会被这里覆盖。 */
+button[class] { background-image: var(--btn-paper); background-size: 180px auto;
+  background-repeat: repeat; background-blend-mode: multiply; }
