@@ -1076,6 +1076,7 @@ button.plan-cell { width: 100%; }
 button.plan-option { width: 100%; min-height: 44px; padding: 8px 10px; text-align: left;
   background: var(--panel-2); border: 1px solid var(--off); border-radius: var(--r-sm);
   color: var(--fg); font-size: .84rem; }
+.plan-option-loc { color: var(--muted); font-size: var(--fs-xs); }
 button.plan-clear { min-height: 44px; color: var(--stress); }
 button.plan-picker-close { min-height: 44px; }
 .plan-projection { display: flex; flex-direction: column; gap: 6px; padding: var(--sp-3);
@@ -1095,3 +1096,18 @@ button.plan-picker-close { min-height: 44px; }
   /* 尾块重复 ghost 降级：既有测试取「最后一个 reduced-motion 媒体块」做切片断言。 */
   .scene-portrait-ghost { transition: none; }
 }
+
+/* ---- 2026-10-23 按钮贴图（全站统一纸纹底；多态用混合/亮度，不换图不新增色）----
+   素材 = assets/img/ui/btn-paper.png（由生成原图裁掉边框与水印后的纯纸纹）。
+   background-blend-mode: multiply 让纸纹与各按钮自己的 token 底色相乘：
+   浅色按钮得到纸纹、主行动钮得到带纹理的 accent 色、深色主题自动变暗而不必另出一套图。 */
+:root { --btn-paper: url("../assets/img/ui/btn-paper.png"); }
+button { background-image: var(--btn-paper); background-size: 180px auto;
+  background-repeat: repeat; background-blend-mode: multiply; }
+button:disabled { filter: grayscale(.55) brightness(1.02); }
+button:active:not(:disabled) { filter: brightness(.95); }
+/* 宫格图标：图标自带纸底，圆角贴合 tile；缺失时 JS 会隐藏 img，文字仍可读。
+   尺寸/裁切遵 2026-10-23 方案 §5：24px、object-fit contain；阴影走 --sh-* token。 */
+.app-icon { width: 24px; height: 24px; border-radius: 7px; object-fit: contain;
+  flex: 0 0 auto; box-shadow: var(--sh-1); }
+body.theme-dark .app-icon { box-shadow: var(--sh-1); }
