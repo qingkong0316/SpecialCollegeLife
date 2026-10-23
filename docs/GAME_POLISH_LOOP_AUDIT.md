@@ -146,3 +146,9 @@
 - **修法**（`98cc59b`+`55795a3`）：全局 hover 位移规则排除 `.loc`/`.map-gate`；地图控件 hover/selected/active 一律保留 `translate(-50%,-50%)`，只用描边/金环/亮度反馈；selected 用 accent 环与 hover 金环区分；命中区 30→34px 高、64→72px 宽，校门钮 34px；补 `focus-visible`；`index.html` 的 base/ui.css 加 `?v=20261023`（file:// 下浏览器缓存旧 CSS 的问题在排查中实锤：旧表只加载 45 条规则，连 inline 样式都不刷新）。
 - **验证**：`node tests/run.js` **692 passed**；真浏览器 hover 前后 `getBoundingClientRect` 与 `transform` 完全一致（45×34，translate -22.5/-17，`matchedHover=true`），不再跳；6 条 `map-hover` 钉锁「不含 scale / 全局 hover 排除 / reduced-motion 不 transform:none / 命中区 / selected / 缓存串」。
 - 环境备注：该自动化页面的 `:hover` 声明不生效（连临时 injected `!important` 与 inline style 都不刷新 computed style），故「悬停的描边/亮度反馈」以 CSS 级联与静态钉为准；用户真机刷新（带版本串）即可看到。
+
+## 2026-10-23 追加 · 抵达旁白后直接选行动结算（693 绿）
+用户反馈：到了地点、滚动文本放完还要手动点「推进本段」，多一步。
+- **改法**（`6e47df0`）：`showArrivalChoices()` 在旁白播完后直接在本段舞台列出该地点当前可用行动（带 `精力/¥/疲劳` 角标）+「先不行动」；选中行动写入 `pendingAction` 后立即走 `onAdvance()` 结算本段；事件仍优先、选项仍由玩家点；课段给「去上课/先不行动」；无可用行动或无旁白地点保持旧行为（直接回 plan）。
+- **边界**：选择器只是展示，零写 state、零 rng；「先不行动」回 plan 且 state 逐字节不变；`actionsAt` 传的是地点对象（传 id 会在 `.slice` 处炸，测试已抓住）。
+- **验证**：`node tests/run.js` **693 passed**；真浏览器实测一食堂抵达旁白后出现「食堂吃饭（¥−12）/ 先不行动」，选吃饭后 slot 1→2、钱 2000→1988、history 记 `meal`、scene 收起；console 0。
