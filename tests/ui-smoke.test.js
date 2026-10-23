@@ -1632,8 +1632,9 @@ test('P3h 校内/校外双视图：出校门钮切换视图与地点集，视图
   assert.ok(gate && /返回校园/.test(gate._text), '城市视图钮变「返回校园」：' + (gate && gate._text));
 });
 
-// P3f-W3 抵达旁白：前往有旁白的地点即进 scene 相全屏播放，放完回 plan；未装载旁白则裸移动退回。
-test('P3f 抵达旁白：前往这里进 scene 相播放该地点该时段旁白、点完回 plan、零抽样', () => {
+// P3f-W3 抵达旁白：前往有旁白的地点即进 scene 相全屏播放；放完直接给「这一段做什么」选项，
+// 不再要求玩家手动点「推进本段」；选「先不行动」才回 plan。未装载旁白则裸移动退回。
+test('P3f 抵达旁白：前往这里进 scene 相播放旁白，放完给本段行动选项、先不行动回 plan、零抽样', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'], extraFiles: ['data/locNarration.js'] });
   const s = api.state; const rc = s.rngCounter;
   s.courses = []; s.location = 'dorm'; s.day = 2; s.slot = 0; api.render();   // 周二上午·当前宿舍
@@ -1644,7 +1645,39 @@ test('P3f 抵达旁白：前往这里进 scene 相播放该地点该时段旁白
   assert.strictEqual(c.Game.dialogue.done(), false, '抵达旁白应正在播放');
   assert.strictEqual(s.rngCounter, rc, '抵达旁白零抽样（绝不碰 rng，复放不破）');
   drainScene(c, ui);                                 // 逐句点到放完
-  assert.strictEqual(api.__test.getPhase(), 'plan', '放完旁白应自动回 plan 相');
+  assert.strictEqual(api.__test.getPhase(), 'scene', '放完旁白留在 scene 相给本段选项');
+  assert.ok(dom.findNode(ui, '这一段做什么'), '应有本段行动提示');
+  assert.ok(dom.findButton(ui, '先不行动'), '应有「先不行动」退路');
+  const acts = ui.descendants().filter(n => n.tag === 'button' && /(^|\s)choice(\s|$)/.test(n.className));
+  assert.ok(acts.length >= 2, '应有地点可用行动 + 先不行动：' + acts.map(n => n._text).join(' / '));
+  assert.ok(acts.some(n => /精力|¥|疲劳/.test(n._text)), '行动选项须带消耗角标');
+  const before = JSON.stringify(s);
+  dom.findButton(ui, '先不行动').click();
+  assert.strictEqual(api.__test.getPhase(), 'plan', '先不行动 → 回 plan 相');
+  assert.strictEqual(JSON.stringify(s), before, '选项展示/先不行动零写 state');
+  assert.strictEqual(s.rngCounter, rc, '选项展示/先不行动零抽样');
+});
+
+// P3f+：抵达旁白后选行动即结算这一段——不再回到 plan 再点「推进本段」。
+test('P3f+ 抵达旁白后直接选行动并结算本段（一食堂午饭）', () => {
+  const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'], extraFiles: ['data/locNarration.js'] });
+  const s = api.state;
+  s.courses = []; s.location = 'dorm'; s.day = 2; s.slot = 1; api.render();   // 周二下午
+  c.Game.scenes.pick = function () { return null; };                          // 隔离事件，只看行动结算
+  dom.findButton(ui, '一食堂').click();
+  dom.findButton(ui, '前往这里').click();
+  assert.strictEqual(api.__test.getPhase(), 'scene');
+  drainScene(c, ui);
+  assert.strictEqual(api.__test.getPhase(), 'scene');
+  const beforeSlot = s.slot, beforeMoney = s.resources.money;
+  const meal = ui.descendants().find(n => n.tag === 'button' &&
+    /(^|\s)choice(\s|$)/.test(n.className) && n._text.indexOf('食堂吃饭') >= 0);
+  assert.ok(meal, 'scene 选项里应有食堂吃饭');
+  meal.click();
+  assert.strictEqual(api.__test.getPhase(), 'plan', '选完行动直接结算并回 plan');
+  assert.strictEqual(s.slot, beforeSlot + 1, '选行动即推进一段，不要求再点推进');
+  assert.strictEqual(s.history[s.history.length - 1].activityId, 'meal', '本段结算为吃饭');
+  assert.ok(s.resources.money < beforeMoney, '饭钱已在结算中扣除');
 });
 test('P3f 抵达旁白·缺表优雅退回：未装载 locNarration 时前往为裸移动、不进 scene', () => {
   const { c, doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'] });   // 默认清单无旁白

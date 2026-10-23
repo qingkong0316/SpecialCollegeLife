@@ -1175,3 +1175,7 @@ button.loc.selected {
   box-shadow: 0 0 0 3px var(--accent), var(--sh-2);
   filter: none;
 }
+
+/* 抵达旁白后的「这一段做什么」选项：沿用 .choice 形制，只补提示与安静项 */
+.arrival-pick-hint { margin: 0 0 6px; font-size: .8rem; line-height: 1.45; color: var(--muted); }
+button.choice-quiet { background: var(--panel); border-color: var(--off); color: var(--muted); }

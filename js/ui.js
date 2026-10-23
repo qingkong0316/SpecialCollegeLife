@@ -2066,6 +2066,52 @@
       var t = G.data.locNarration && G.data.locNarration[locId];
       return (t && t[slot]) || null;
     }
+    function arrivalCostText(a) {
+      var bits = [];
+      var e = -(a.cost && typeof a.cost.energy === 'number' ? a.cost.energy : 0);
+      if (e) bits.push('精力' + planSigned(e));
+      var m = (a.income || 0) - (a.cost && a.cost.money ? a.cost.money : 0);
+      if (m) bits.push('¥' + planSigned(m));
+      var f = a.fatigueWeek || 0;
+      if (f) bits.push('疲劳' + planSigned(f));
+      return bits.length ? '（' + bits.join(' · ') + '）' : '';
+    }
+    // 抵达旁白播完 → 直接给「这一段做什么」的选项，选完即结算本段（不再要求手动点推进）。
+    // 纯呈现 + 玩家动作：展示时零写 state、零 rng；只有选中行动才写 pendingAction，再走既有 onAdvance。
+    // 课段没有「行动选择」，给「去上课 / 先不行动」；无可用行动则回计划相（旧行为）。
+    function showArrivalChoices() {
+      clear(boxChoices);
+      if (state.ended || phase !== 'scene') return;
+      var cls = isClass();
+      var acts = [];
+      if (!cls) {
+        G.map.actionsAt(G.map.byId(state.location), state).forEach(function (id) {
+          var a = G.activities.byId(id);
+          if (!a) return;
+          if (!G.activities.canDo(state, id, state.day, slotName())) return;
+          acts.push(a);
+        });
+      }
+      if (!cls && !acts.length) { phase = 'plan'; render(); return; }
+      boxChoices.appendChild(el('p', 'arrival-pick-hint', '这一段做什么？选完直接结算本段'));
+      if (cls) {
+        boxChoices.appendChild(btn('choice', '去上课', function () {
+          phase = 'plan'; onAdvance();
+        }));
+      }
+      acts.forEach(function (a) {
+        boxChoices.appendChild(btn('choice', a.name + arrivalCostText(a), function () {
+          state.pendingAction = a.id;
+          phase = 'plan';
+          onAdvance();
+        }));
+      });
+      boxChoices.appendChild(btn('choice choice-quiet', '先不行动', function () {
+        phase = 'plan'; render();
+      }));
+      if ((' ' + panelScene.className + ' ').indexOf(' has-choices ') < 0)
+        panelScene.className += ' has-choices';
+    }
     function arriveAt(locId) {
       state.location = locId; state.pendingAction = null; locModalId = null;
       // P3h：移动后地图视图自动切到目的地所属（校外→城市图 / 校内→校园图）。纯呈现态。
@@ -2075,7 +2121,7 @@
       sceneEv = null;                        // P3k-T5 修复：抵达旁白是非事件段——复位，免 currentNodeRead 读到陈旧事件的已读态而误放行
       phase = 'scene'; render(); clear(boxChoices);
       paintStage(null);
-      playNode(lines, false, function () { phase = 'plan'; render(); });
+      playNode(lines, false, function () { showArrivalChoices(); });
     }
 
     // ---- 五段渲染 ----
