@@ -1670,11 +1670,13 @@
         picker.appendChild(el('h4', 'plan-picker-title', '这段做什么'));
         var opts = el('div', 'plan-options');
         (G.data.activities || []).forEach(function (a) {
-          var b = btn('plan-option', a.name + ' · ' + planLocName(a.location), function () {
+          var b = btn('plan-option', a.name, function () {
             planSlot[pickKey] = { activity: a.id, loc: a.location };
             planPickKey = null;
             render();
           });
+          // 行动名做按钮文字（旧钉 findButtonExact 仍可按名点选），地点作副标单独上屏。
+          b.appendChild(el('span', 'plan-option-loc', ' · ' + planLocName(a.location)));
           b.setAttribute('data-activity', a.id);
           opts.appendChild(b);
         });
@@ -1698,9 +1700,6 @@
         ' / 疲劳 ' + planSigned(t.fatigue)));
       proj.appendChild(el('p', 'plan-projection-note', '预计不含事件与状态修正，实际以结算为准'));
       if (!t.count) proj.appendChild(el('p', 'plan-projection-empty', '还没有排任何行动'));
-      if (t.energy < 0)
-        proj.appendChild(el('p', 'plan-warn',
-          '排程净消耗精力 ' + Math.abs(Math.round(t.energy)) + '，精力可能见底'));
       if (state.resources.energy + t.energy < 0)
         proj.appendChild(el('p', 'plan-warn', '照此排程，精力会见底'));
       t.badLoc.forEach(function (w) {

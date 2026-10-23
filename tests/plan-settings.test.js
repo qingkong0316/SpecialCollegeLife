@@ -229,8 +229,9 @@ test('P3 排程格：28 格、课格不可排、空槽开页内选择器、选�
   assert.strictEqual(opts.length, c.Game.data.activities.length, '选择器列出全部行动');
   const study = opts.find(n => n.getAttribute('data-activity') === 'study');
   assert.ok(study, '选择器含自习');
-  assert.ok(study._text.indexOf('自习') >= 0 && study._text.indexOf('图书馆主馆') >= 0,
-    '选项带行动名+原生地点名：' + study._text);
+  assert.strictEqual(study._text, '自习', '选项主文字=行动名（可按名找钮）');
+  assert.strictEqual(byClass(study, 'plan-option-loc')[0]._text, ' · 图书馆主馆',
+    '选项副标=原生地点名');
   study.click();
   assert.strictEqual(byClass(ui, 'plan-picker').length, 0, '选完收起选择器');
   const planned = cellOf(ui, 1, 'midday');
@@ -270,7 +271,7 @@ test('P3 预计推演：精力/钱包/疲劳求和 1:1；精力见底与地点�
   choose(ui, 2, 'midday', 'study');
   choose(ui, 3, 'morning', 'club');
   const warns = byClass(ui, 'plan-warn').map(n => n._text).join(' | ');
-  assert.ok(/精力/.test(warns), '精力净消耗为负须警告：' + warns);
+  assert.ok(!/精力/.test(warns), '100 精力排 3 段自习不算见底（旧实现任何净消耗都误报）: ' + warns);
   assert.ok(/社团活动中心/.test(warns), '地点关门须点名地点：' + warns);
   assert.ok(/去不了|不在此时段/.test(warns), '风险说明可读');
   const a = c.Game.activities.byId('study'), r = c.Game.activities.byId('rest');
@@ -286,6 +287,12 @@ test('P3 预计推演：精力/钱包/疲劳求和 1:1；精力见底与地点�
     '钱包合计 1:1（' + signed(money) + '）');
   assert.ok(projectionLine(ui).indexOf('疲劳 ' + signed(fatigue)) >= 0,
     '疲劳合计 1:1（' + signed(fatigue) + '）');
+  // 真正的「见底」才报警：当前精力压到 5，再加一段自习（-15）⇒ 5 + 计划净额 < 0。
+  s.resources.energy = 5;
+  api.render();
+  choose(ui, 4, 'morning', 'study');
+  const warns2 = byClass(ui, 'plan-warn').map(n => n._text).join(' | ');
+  assert.ok(/照此排程，精力会见底/.test(warns2), '精力确实不够才报见底：' + warns2);
 });
 
 // 7. P3：执行本段有计划 ⇒ 先写玩家动作（移动+行动）再 onAdvance；恰好一段；手机收起。
