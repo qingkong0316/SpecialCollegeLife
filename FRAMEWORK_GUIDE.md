@@ -4,7 +4,7 @@
 结论是：绝大多数情况下你只需要改 `data/` 下的表，不需要动 `js/` 一行代码。
 
 - 运行方式：直接用浏览器打开仓库根目录的 `index.html`（零构建、零依赖、零服务器）。
-- 回归方式：`node tests/run.js`（当前 725 钉全绿）。
+- 回归方式：`node tests/run.js`（当前 731 钉全绿）。
 - 静态查表方式：浏览器打开 `tools/checker.html`（数据体检台），`node tools/coverage.js`（事件可达性覆盖率）。
 - **想抄现成的**：`data/samples/ext-content-sample.js` 是一份**真数据**的扩能范例——2 个示范角色（沈语/周姨）+ 3 个示范大学地点（蔷薇园/天文台/老巷糖水铺），含立绘差分绑定、专属剧情（带选项+逐句演出+配音键）、氛围碎片、4 段抵达旁白。它不在 `index.html` 的装载链里（`tests/sample-content.test.js` 有"不得偷偷上线"钉），但每个形状都被测试并进真引擎跑过 checker + 假 DOM 渲染 + 同种子复放，所以抄它不会抄到烂模板。文件头写了三种用法（抄 / 玩 / 测）。
 
@@ -145,9 +145,9 @@ root.Game.data.npcAssets = {
 | 桶 | 文件 | 语义 |
 |---|---|---|
 | `Game.data.scripted` | `data/events/scripted.js` | 支线/地点小剧场（可重复或一次性） |
-| `Game.data.eventsSocial` | `data/events/social.js` | NPC 个人线（带 `npcGate` 语义） |
+| `Game.data.eventsSocial` | `data/events/social.js` | NPC 个人线 + 40 张三幕卡（`arc()`，10×4，`npcGate` 阶段闸） |
 | `Game.data.eventsMain` | `data/events/main.js` | 主线（`seedMainline` 每周必发排队） |
-| `Game.data.ambient` | `data/events/ambient.js` | 氛围碎片（按时段×地点抽，无选项的多为纯文本） |
+| `Game.data.ambient` | `data/events/ambient.js` | 氛围碎片 + 55 条地点 atom + 12 个校园节点（`amb()`/`fest()`，`cooldownDays`） |
 
 一条事件的骨架：
 
@@ -264,6 +264,12 @@ root.Game.data.locAssets.rooftop = { bg: 'bg-rooftop', x: 44, y: 66 };
 
 ## 6. 给一个地点加专属日常事件（氛围碎片）
 
+> 2026-10-29 起，ambient 新增两类条目：可重复的 `amb()`（带 `cooldownDays`，如 5–6 天）与
+> 一次性校园节点 `fest()`（固定周窗、`once:true`、权重 20）。普通作息整局不再被 `mn-002`
+> 重复占满；`events.js` 的 `eligible` 会读 `cooldownDays` 与 `state.eventCooldowns`，纯确定性、零 rng。
+> NPC 三幕卡走 `data/events/social.js` 的 `arc(id,npc,portrait,loc,slot,week,gate,lines,choices,bg)`，
+> 第 10 个参数可挂事件 CG（`assets/img/bg/cg-*.png`；`scene.bg` 直接写键，不写路径）。
+
 氛围是最典型的"地点专属日常"，往 `data/events/ambient.js` 追加：
 
 ```js
@@ -377,7 +383,7 @@ node tools/coverage.js [--json]  # 事件可达性
 | `data/locations.js` / `locAssets` | `map.test.js`、`data-driven-visual.test.js`、`ui-smoke.test.js`（地图与弹窗）、`styles.test.js` |
 | `data/locNarration.js` | `locNarration.test.js`（41×4 覆盖钉） |
 | `data/npcs.js` / `npcAssets` | `social.test.js`、`intel-appoint.test.js`、`data-driven-visual.test.js` |
-| `data/events/*` | `checker.test.js`、`scripted-data.test.js`、`events-*.test.js`、`events-e2e.test.js`、`flags-registry.test.js` |
+| `data/events/*` | `checker.test.js`、`scripted-data.test.js`、`events-*.test.js`、`events-e2e.test.js`、`flags-registry.test.js`、`content-density.test.js`（40 卡/55 atom/12 节点/cooldown/曝光/资产） |
 | `STATUSES` / 状态接线 | `status.test.js`（骨架）、`status-live.test.js`（生产者与 mods 消费口） |
 | 期望度 / 经济拉扯 | `expectation.test.js`、`economy.test.js`、`main.test.js`（末账）、`personas.test.js` |
 | `data/skills.js` / 技能接线 | `skills.test.js`（点数发放/门槛零写/三消费口/解锁行动/可达性/ES5/装载链）、`ui-smoke.test.js`（第五类浮层入单闸）、`save.test.js`（缺 skills 键的旧档补基线） |

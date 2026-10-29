@@ -171,3 +171,14 @@
 - **测试**：新增 `tests/glass.test.js` 6 钉——token alpha 下限、blur 8–14px、最坏纯黑/纯白合成后 `--fg`/`--muted` 过 AA 4.5、降级媒体查询、9 个表面 token、blur 只给局部浮层、选区/滚动条/滚动链。`node tests/run.js` **725 passed / 0 failed**。
 - **真浏览器**（Edge `file://` + `?v=20261023d` 强制刷新）：`hoverFine=true`；浅主题 `.scene-lines` bg `rgba(246,248,249,.82)` + blur `12px` + 发丝边 + `--sh-2` + 内高光；`.scene .choices button` bg `.82` + `blend normal` + blur；`.settings-sheet` bg `.90` + blur + overscroll contain + scrollbar token；`.loc-card`/`.notebook`/`.timetable`/`.skill-tree` bg `.90` 且 `blur:none`；`.today-card`/`.map-tools` 有 sheen + 顶部高光、`blur:none`。深主题 `body` tint `.84`、对白 `rgba(24,32,42,.84)` + blur、文字 `rgb(236,230,216)`；设置/浮层 `.90`。console **0 条**。
 - **留口**：自动化页 `visibilityState=hidden` 且截图面仍 0×0，故最终观感仍需你刷新眼验；本页曾出现 `:hover` computed 不刷新的旧问题，选项 hover 的 strong/金边以 CSS 级联与静态钉为准。
+
+## 2026-10-29 · 内容密度波 · 四层落地（731 绿）
+用户口径：单周目目标随意、看能做出多少；该修的都修；四个层次全做；现有四人深挖；一次做完。
+- **P0 调度**（`22789ee`）：`js/events.js` 新增 `cooldownDays`（按天、绝对段号差）与 `state.eventCooldowns`（纯 JSON、零 rng、旧档 sanitize 补 `{}`）；`eligible` 读冷却。`mn-002` 从 `week[1,18]` 改 `week[1,4]` + `cooldownDays:9999`，`sc-007` 加 `cooldownDays:9999`；不改 once/桶序，避开 seedMainline 抽序钉。`AMBIENT_WEEK_CAP` 9→12。
+- **NPC 三幕卡**：`data/events/social.js` 新增 `arc()` 构造器 + 40 张卡（林/赵/陈/小满各 10），每卡 3 选项、阶段闸、地点/时段/周窗、可选事件 CG；`eventsSocial` 37→77。
+- **内容原子**：`data/events/ambient.js` 新增 `amb()`/`fest()` 工厂 + 55 条地点 micro-event（30 条通用 + 25 条核心路线补密，`cooldownDays` 5–6）+ 12 个校园节点（迎新/社团招新/运动会/期中/秋游/歌手/冬至/冲刺/跨年/招聘/考试/毕业，once + 周窗）；ambient 47→114。
+- **视觉**：ImageGen 生成小满 neutral/happy/worried 三立绘（768×1024）与 4 张关键 CG（林礼堂/赵早点摊/陈实验室/小满打烊，1792×1024），入库 `assets/img/portrait/p-xiaoman-*.png`、`assets/img/bg/cg-*.png`；`js/ui.js` 补 `NPC_PORTRAIT/NPC_MOODS npc_xiaoman`；四条关键卡接 `scene.bg`。
+- **修掉的旧口**：`mn-001` 的 `scene.bg:'dorm'` 指向不存在的 `assets/img/bg/dorm.png`，改为 `bg-dorm`（现所有 scene.bg 均可解析）。
+- **验证**：事件池 178→**285**（scripted 33/main 50/ambient 114/social 77/case 11）；事件正文 31,393→**44,469 字**；全库叙事约 **65,530 字**；`node tests/run.js` **731 passed / 0 failed**（新增 `content-density.test.js` 6 钉）；coverage 未发放线索 0/死事件 0；真浏览器 `eventsSocial=77/ambient=114/arcs=40/fests=12`，7 张新图 naturalWidth>0（立绘 768×1024 / CG 1792×1024），Xiaoman 立绘与 cg-xm-shop 背景探针 src 正确，**console 0 条**。
+- **曝光对比（普通作息 504 段）**：事件遭遇 143→**230**；独特事件 19→**38**；无事件段 361→**274**；最高重复 125（mn-002）→**28**。内容密度测试把该口径钉成 ≥180 次/≥35 独特/≤35 重复/≤330 空段。
+- **留口（诚实）**：本轮做的是四层的最小可交付，不包含新社团/兼职/收集/心愿系统、音频、全量资产矩阵；40 张 NPC 卡是“每场 3 选项的精简版”，不是 2,000 字长场；小满/BGM 等都还没有语音；新 CG/立绘的 AI 水印与审美仍需用户眼验；事件池总量 285，距离调研的 350–450 仍有空间。
