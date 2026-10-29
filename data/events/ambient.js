@@ -2,6 +2,25 @@
   'use strict';
   root.Game = root.Game || {};
   root.Game.data = root.Game.data || {};
+  // 2026-10-29 内容原子构造器：micro-event（once:false + cooldownDays）与校园节点（once:true）。
+  // 只吃既有 effects 原子（addAttr/addResource/addStress），不新增 flag，避免刷爆旗标注册表。
+  function ac(text, lines, effects) {
+    return { text: text, reply: { lines: lines, portrait: null }, effects: effects || [] };
+  }
+  function amb(id, loc, slot, week, weight, lines, choices, cooldownDays) {
+    var o = { id: id, layer: 'ambient', source: 'external', once: false, weight: weight,
+      when: {}, scene: { bg: null, portrait: null, lines: lines }, choices: choices };
+    if (loc) o.when.location = loc;
+    if (slot) o.when.slot = slot;
+    if (week) o.when.week = week;
+    if (cooldownDays) o.cooldownDays = cooldownDays;
+    return o;
+  }
+  function fest(id, loc, slot, week, lines, choices) {
+    var o = amb(id, loc, slot, week, 20, lines, choices, 0);
+    o.once = true;
+    return o;
+  }
   // data/events/ambient.js — 氛围事件池（P3i-B 扩至 47 条）。
   // amb-001/002 为早期期末周校医院占位；其余 P3i-B 可重复（once:false）地点×时段氛围事件，
   // 由 events.onSettle 按 onceFlag 判定消费、recentEvents 冷却 + AMBIENT_WEEK_CAP 控节奏复触发。
@@ -53,5 +72,355 @@
     {"id":"amb-506","layer":"ambient","source":"academic","once":false,"weight":2,"when":{"location":"student_home","slot":["evening_class"]},"scene":{"bg":null,"portrait":null,"lines":["学生家的小客厅灯很亮,茶几上摊着没写完的卷子和半袋饼干。","孩子咬着笔帽不肯下笔,他爸妈还在单位,说好九点回来。"]},"choices":[{"text":"把卡住的那道函数重新讲一遍","reply":{"lines":["你换了个说法,从图像上先给他看趋势。","他忽然「哦」了一声,笔就动了。","剩下两道题自己做,居然没再抬头。"],"portrait":null},"effects":[{"addAttr":["academic",1]},{"addResource":["energy",-6]},{"addStress":-1},{"flag":"amb_tutor_function_clicked"}]},{"text":"先让他歇十分钟,一道下楼买文具","reply":{"lines":["小区门口的文具店只亮着一盏灯。","他挑了支新笔,回来时背挺直了些。","剩下的时间反而比平时用得省。"],"portrait":null},"effects":[{"addStress":-3},{"addResource":["money",-5]},{"addAttr":["experience",1]}]},{"text":"按时间收尾,不留堂","reply":{"lines":["你把错题圈出来,让他明早只看这三处。","他妈妈在楼道里道了谢,顺手塞了瓶酸奶。","回宿舍的公交上,你在心里过了一遍今天的进度。"],"portrait":null},"effects":[{"addResource":["fatigue",4]},{"addAttr":["selfreliance",1]},{"addResource":["money",20]}]}]},
     {"id":"amb-507","layer":"ambient","source":"leisure","once":false,"weight":1,"when":{"location":"park","slot":["morning","midday"]},"scene":{"bg":null,"portrait":null,"lines":["公园里晨光还没散,打陀螺的、拉二胡的、绕湖快走的人都各练各的。","石径上有露水,柳枝擦着水面,水鸟叫了两声又安静了。"]},"choices":[{"text":"沿湖慢慢走两圈","reply":{"lines":["走到第二圈时呼吸就顺了,腿也不僵。","湖心的亭子倒在水里,被风揉成一片晃的光。","在长椅上坐下,后背出了一层薄汗。"],"portrait":null},"effects":[{"addResource":["fatigue",3]},{"addStress":-4},{"addResource":["energy",5]}]},{"text":"站在棋摊边看大爷们下完一局","reply":{"lines":["围观的比下的还急,时不时有人小声支招。","落子的声音很轻,气氛却绷着。","看完一局,自己的那点烦事反倒松动了。"],"portrait":null},"effects":[{"addStress":-3},{"addAttr":["experience",1]},{"flag":"amb_park_chess_uncles"}]},{"text":"找块干净的草地坐着背东西","reply":{"lines":["书包垫在身后,风把纸页吹得哗哗响。","背到第三遍,鸟叫也不吵了。","合上书时发现日头已经爬到树梢上。"],"portrait":null},"effects":[{"addAttr":["academic",1]},{"addStress":-2},{"addResource":["energy",-3]}]}]},
     {"id":"amb-508","layer":"ambient","source":"leisure","once":false,"weight":2,"when":{"location":"hometown","slot":["evening_class","golden"]},"scene":{"bg":null,"portrait":null,"lines":["老乡租的那间隔楼只有一个小窗,锅气从电磁炉上冒起来,糊在玻璃上。","他一边颠勺一边说家里的事,说得随意,你听着却有点想家。"]},"choices":[{"text":"搭手做两个菜,凑成一桌","reply":{"lines":["你负责洗菜摘葱,刀工被他嫌弃了两次。","菜端上桌时挤在那张折叠方桌边,膝盖顶着桌腿。","吃到最后,谁都没提明天要早起。"],"portrait":null},"effects":[{"addStress":-4},{"addAttr":["network",1]},{"addResource":["money",-6]},{"flag":"amb_hometown_fold_table"}]},{"text":"只带一袋橘子去,坐一会儿就回","reply":{"lines":["橘子是从水果摊挑的,皮薄,一瓣一瓣分着吃。","聊了没几句就散了,楼道里的声控灯要拍一下才亮。","走到街上,胃里还是那点油烟味。"],"portrait":null},"effects":[{"addResource":["money",-5]},{"addStress":-2}]},{"text":"帮他把那个不亮的灯管换上","reply":{"lines":["踩着他那张小板凳,手刚举起来人就晃。","换好了,屋里一下亮堂,他笑说像搬了个新家。","走的时候他硬塞给你两个茶叶蛋当夜宵。"],"portrait":null},"effects":[{"addAttr":["selfreliance",1]},{"addStress":-2},{"addResource":["energy",4]}]}]}
+,
+    // ── 2026-10-29 地点 micro-event（30 条；once:false + 6 天冷却，补 504 段的空白）──
+    amb('amb-601', 'canteen2', ['morning'], null, 3,
+      ['二食堂的早点摊刚出第一锅，豆浆机的声音把清晨撑开。', '你排在两个赶早课的人后面，饭卡已经捏在手里。'],
+      [ac('豆浆油条慢慢吃', ['你坐下，把油条掰成小段泡进豆浆。', '早课铃响之前，胃里已经暖了。'], [{ addResource: ['energy', 7] }, { addResource: ['money', -5] }, { addStress: -2 }]),
+       ac('抓个茶叶蛋就走', ['蛋还烫手，你在两只手之间倒了两下。', '拐过教学楼转角时，正好卡在铃响前。'], [{ addResource: ['money', -2] }, { addAttr: ['academic', 1] }])], 6),
+
+    amb('amb-602', 'canteen3', ['evening_class'], null, 2,
+      ['晚课散了，三食堂只剩两扇窗口亮着。', '收档的阿姨把最后一份菜指了指。'],
+      [ac('要下那份剩菜', ['菜回锅热了一遍，餐厅只剩你一个人。', '吃完你把桌子擦了，阿姨给你留着灯。'], [{ addResource: ['energy', 6] }, { addResource: ['money', -6] }, { addStress: -2 }]),
+       ac('去楼下小卖部垫一口', ['你拿了包饼干和一盒奶。', '回到宿舍就着热水，慢慢把晚饭对付过去。'], [{ addResource: ['money', -4] }, { addResource: ['fatigue', 2] }])], 6),
+
+    amb('amb-603', 'store', ['golden'], null, 2,
+      ['小卖部的门铃一响，冷柜的白气跟着往外冒。', '老板娘一边扫码一边问今天没课啊。'],
+      [ac('补一补泡面和纸巾', ['袋子提在手里，沉甸甸的。', '回楼时有种把日子过明白的踏实。'], [{ addResource: ['money', -12] }, { addAttr: ['selfreliance', 1] }]),
+       ac('只买一瓶水', ['你拧开瓶盖喝了一口。', '剩下的路，脚步比刚才轻。'], [{ addResource: ['money', -2] }, { addStress: -1 }])], 6),
+
+    amb('amb-604', 'water', ['morning'], null, 2,
+      ['水房的白瓷砖上全是水汽，一排暖瓶在龙头下候着。', '有人蹲在角落搓衣服，水声盖过走廊的脚步。'],
+      [ac('把暖瓶灌满', ['水灌到八分满，提着沉，但走得稳。', '回宿舍泡了杯茶，手心也暖了。'], [{ addResource: ['fatigue', 2] }, { addStress: -1 }, { addAttr: ['selfreliance', 1] }]),
+       ac('帮前面拎不动的人接一瓶', ['对方愣了一下才反应过来。', '水汽里一声道谢，听不真切。'], [{ addAttr: ['network', 1] }, { addResource: ['fatigue', 3] }])], 6),
+
+    amb('amb-605', 'bath', ['evening_class'], null, 2,
+      ['澡堂玻璃门上一层白雾，拖鞋声在走廊里啪嗒啪嗒。', '排队的人举着校园卡，水汽里谁都看不清谁的脸。'],
+      [ac('在靠里的隔间多冲一会儿', ['水温调到刚好，镜子全糊了。', '出来时头发半干，楼道风一吹，人是松的。'], [{ addStress: -3 }, { addResource: ['energy', 4] }]),
+       ac('匆匆冲完就回', ['你抹了一把就出来。', '夜风把背上的热气吹散，人反而清醒。'], [{ addResource: ['fatigue', 1] }, { addStress: 1 }])], 6),
+
+    amb('amb-606', 'print', ['midday'], null, 2,
+      ['打印店的机器一停一顿，纸从出纸口一张张吐出来。', '老板问你要单面还是双面，你盯着页数算了一下。'],
+      [ac('双面，省一半纸', ['装订时纸叠得比想象中薄。', '你抱着它去上课，觉得这钱花得值。'], [{ addResource: ['money', -3] }, { addAttr: ['academic', 1] }]),
+       ac('单面，方便做批注', ['页边留出的空白正好够写。', '第一页上，你写下了今天最想问的问题。'], [{ addResource: ['money', -6] }, { addAttr: ['academic', 1] }, { addStress: -1 }])], 6),
+
+    amb('amb-607', 'express', ['midday'], null, 3,
+      ['快递点的货架一直堆到门口，取件码在手机上亮着。', '你在一排纸箱里找自己的名字。'],
+      [ac('顺手把同寝的也取了', ['两个箱子叠在一起，抱回宿舍时胳膊发酸。', '室友在群里发了一串感叹号。'], [{ addResource: ['fatigue', 3] }, { addAttr: ['network', 1] }]),
+       ac('只取自己的，轻装回', ['箱子比想象中小。', '你把它夹在腋下，另一只手还在回消息。'], [{ addStress: -1 }])], 6),
+
+    amb('amb-608', 'clinic', ['midday'], null, 1,
+      ['校医院走廊的椅子冰凉，前面还有三个人。', '你捏着挂号单，想着一会儿怎么跟医生描述。'],
+      [ac('把症状说清楚', ['医生听完，开了两盒药。', '出门时你才想起自己一上午没喝水。'], [{ addResource: ['money', -18] }, { addStress: -2 }]),
+       ac('拿完药就走，不多问', ['药袋在手里沙沙响。', '你决定今晚早点睡。'], [{ addResource: ['money', -18] }, { addStress: 1 }])], 8),
+
+    amb('amb-609', 'counselor', ['midday'], null, 1,
+      ['辅导员办公室的门开着，桌上摊着一叠没签完的表。', '「有事？」她抬头，笔还停在半空。'],
+      [ac('问问最近的通知', ['她把两张表推给你，讲得很快。', '你记下了截止日期，出门时她补了一句「别拖」。'], [{ addAttr: ['academic', 1] }, { addStress: 1 }]),
+       ac('只是路过，打个招呼', ['她点点头，又低下头去。', '走廊里安静得能听见打印机的声音。'], [{ addStress: -1 }])], 8),
+
+    amb('amb-610', 'aca_aff', ['midday'], null, 1,
+      ['教务处的窗口只开了一个，队伍拐到楼梯口。', '你手里那张表还差一个章。'],
+      [ac('排到底，把章盖完', ['轮到你时，窗口里的人看了一眼表，啪地盖下去。', '你拿着那张纸，像拿着一小张通行证。'], [{ addResource: ['energy', -4] }, { addStress: -2 }]),
+       ac('先回去，下次再来', ['你把表折好放进书包。', '下楼时，队伍又长了一截。'], [{ addStress: 2 }])], 8),
+
+    amb('amb-611', 'hall', ['evening_class'], null, 2,
+      ['礼堂里在彩排，灯只开了一半，台上的人反复走同一个位置。', '你在最后一排坐下，没人问你票。'],
+      [ac('看完这一段再走', ['台上的人终于走对了位置。', '灯全亮起来的那一下，你跟着鼓了掌。'], [{ addStress: -3 }, { addAttr: ['experience', 1] }]),
+       ac('看十分钟就撤', ['你从侧门出去，走廊里还回荡着伴奏。', '回到宿舍，耳边还是那段旋律。'], [{ addStress: -1 }])], 6),
+
+    amb('amb-612', 'gate', ['golden'], null, 2,
+      ['校门口的车流亮起尾灯，保安在岗亭里看手机。', '你站在门内，忽然不确定要不要出去。'],
+      [ac('出去走一小段', ['你沿着人行道走了一个路口。', '城市的灯比学校里亮，也比学校里吵。'], [{ addResource: ['energy', -4] }, { addStress: -2 }]),
+       ac('转身回宿舍', ['门禁灯闪了一下，保安抬头看你。', '你刷卡进去，身后的车流声被门关在外面。'], [{ addStress: 1 }])], 6),
+
+    amb('amb-613', 'metro', ['golden'], null, 2,
+      ['地铁站的风从隧道口涌上来，带着一股铁锈味。', '你站在黄线后面，看站牌上的终点。'],
+      [ac('坐两站，去没去过的地方', ['出站时天已经暗了。', '你在陌生的街口站了一会儿，又原路回去。'], [{ addResource: ['money', -4] }, { addStress: -2 }, { addAttr: ['experience', 1] }]),
+       ac('看看线路图就走', ['你把换乘线路记在心里。', '回学校的路上，脚步比来时快。'], [{ addStress: -1 }])], 8),
+
+    amb('amb-614', 'fitness', ['golden'], null, 2,
+      ['健身房的跑步机排成一列，窗外的天正在暗。', '你挑了最靠里那台，把速度调慢。'],
+      [ac('跑二十分钟', ['汗从下巴滴到扶手上。', '停下来时，脑子里的杂音少了一半。'], [{ addResource: ['energy', -8] }, { addStress: -3 }, { addAttr: ['selfreliance', 1] }]),
+       ac('只拉伸一会儿', ['你把腿压到最舒服的角度。', '出门时，肩膀松了下来。'], [{ addStress: -2 }])], 6),
+
+    amb('amb-615', 'netcafe', ['golden'], null, 1,
+      ['网吧的键盘声和烟味混在一起，屏幕的蓝光照着每一张脸。', '前台问你要不要包夜。'],
+      [ac('坐一小时就走', ['你打完一局，看了眼时间。', '出门时夜风一吹，眼睛有点涩。'], [{ addResource: ['money', -8] }, { addStress: -2 }, { addResource: ['fatigue', 3] }]),
+       ac('转身回学校', ['你推开玻璃门，街上的车流声更清楚。', '宿舍的灯还亮着一盏。'], [{ addStress: 1 }])], 8),
+
+    amb('amb-616', 'hotel', ['golden'], null, 1,
+      ['酒店的走廊铺着厚地毯，脚步声被吸掉。', '你拿房卡开门，屋里有一股没住过人的味道。'],
+      [ac('洗个热水澡，早点睡', ['床比宿舍的宽，枕头也比宿舍的软。', '你却在半夜醒了一次，听见空调的声音。'], [{ addResource: ['money', -120] }, { addResource: ['energy', 12] }, { addStress: -2 }]),
+       ac('坐一会儿就退房', ['你把房卡放回前台。', '走回学校的那段路，比想象中长。'], [{ addResource: ['money', -60] }, { addStress: 1 }])], 10),
+
+    amb('amb-617', 'fastfood24', ['golden'], null, 1,
+      ['24h 快餐店的灯白得发冷，凌晨的客人只剩两桌。', '你点了一份最便宜的套餐。'],
+      [ac('吃完趴在桌上睡一会儿', ['店员没赶你。', '醒来时天还没亮，薯条已经软了。'], [{ addResource: ['money', -18] }, { addResource: ['energy', 4] }, { addResource: ['fatigue', 4] }]),
+       ac('吃完就回宿舍', ['夜风把困意吹散了一点。', '进门时，室友的呼吸声很均匀。'], [{ addResource: ['money', -18] }, { addStress: 1 }])], 10),
+
+    amb('amb-618', 'student_home', ['evening_class'], null, 2,
+      ['学生家的餐桌上摊着卷子，家长在厨房里压低了声音。', '孩子把笔帽咬出了一个印。'],
+      [ac('先讲会的那一道', ['孩子的眼睛亮了一下。', '家长端出来的水果，你们都没顾上吃。'], [{ addStress: 1 }, { addAttr: ['academic', 1] }, { addResource: ['money', 200] }]),
+       ac('按计划把卷子讲完', ['最后一题讲完，孩子已经走神。', '你收拾书包时，家长问了句下次还来吗。'], [{ addStress: 2 }, { addResource: ['money', 200] }])], 8),
+
+    amb('amb-619', 'station', ['golden'], null, 1,
+      ['火车站的候车厅永远亮着，广播一遍遍念着车次。', '你只是来送人，或者只是来看看。'],
+      [ac('在候车厅坐一会儿', ['你看着一拨人进站，又一拨人出站。', '起身时，发现自己并不急着走。'], [{ addStress: -2 }, { addAttr: ['experience', 1] }]),
+       ac('买张最近一班的车票', ['检票口就在前面。', '你最终没进去，把票退在了手机里。'], [{ addResource: ['money', -20] }, { addStress: 1 }])], 10),
+
+    amb('amb-620', 'hometown', ['golden'], null, 1,
+      ['老乡租的隔楼只有一扇小窗，锅气糊在玻璃上。', '他一边颠勺一边说家里的事。'],
+      [ac('搭手做两个菜', ['菜挤在折叠桌上，膝盖顶着桌腿。', '吃到最后，谁都没提明天要早起。'], [{ addStress: -4 }, { addAttr: ['network', 1] }, { addResource: ['money', -6] }]),
+       ac('坐一会儿就回', ['他塞给你两个茶叶蛋。', '楼道里的声控灯要拍一下才亮。'], [{ addStress: -2 }, { addResource: ['energy', 4] }])], 8),
+
+    amb('amb-621', 'lake', ['midday'], null, 2,
+      ['湖边的草坪上有人躺着晒太阳，书盖在脸上。', '风把水面吹出一层细碎的亮。'],
+      [ac('坐下，什么也不做', ['你听着水声，过了很久才看手机。', '屏幕上的消息没有一条是急的。'], [{ addStress: -4 }, { addResource: ['energy', 3] }]),
+       ac('绕湖走一圈', ['走到对岸时，你认出了一栋没见过的楼。', '回来路上，脚步比刚才轻。'], [{ addStress: -2 }, { addResource: ['energy', -4] }, { addAttr: ['experience', 1] }])], 6),
+
+    amb('amb-622', 'park', ['golden'], null, 2,
+      ['公园的长椅上落着几片叶子，遛狗的人从面前经过。', '你找了个背风的位置坐下。'],
+      [ac('看一会儿别人遛狗', ['那只狗在你脚边闻了闻，又跑开了。', '主人朝你点点头，像认识很久。'], [{ addStress: -3 }]),
+       ac('沿小路走到天黑', ['路灯一盏盏亮起来。', '你走出公园时，城市的夜已经开始了。'], [{ addStress: -2 }, { addAttr: ['experience', 1] }])], 6),
+
+    amb('amb-623', 'cinema', ['evening_class'], null, 2,
+      ['电影院的取票机前排着两队，爆米花的甜味飘得很远。', '你买的是最晚一场。'],
+      [ac('看完再回', ['片尾字幕滚完，厅里只剩你一个人。', '走出影院时，夜风像另一场电影。'], [{ addResource: ['money', -35] }, { addStress: -4 }]),
+       ac('开场前退票', ['你把票退在手机里。', '回家的路上，随便找了家店吃了碗面。'], [{ addStress: -1 }])], 8),
+
+    amb('amb-624', 'bookstore', ['midday'], null, 2,
+      ['书店的自习区坐满了人，书页翻动的声音很轻。', '你在新书台前站了一会儿。'],
+      [ac('买一本，坐到窗边看', ['书比想象中好读。', '你看到第三十页，才想起没吃午饭。'], [{ addResource: ['money', -45] }, { addStress: -4 }, { addAttr: ['experience', 1] }]),
+       ac('只记下书名', ['你把书名拍进手机。', '出门时，阳光正好落在台阶上。'], [{ addStress: -2 }])], 6),
+
+    amb('amb-625', 'restaurant', ['midday'], null, 2,
+      ['校外餐馆的菜单塑封得发亮，老板在门口招揽生意。', '你点了一份招牌。'],
+      [ac('慢慢吃完', ['店里放着一首很旧的歌。', '你吃完最后一口，才想起下午还有课。'], [{ addResource: ['money', -28] }, { addStress: -3 }]),
+       ac('打包带走', ['纸盒在手里烫。', '你边走边吃，赶在铃响前进了教室。'], [{ addResource: ['money', -22] }, { addStress: -1 }])], 6),
+
+    amb('amb-626', 'night_market', ['golden'], null, 3,
+      ['夜市刚出摊，铁板上的油花噼啪响。', '你从这头走到那头，手里多了一袋糖炒栗子。'],
+      [ac('边逛边吃', ['栗子烫手，你剥得很慢。', '走到尽头时，袋子已经空了。'], [{ addResource: ['money', -15] }, { addStress: -3 }]),
+       ac('只看看，不买', ['人群从身边挤过去。', '你站在灯下，忽然觉得一个人的夜也没那么难。'], [{ addStress: -1 }, { addAttr: ['experience', 1] }])], 6),
+
+    amb('amb-627', 'tea_street', ['evening_class'], null, 2,
+      ['奶茶街的灯一盏盏亮起来，店里放着一首听不清歌词的歌。', '你在门口犹豫了一下。'],
+      [ac('点一杯，坐窗边', ['杯壁上的水汽慢慢滑下来。', '你看着街上的人，忽然不想那么早回去。'], [{ addResource: ['money', -15] }, { addStress: -2 }]),
+       ac('买了就走', ['你拎着杯子往回走。', '吸管还没拆，杯子已经温了。'], [{ addResource: ['money', -15] }, { addStress: -1 }])], 5),
+
+    amb('amb-628', 'field', ['morning'], null, 2,
+      ['操场的跑道还带着露水，晨跑的人三三两两。', '你做了两组拉伸，鞋带系得很紧。'],
+      [ac('跑三圈', ['第三圈时，呼吸终于顺了。', '停下来看表，比上次快了一点。'], [{ addResource: ['energy', -6] }, { addStress: -2 }, { addAttr: ['selfreliance', 1] }]),
+       ac('走两圈就回', ['你沿着跑道慢慢走。', '太阳越过看台，照在肩上。'], [{ addStress: -2 }, { addResource: ['energy', 2] }])], 6),
+
+    amb('amb-629', 'court', ['golden'], null, 2,
+      ['篮球场的灯亮着，场边放着几瓶没喝完的水。', '有人朝你招手：「缺一个。」'],
+      [ac('上场打一会儿', ['你投进第一个球时，队友拍了下你的肩。', '散场时，衣服已经湿透。'], [{ addResource: ['energy', -10] }, { addStress: -3 }, { addAttr: ['network', 1] }]),
+       ac('在场边看', ['你坐在记分牌下面。', '球鞋摩擦地面的声音，听着很踏实。'], [{ addStress: -2 }])], 6),
+
+    amb('amb-630', 'gym', ['midday'], null, 2,
+      ['健身房的镜子擦得很亮，器械上还留着上一个人的温度。', '你挑了最轻的那组哑铃。'],
+      [ac('练完再走', ['手臂发酸，但人很清醒。', '出门时，午饭的胃口比平时好。'], [{ addResource: ['energy', -8] }, { addStress: -2 }, { addAttr: ['selfreliance', 1] }]),
+       ac('只做拉伸', ['你把肩膀绕了两圈。', '镜子里的自己，站得比刚才直。'], [{ addStress: -2 }])], 6),
+
+    // ── 2026-10-29 校园节点（12 场；once:true，固定周次/地点，权重拉高）──
+    fest('fst-01', 'hall', ['evening_class'], [1, 1],
+      ['迎新晚会在礼堂开场，灯一暗，台下的人声就低下去。', '主持人念到你们学院时，前排有人站起来挥旗。'],
+      [ac('看完再走', ['最后一个节目结束时，全场亮灯。', '你跟着人群往外走，心里有一点新学期的热。'], [{ addStress: -4 }, { addAttr: ['network', 1] }]),
+       ac('提前离场，去后门透气', ['后门的夜风很凉。', '你听见礼堂里传出一阵掌声，像隔着一层水。'], [{ addStress: -2 }]),
+       ac('留下来帮收椅子', ['收完最后一排，工作人员道了声谢。', '你回宿舍时，校园已经安静了。'], [{ addAttr: ['selfreliance', 1] }, { addResource: ['energy', -5] }])]),
+
+    fest('fst-02', 'club', ['evening_class'], [2, 2],
+      ['社团招新的横幅从活动中心一直挂到路口。', '每个摊位前都有人喊你的名字，或者喊「同学看一下」。'],
+      [ac('认真填一张表', ['你写下名字和班级，笔尖在纸上停了一下。', '「周三例会。」对方把表收进文件夹。'], [{ addAttr: ['network', 1] }, { addStress: 1 }]),
+       ac('只加两个群', ['手机震了两下。', '你走出人群，觉得世界安静了一点。'], [{ addStress: -1 }]),
+       ac('绕开摊子去图书馆', ['你从人群边上穿过去。', '图书馆的座位比平时空。'], [{ addAttr: ['academic', 1] }, { addStress: -2 }])]),
+
+    fest('fst-03', 'field', ['morning'], [4, 4],
+      ['运动会开幕，操场上各学院的旗子被风吹得猎猎响。', '广播里在念检录通知，你被同学拉去凑人数。'],
+      [ac('上场跑一棒', ['枪响时你脑子里一片空白。', '交棒那一刻，听见有人在喊你的名字。'], [{ addResource: ['energy', -10] }, { addStress: -2 }, { addAttr: ['selfreliance', 1] }]),
+       ac('在看台负责加油', ['你把嗓子喊哑了。', '最后一场结束时，大家都站起来鼓掌。'], [{ addStress: -3 }, { addAttr: ['network', 1] }]),
+       ac('去后勤搬水', ['一箱水从仓库搬到看台。', '没人记得是谁搬的，但每个人都喝到了。'], [{ addResource: ['energy', -6] }, { addAttr: ['selfreliance', 1] }])]),
+
+    fest('fst-04', 'lib', ['evening_class'], [6, 6],
+      ['期中周的图书馆像一间安静的工厂，每个人都在自己的工位上。', '你找到最后一个空位，坐下时听见自己的心跳。'],
+      [ac('按计划复习到闭馆', ['闭馆音乐响起来时，你才发现脖子僵了。', '走出图书馆，夜风把脑子吹得很清。'], [{ addStress: 2 }, { addAttr: ['academic', 2] }, { addResource: ['energy', -8] }]),
+       ac('只看错题', ['你把错题本翻了一遍。', '合上时，心里比刚才有底。'], [{ addAttr: ['academic', 1] }, { addStress: 1 }]),
+       ac('早点回去睡', ['你收拾书包时，旁边的人还在写。', '回宿舍的路上，你决定明天早起。'], [{ addResource: ['energy', 8] }, { addStress: -2 }])]),
+
+    fest('fst-05', 'park', ['midday'], [8, 8],
+      ['班级秋游选在公园，草地上铺开几张野餐垫。', '有人带了音箱，有人带了牌，还有人什么都没带。'],
+      [ac('坐下来一起吃东西', ['你被塞了一手零食。', '吃到一半，有人开始讲高中的事。'], [{ addStress: -4 }, { addAttr: ['network', 1] }]),
+       ac('沿着湖走一圈', ['你回来时，牌局已经换了两轮。', '有人朝你招手，给你留了位置。'], [{ addStress: -2 }, { addAttr: ['experience', 1] }]),
+       ac('提前回学校', ['你跟班长说了一声。', '公交车上，窗外的树一棵棵往后退。'], [{ addStress: -1 }])]),
+
+    fest('fst-06', 'hall', ['evening_class'], [10, 10],
+      ['校园歌手决赛，礼堂门口排着长队。', '你进场时，第一首歌已经开始了。'],
+      [ac('站到最后，投票', ['你把票投给了那个唱跑调的人。', '散场时，他朝台下鞠了一躬。'], [{ addStress: -4 }, { addAttr: ['experience', 1] }]),
+       ac('听到一半就走', ['你从侧门出去。', '走廊里还能听见副歌。'], [{ addStress: -1 }]),
+       ac('在门口等朋友', ['朋友出来时嗓子已经喊哑。', '你们一路唱着回去。'], [{ addStress: -3 }, { addAttr: ['network', 1] }])]),
+
+    fest('fst-07', 'canteen1', ['midday'], [12, 12],
+      ['冬至，食堂窗口前排起长队，玻璃上全是白气。', '阿姨问你要不要加一份汤圆。'],
+      [ac('要一碗汤圆', ['汤圆很烫，你吹了很久。', '吃完时，手指终于暖了。'], [{ addResource: ['money', -8] }, { addStress: -3 }]),
+       ac('吃碗面就行', ['面汤冒着热气。', '你想起家里的冬至，没敢多想。'], [{ addResource: ['money', -12] }, { addStress: -1 }]),
+       ac('给家里打个电话', ['电话接通时，背景里很吵。', '你说吃了汤圆，其实还没有。'], [{ addStress: -2 }, { addAttr: ['network', 1] }])]),
+
+    fest('fst-08', 'lib24', ['golden'], [14, 14],
+      ['期末冲刺周，24h 自习区的灯没有一盏是暗的。', '你找到一个靠墙的位置，把书摊开。'],
+      [ac('按科目排一张表', ['表贴在桌角，每划掉一行，心里就轻一点。', '凌晨一点，你合上书，发现自己还撑得住。'], [{ addAttr: ['academic', 2] }, { addStress: 2 }, { addResource: ['energy', -10] }]),
+       ac('只复习最没底的那门', ['你把那门课的目录抄了一遍。', '抄完才发现，真正不会的只有三章。'], [{ addAttr: ['academic', 1] }, { addStress: 1 }]),
+       ac('回去睡，明天早起', ['你走出自习区，走廊的灯还亮着。', '这一觉睡得很沉。'], [{ addResource: ['energy', 10] }, { addStress: -2 }])]),
+
+    fest('fst-09', 'dorm', ['golden'], [15, 15],
+      ['跨年前一晚，宿舍楼里有人放着歌，走廊上飘着泡面味。', '室友问你要不要一起守到十二点。'],
+      [ac('一起守岁', ['你们把零食摊在床上。', '十二点一到，整栋楼都响了一声。'], [{ addStress: -4 }, { addAttr: ['network', 1] }]),
+       ac('戴上耳机，自己待着', ['你听完了一整张专辑。', '窗外有人喊新年快乐，你跟着小声说了一句。'], [{ addStress: -2 }]),
+       ac('早点睡，明天还有事', ['你把闹钟调到平时的时间。', '走廊的歌声隔着一层门，慢慢远了。'], [{ addResource: ['energy', 6] }, { addStress: -1 }])]),
+
+    fest('fst-10', 'hall', ['evening_class'], [16, 16],
+      ['招聘会摆进礼堂，展位从门口排到舞台。', '你夹着简历，在人群里一家家看过去。'],
+      [ac('投出第一份简历', ['对方翻了两页，问了一个你没准备的问题。', '你答完，手心全是汗。'], [{ addAttr: ['experience', 1] }, { addStress: 2 }]),
+       ac('先看一圈，不急着投', ['你记下几家感兴趣的公司。', '走出礼堂时，心里有了一个模糊的方向。'], [{ addAttr: ['experience', 1] }, { addStress: -1 }]),
+       ac('帮同学看展位', ['你们分头跑，最后在门口对了一遍信息。', '那天晚上，群里多了一整页笔记。'], [{ addAttr: ['network', 1] }, { addResource: ['energy', -5] }])]),
+
+    fest('fst-11', 'lib', ['morning'], [17, 17],
+      ['考试周第一天，图书馆门口排队的人比平时早了一小时。', '你翻着笔记，最后一页还没背完。'],
+      [ac('再看一遍错题', ['进考场前，你把错题本合上。', '第一道题正是刚看过的那一类。'], [{ addAttr: ['academic', 2] }, { addStress: 1 }]),
+       ac('不看了，先进考场', ['你把笔记塞进书包。', '坐下时，心跳反而慢下来。'], [{ addStress: -1 }]),
+       ac('去走廊透口气', ['走廊里全是背书的人。', '你站在窗边，把呼吸放慢。'], [{ addStress: -2 }])]),
+
+    fest('fst-12', 'gate', ['golden'], [18, 18],
+      ['毕业季的校门口摆着花和相机，穿学士服的人一批批经过。', '你站在门内，看着他们往外走。'],
+      [ac('帮陌生人拍一张合影', ['他们站成一排，喊了三二一。', '照片里，每个人都笑得很用力。'], [{ addStress: -3 }, { addAttr: ['network', 1] }]),
+       ac('在校门口站一会儿', ['风把横幅吹得哗哗响。', '你想，明年这个时候，站在这里的人会是谁。'], [{ addStress: -2 }, { addAttr: ['experience', 1] }]),
+       ac('转身回图书馆', ['你还有没看完的书。', '身后的笑声被门慢慢隔开。'], [{ addAttr: ['academic', 1] }, { addStress: 1 }])]),
+
+    // ── 核心日常路线补密（25 条；普通作息实际会走到的地点×时段）──
+    amb('amb-631', 'lib', ["morning","midday","evening_class","golden"], null, 3,
+      ['图书馆的闭馆音乐还没响，靠窗那排已经空了一半。', '你把书往中间挪了挪，给晚来的人留出位置。'],
+      [ac('再看完这一章', ['最后一页翻过去时，柜台已经在收书。', '你合上书，觉得今天至少抓住了一点。'], [{ addAttr: ['academic', 1] }, { addStress: -1 }]),
+       ac('收拾东西，去操场走一圈', ['夜风把图书馆里的闷气吹散。', '你走到看台下，听见自己的脚步声。'], [{ addStress: -2 }, { addResource: ['energy', -3] }])], 5),
+
+    amb('amb-632', 'lib', ["morning","midday","evening_class","golden"], null, 2,
+      ['书架间有人在低声讨论，声音压得很轻，还是传到了你这排。', '你听出那是明天要交的小组作业。'],
+      [ac('过去问一句', ['他们给你挪出半张桌子。', '讨论到闭馆，分工终于定下来。'], [{ addAttr: ['network', 1] }, { addStress: -1 }]),
+       ac('戴上耳机，继续自己的', ['音乐盖住了人声。', '你写完最后一页，抬头时那一组已经走了。'], [{ addAttr: ['academic', 1] }, { addStress: 1 }])], 5),
+
+    amb('amb-633', 'lib', ["morning","midday","evening_class","golden"], null, 2,
+      ['开馆不久，窗边的光还没挪到桌子中间。', '你摊开书，先把今天最不想看的那门放在最上面。'],
+      [ac('先啃最难的', ['看了半小时，第一道题终于有了思路。', '后面的内容，忽然没那么吓人。'], [{ addAttr: ['academic', 2] }, { addStress: 1 }]),
+       ac('从简单的开始热身', ['两页笔记很快过完。', '你有了点信心，才翻到那门难的。'], [{ addAttr: ['academic', 1] }, { addStress: -1 }])], 5),
+
+    amb('amb-634', 'lib24', ["morning","midday","evening_class","golden"], null, 3,
+      ['24h 自习区的开水机前排着两个人，泡面的味道从角落飘过来。', '你摸了摸自己的肚子。'],
+      [ac('也泡一碗', ['热气把眼镜蒙住。', '吃完继续写，手是暖的。'], [{ addResource: ['money', -5] }, { addResource: ['energy', 5] }, { addStress: -1 }]),
+       ac('忍一忍，先把这页写完', ['胃叫了两声，你装作没听见。', '写完时，泡面味已经散了。'], [{ addAttr: ['academic', 1] }, { addResource: ['fatigue', 2] }])], 5),
+
+    amb('amb-635', 'lib24', ["morning","midday","evening_class","golden"], null, 2,
+      ['白板上有人写了倒计时，数字每天都被擦掉重写。', '今天那一格还没人填。'],
+      [ac('把今天的数字补上', ['你写完，旁边有人抬头看了一眼。', '倒计时继续走，但没那么吓人了。'], [{ addStress: -2 }, { addAttr: ['academic', 1] }]),
+       ac('不碰白板，回座位', ['你绕开那面白板。', '坐下时，还是忍不住算了一下还剩几天。'], [{ addStress: 1 }])], 5),
+
+    amb('amb-636', 'canteen1', ["morning","midday","evening_class","golden"], null, 2,
+      ['晚课前的食堂最空，打菜窗口只开了两个。', '阿姨把最后一勺汤盛给你。'],
+      [ac('坐下来慢慢吃', ['餐厅里没什么人，勺子碰盘子的声音很清楚。', '吃完你还有时间走回教学楼。'], [{ addResource: ['money', -12] }, { addStress: -2 }]),
+       ac('打包，边走边吃', ['纸盒烫手，你走得很慢。', '到教室时，刚好赶上上课。'], [{ addResource: ['money', -12] }, { addStress: 1 }])], 5),
+
+    amb('amb-637', 'canteen1', ["morning","midday","evening_class","golden"], null, 2,
+      ['清晨的食堂刚开门，蒸笼的白气把窗口糊住了。', '你买了一个包子和一杯豆浆。'],
+      [ac('坐下吃完', ['包子很烫，你吹了很久。', '出门时，校园还没有完全醒。'], [{ addResource: ['money', -5] }, { addResource: ['energy', 6] }, { addStress: -1 }]),
+       ac('边走边吃', ['豆浆洒了一点在手上。', '你到教室时，刚好占到最后排。'], [{ addResource: ['money', -5] }, { addAttr: ['academic', 1] }])], 5),
+
+    amb('amb-638', 'field', ["morning","midday","evening_class","golden"], null, 3,
+      ['操场的灯刚亮，跑道上的人不多。', '你沿着最外道走，鞋底蹭着红色的塑胶。'],
+      [ac('走三圈再回', ['第三圈时，天完全暗了。', '你走出操场，觉得身上的力气被重新排过。'], [{ addStress: -3 }, { addResource: ['energy', -4] }]),
+       ac('在草坪边坐一会儿', ['有人在不远处练球。', '你看着看着，忘了看手机。'], [{ addStress: -2 }])], 5),
+
+    amb('amb-639', 'field', ["morning","midday","evening_class","golden"], null, 2,
+      ['球场上有人缺人，朝你喊了一声。', '你把书包放在看台下。'],
+      [ac('上场踢一会儿', ['你跑得不多，但传了两脚好球。', '散场时，有人拍了拍你的肩。'], [{ addResource: ['energy', -8] }, { addStress: -3 }, { addAttr: ['network', 1] }]),
+       ac('摆摆手，在看台坐着', ['他们继续踢。', '你听着球鞋和草地的摩擦声，慢慢把气喘匀。'], [{ addStress: -2 }])], 5),
+
+    amb('amb-640', 'mall', ["morning","midday","evening_class","golden"], null, 2,
+      ['商圈的橱窗亮得刺眼，你从一家店走到另一家。', '没有一样东西是非买不可的。'],
+      [ac('只逛不买', ['你在镜子前试了一件外套，又挂回去。', '出门时，店员还是说了声慢走。'], [{ addStress: -2 }, { addAttr: ['experience', 1] }]),
+       ac('买一杯饮料，坐在中庭', ['中庭的喷泉声盖过了人声。', '你坐了一会儿，才想起来看时间。'], [{ addResource: ['money', -18] }, { addStress: -1 }])], 5),
+
+    amb('amb-641', 'mall', ["morning","midday","evening_class","golden"], null, 1,
+      ['电玩城的音效从门口涌出来，兑换柜里摆着一排毛绒玩具。', '你换了几个币。'],
+      [ac('玩两局就走', ['第一局输得很快，第二局撑到了最后。', '你把赢来的票塞进口袋，没去兑换。'], [{ addResource: ['money', -20] }, { addStress: -2 }]),
+       ac('把币送给旁边的小孩', ['小孩愣了一下，接过去说了声谢谢。', '你站在旁边看他把币一个个投完。'], [{ addStress: -3 }, { addAttr: ['network', 1] }])], 8),
+
+    amb('amb-642', 'club', ["evening_class","golden"], null, 3,
+      ['活动中心的灯只开了一半，桌上摊着上次活动没收拾的海报。', '你一个人把椅子摆回原位。'],
+      [ac('把海报叠好收起来', ['柜子里已经有一摞旧海报。', '你关灯时，走廊里传来隔壁社团的笑声。'], [{ addAttr: ['selfreliance', 1] }, { addStress: -2 }]),
+       ac('坐在窗边等例会开始', ['窗外的操场亮着灯。', '人陆陆续续来了，有人给你带了杯水。'], [{ addAttr: ['network', 1] }, { addStress: -1 }])], 5),
+
+    amb('amb-643', 'club', ["evening_class","golden"], null, 2,
+      ['公告栏上贴着一张没署名的招募启事，字写得很用力。', '下面留了一行空白的联系方式。'],
+      [ac('把联系方式补上', ['你写了自己的名字和班级。', '第二天，启事下面多了一行「收到」。'], [{ addAttr: ['network', 1] }, { addStress: 1 }]),
+       ac('看完就走', ['你记住了一个时间。', '例会那天，你没有去。'], [{ addStress: -1 }])], 6),
+
+    amb('amb-644', 'teach_new', ["morning","midday"], null, 3,
+      ['教室还没开灯，前排的窗帘被风掀起一角。', '你把书放在桌上，听见走廊里有人跑过去。'],
+      [ac('提前十分钟预习', ['老师在铃响前进来，看见你翻了书。', '那一节课，你听得很顺。'], [{ addAttr: ['academic', 1] }, { addStress: -1 }]),
+       ac('趴在桌上补一会儿觉', ['铃响时你惊醒。', '老师已经讲到第二页，你花了半节课才追上。'], [{ addResource: ['energy', 4] }, { addStress: 1 }])], 5),
+
+    amb('amb-645', 'teach_new', ["morning","midday"], null, 2,
+      ['外面下起小雨，教学楼门口堆着一排没带伞的人。', '你手里也只有一把。'],
+      [ac('和陌生人共一把伞去食堂', ['对方把伞往你这边偏了偏。', '到食堂时，他半边肩膀都湿了。'], [{ addAttr: ['network', 1] }, { addStress: -1 }]),
+       ac('等雨小一点再走', ['你靠在门边，看雨落在台阶上。', '十分钟后，雨真的小了。'], [{ addStress: -2 }, { addResource: ['energy', 2] }])], 5),
+
+    amb('amb-646', 'tea_street', ["evening_class","golden"], null, 2,
+      ['奶茶街的店陆续打烊，只有一家还亮着灯。', '你推门进去，铃铛响了一声。'],
+      [ac('点最后一杯', ['店员开始收东西，做得很慢。', '你坐在窗边，看街上的灯一盏盏灭。'], [{ addResource: ['money', -15] }, { addStress: -2 }]),
+       ac('问一句还有多久打烊', ['「还有十分钟。」店员笑了笑。', '你买了杯热的，站在门口喝完。'], [{ addResource: ['money', -15] }, { addStress: -1 }])], 5),
+
+    amb('amb-647', 'tea_street', ["evening_class","golden"], null, 2,
+      ['奶茶街的霓虹灯忽明忽暗，几个学生蹲在路边分一袋炸串。', '你从他们旁边走过去。'],
+      [ac('也买一份，蹲在路边吃', ['油纸袋很快透了。', '你站起来时，腿有点麻。'], [{ addResource: ['money', -12] }, { addStress: -2 }]),
+       ac('快步走回学校', ['身后的笑声越来越远。', '校门口的风比街上干净。'], [{ addStress: -1 }])], 5),
+
+    amb('amb-648', 'dorm', ["morning","midday","evening_class","golden"], null, 3,
+      ['宿舍楼的水房亮着灯，洗衣机转到最后一遍。', '你把衣服晾在阳台上，风把衣架吹得叮当响。'],
+      [ac('把衣服一件件挂好', ['阳台的灯不太亮，你看不清领口有没有洗干净。', '回屋时，手上有一股洗衣粉的味道。'], [{ addAttr: ['selfreliance', 1] }, { addStress: -2 }]),
+       ac('先堆着，明天再说', ['你把盆往角落一放。', '第二天早上，衣服已经有点味了。'], [{ addStress: 1 }])], 5),
+
+    amb('amb-649', 'dorm', ["morning","midday","evening_class","golden"], null, 2,
+      ['室友在打游戏，耳机漏出来的声音一闪一闪。', '桌上放着他给你带的夜宵。'],
+      [ac('坐下一起吃', ['你们聊了几句游戏，又聊到明天的课。', '夜宵吃完，谁也没提睡觉。'], [{ addStress: -2 }, { addAttr: ['network', 1] }, { addResource: ['fatigue', 2] }]),
+       ac('拿了夜宵，回自己桌前', ['你边吃边翻书。', '室友把音量调小了一格。'], [{ addStress: -1 }, { addAttr: ['academic', 1] }])], 5),
+
+    amb('amb-650', 'empty_room', ["morning","midday","evening_class","golden"], null, 2,
+      ['空自习室只有你一个人，窗帘没拉开，屋里还是灰的。', '你把台灯打开，光圈只够照住一本书。'],
+      [ac('关掉手机，看到中午', ['抬起头时，走廊里已经有饭盒的味道。', '你写完了一整节，脑子很静。'], [{ addAttr: ['academic', 2] }, { addStress: -1 }]),
+       ac('拉开窗帘，让光进来', ['屋里一下亮了。', '你重新坐下，觉得书上的字也清楚了。'], [{ addStress: -2 }, { addAttr: ['academic', 1] }])], 5),
+
+    amb('amb-651', 'empty_room', ["morning","midday","evening_class","golden"], null, 2,
+      ['晚上没课的空教室只剩一排灯，黑板还留着上一节课的板书。', '你在最后一排坐下。'],
+      [ac('把板书抄下来', ['写到一半，你发现有一处老师写错了。', '你把它改过来，心里有点得意。'], [{ addAttr: ['academic', 1] }, { addStress: -1 }]),
+       ac('擦掉黑板，重新写自己的计划', ['粉笔灰落在袖子上。', '写完时，你知道了今晚要做什么。'], [{ addAttr: ['selfreliance', 1] }, { addStress: -2 }])], 5),
+
+    amb('amb-652', 'laboratory', ["evening_class","golden"], null, 2,
+      ['实验室的走廊很安静，仪器待机的指示灯一闪一闪。', '你路过门口，看见里面还亮着一盏台灯。'],
+      [ac('敲门进去看看', ['是隔壁组的人在收数据。', '你帮他把一箱器材搬回柜子。'], [{ addAttr: ['network', 1] }, { addResource: ['energy', -4] }]),
+       ac('不打扰，继续走', ['走廊尽头的窗户开着。', '你站了一会儿，听见仪器低低地响。'], [{ addStress: -1 }])], 6),
+
+    amb('amb-653', 'laboratory', ["evening_class","golden"], null, 2,
+      ['实验楼的自习角堆着几本翻旧的手册，页角都卷了。', '你抽出一本，里面夹着一张前人的便签。'],
+      [ac('把便签读完', ['上面写着某个仪器的常见故障。', '你把它拍下来，放回原处。'], [{ addAttr: ['academic', 1] }, { addStress: -1 }]),
+       ac('合上手册，回宿舍', ['你走到楼下，实验楼的灯还亮着。', '你忽然想，以后会不会也有一盏是你的。'], [{ addStress: -2 }])], 6),
+
+    amb('amb-654', 'canteen1', ["morning","midday","evening_class","golden"], null, 2,
+      ['食堂的汤锅还温着，阿姨问你要不要加一勺。', '你点了点头。'],
+      [ac('端着汤找个角落坐下', ['汤有点咸，但很暖。', '你喝完最后一口，才起身。'], [{ addResource: ['money', -4] }, { addStress: -2 }]),
+       ac('打包带走', ['塑料袋在手里晃。', '你走到教学楼门口，汤还是热的。'], [{ addResource: ['money', -4] }, { addStress: -1 }])], 5),
+
+    amb('amb-655', 'mall', ["morning","midday","evening_class","golden"], null, 2,
+      ['商圈的广场上有人在弹唱，围了一小圈人。', '你站在圈外听了一会儿。'],
+      [ac('听完这一首', ['唱歌的人忘了一句词，自己先笑了。', '人群散开时，你往学校的方向走。'], [{ addStress: -3 }, { addAttr: ['experience', 1] }]),
+       ac('扫码打赏，转身离开', ['他朝你点了点头。', '你走进地铁口，歌声被风截断。'], [{ addResource: ['money', -10] }, { addStress: -2 }])], 5)
   ];
 })(typeof globalThis !== 'undefined' ? globalThis : this);

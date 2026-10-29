@@ -55,11 +55,13 @@
     exams14.push(examEv(c, 'mid'));
     exams14.push(examEv(c, 'final'));
   });
-  // mn-002 选课指导周。once:false 裁定（D-P3a 计划参考基线第 8 条）：once:true 会经
-  // seedMainline 抢注 golden 周窗、并永久改变 main 桶抽序——P2 p2-integration 的
-  // sc-005/007 黄金位钉会红。宽窗+可复抽走 firstTier 面（scripted 层先扫,不侵占 sc 层）。
+  // mn-002 选课指导周。历史裁定：once:true 会经 seedMainline 抢注 golden 周窗、并永久
+  // 改变 main 桶抽序，故保留 once:false。2026-10-29 内容波：原 week[1,18] + once:false
+  // 让它在普通整局 golden 段重复 125 次；改为 week[1,4] + cooldownDays:9999（一局一次），
+  // cooldown 由 events.js 消费，不改 once/桶序，既修重复又不碰 seedMainline 抽序钉。
   var mn002 = { id: 'mn-002', layer: 'main', source: 'academic', once: false,
-    when: { week: [1, 18], slot: ['golden'] },
+    cooldownDays: 9999,
+    when: { week: [1, 4], slot: ['golden'] },
     scene: { bg: null, lines: ['选课系统开放到最后一晚,教程帖被顶成了热帖。',
       '「热门课手慢无,冷门票别硬抢。」帖主ID你没见过。'] },
     choices: [
@@ -75,7 +77,7 @@
     // 保留会永久挡死 mn-001；按"brief 与生产语义冲突以生产为准"收敛为仅 week。
     { id: 'mn-001', layer: 'main', source: 'academic', once: true, weight: 10,
       when: { week: [1, 1] },
-      scene: { bg: 'dorm', lines: [
+      scene: { bg: 'bg-dorm', lines: [
         '开学第一周,辅导员的群发消息到了。',
         '「今晚班会,讲选课和防骗,不许翘。」'] },
       choices: [

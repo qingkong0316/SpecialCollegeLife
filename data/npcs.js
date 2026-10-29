@@ -23,7 +23,7 @@
 //   两名新增人物（chen/xiaoman）无既有钉，取文档 §3.2 建议值。
 // 纯数据位（文档 §3.4，引擎零消费不报错，等 UI/曝光波消费）：
 //   source:'academic'|'external'（总纲 §7.2 双池位，与事件 source 同名不同物）；
-//   romance:true|false（赵一鸣 false＝这条线不恋爱）；portraits 逻辑键→立绘键（小满无立绘＝{}）。
+//   romance:true|false（赵一鸣 false＝这条线不恋爱）；portraits 逻辑键→立绘键（小满 2026-10-29 已补齐 3 表情）。
 (function (root) {
   'use strict';
   root.Game = root.Game || {};
@@ -115,9 +115,11 @@
       bio: '应用心理学大三，奶茶街那家十五块一杯的店的兼职生。头发随手扎起来，袖套上有茶渍；她说小满是艺名，真名「不说，说了像广告」。她记得你的单，不记得你的脸；把时间说得比钱清楚，先替你算成本，再替你省。',
       story: '某个不排班的早上，你在书店看见她——不是来自习，是把一本考研英语压在小说下面。她看见你，先把书往包里塞了一半，又拿出来，说「帮别人抄的」。她报过班，去过两次，就没再去；那张课表是收据，不是计划。她说毕业回家考编，是因为「我读不下去」这句话说不出口。她不是不想留下，她是不能承认自己想留下。',
       source: 'external', romance: true,
-      // 无立绘（等用户出正式稿）：留空对象＝美术缺口如实进数据，checker 的 manifest-gap
-      // 只查事件 scene.portrait/reply.portrait，本波不消费此位（docs/人物设定.md §3.6 缺口表）。
-      portraits: {},
+      // 2026-10-29：p-xiaoman-{neutral,happy,worried}.png 已入库；舞台绑定仍走
+      // js/ui.js 的 NPC_PORTRAIT/NPC_MOODS（与三名老 NPC 同一兜底形制），此位留作档案页后续消费。
+      portraits: { neutral: 'portrait-xiaoman-neutral',
+                   happy: 'portrait-xiaoman-happy',
+                   worried: 'portrait-xiaoman-worried' },
       schedule: {
         '2-evening_class': [{ loc: 'tea_street', w: 7 }, { loc: 'mall', w: 3 }],
         '4-golden':        [{ loc: 'tea_street', w: 6 }, { loc: 'night_market', w: 4 }],

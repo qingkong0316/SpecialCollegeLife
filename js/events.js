@@ -95,13 +95,25 @@
     function cooling(state, ev) {
       return ev.layer === 'ambient' && state.recentEvents.indexOf(ev.id) >= 0;
     }
+    // 2026-10-29 内容冷却：cooldownDays 以「天」计（1 天 = 4 段），用绝对段号做差；
+    // 只读 state.eventCooldowns，零 rng。没有 cooldownDays 的事件行为逐字节不变。
+    function slotIdx(state) {
+      return ((state.week - 1) * 7 + (state.day - 1)) * 4 + state.slot;
+    }
+    function cooldownOk(state, ev) {
+      if (typeof ev.cooldownDays !== 'number' || ev.cooldownDays <= 0) return true;
+      var mem = state.eventCooldowns || {};
+      var last = mem[ev.id];
+      if (typeof last !== 'number') return true;
+      return slotIdx(state) - last >= ev.cooldownDays * 4;
+    }
     // once 位形判定单源（终审 I3）：顶层 || when || where 三位形，与 scenes.js 迁移前
     // 自持口径逐字一致——scenes.consume 与本文件 seedMainline 都改调此函数，不留第二套码路。
     function onceFlag(ev) {
       return !!(ev.once || (ev.when && ev.when.once) || (ev.where && ev.where.once));
     }
     function eligible(ev, state, slotName) {
-      if (consumed(state, ev) || cooling(state, ev)) return false;
+      if (consumed(state, ev) || cooling(state, ev) || !cooldownOk(state, ev)) return false;
       // R-P3a-γ（Task12 修复波）：直取面选课闸——与 seedMainline 同款两行镜像、同约束
       // （headless 兼容：考试事件（examFor，考试 28 条）与出分仪式（gradePhase 键）
       // 只认 enrollment.settle 成功路径 + 在选课）。seedMainline 闸只堵队注入侧，
@@ -198,7 +210,13 @@
       var held = gated(state, slotName, list);
       if (held) return held;
       var mark = function (ev) {
-        if (ev) state.lastEventSeg = segMark(state, slotName) + '|' + ev.id;
+        if (ev) {
+          state.lastEventSeg = segMark(state, slotName) + '|' + ev.id;
+          if (typeof ev.cooldownDays === 'number' && ev.cooldownDays > 0) {
+            if (!state.eventCooldowns) state.eventCooldowns = {};
+            state.eventCooldowns[ev.id] = slotIdx(state);
+          }
+        }
         return ev;
       };
       if (state.eventQueue.length) {

@@ -59,7 +59,8 @@
     student_home: 'bg-student_home', station: 'bg-station', hometown: 'bg-hometown'
   };
   // NPC → 占位立绘角色（正式立绘用户后补，届时只换本表+文件）；表情差分集合按现有素材。
-  var NPC_PORTRAIT = { npc_lin: 'p-senior', npc_zhao: 'p-roommate', npc_chen: 'p-lab' };
+  var NPC_PORTRAIT = { npc_lin: 'p-senior', npc_zhao: 'p-roommate', npc_chen: 'p-lab',
+                       npc_xiaoman: 'p-xiaoman' };
   // P3k-T3 说话者名牌：NPC id → 显示名。装载序保证 data/npcs.js 先于本文件（index.html 与
   // tests/ui-smoke.test.js 的 UI_FILES 同口径），故模块作用域即建好；纯查表零 rng、零写 state。
   // 清单里没有 data/npcs.js 的旧 vm 装载面（audio/p3a-integration/ui-main-inject 三处）⇒ 表空、
@@ -72,7 +73,8 @@
   var NPC_MOODS = {
     npc_lin:  { neutral: 'neutral', happy: 'happy', worried: 'worried', angry: 'worried' },
     npc_zhao: { neutral: 'neutral', happy: 'happy', worried: 'angry', angry: 'angry' },
-    npc_chen: { neutral: 'neutral', happy: 'neutral', worried: 'worried', angry: 'angry' }
+    npc_chen: { neutral: 'neutral', happy: 'neutral', worried: 'worried', angry: 'angry' },
+    npc_xiaoman: { neutral: 'neutral', happy: 'happy', worried: 'worried', angry: 'worried' }
   };
   // 既有事件 → 具名说话人（docs/人物设定.md §3.5 映射表；W4b 文本波将改由 scene.npc 直标）。
   var EVENT_SPEAKER = { 'sc-010': 'npc_lin', 'sc-006': 'npc_lin', 'sc-003': 'npc_lin',

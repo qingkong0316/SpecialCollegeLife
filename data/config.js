@@ -15,7 +15,7 @@
     FATIGUE_CAP: 80,
     ENERGY_BASE: 100,              // 精力上限基数（总纲 §4.1/§4.2）
     ENERGY_CAP_DIVISOR: 2,         // 精力上限 = ENERGY_BASE − 疲劳/ENERGY_CAP_DIVISOR
-    AMBIENT_WEEK_CAP: 9,           // 每周 ambient 事件上限（D-P2 治理；P3i-A 6→9 更密）
+    AMBIENT_WEEK_CAP: 12,          // 每周 ambient 事件上限（D-P2 治理；P3i-A 6→9；2026-10-29 内容波 9→12）
     SLOT_EVENT_MAX: 1,             // 每段事件上限（总纲 §6.1 一段最多一发；
                                    // =1 时 events.pickFor 同段幂等复返，D-P2-21）
     AMBIENT_COOLDOWN: 6,           // 同 id ambient 冷却时段数（P3i-A 8→6 更密）

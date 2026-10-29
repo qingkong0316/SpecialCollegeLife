@@ -54,6 +54,7 @@ test('钉: seed 注入后同段 pick 无条件兑现 mn-001(queue=已解锁必�
 
 test('钉: UI 循环——上课段步后注入,黄金段 mn-001 弹出→演→选项→reply→结算,history 不额外记段,消费后不复注', () => {
   const { c, doc: ui, api } = mountUI();
+  c.Game.data.ambient = [];                           // 2026-10-29 内容波：本钉只验 history/注入，不验新氛围内容
   const s = api.state;
   s.courses = ['math'];                               // 周一 morning 课段:onAdvance 跳过 pick 直接步
   s.flags.ui.speed = 'off';

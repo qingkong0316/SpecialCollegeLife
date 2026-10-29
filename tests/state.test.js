@@ -115,7 +115,7 @@ test('config: P3a 抢课/考试/结局常数就位（spec §2，值逐字钉）'
 test('config: P2 常数就位', () => {
   const c = H.makeContext(); H.load(c, 'data/config.js');
   const cfg = c.Game.data.config;
-  assert.strictEqual(cfg.AMBIENT_WEEK_CAP, 9);
+  assert.strictEqual(cfg.AMBIENT_WEEK_CAP, 12);
   assert.strictEqual(cfg.AMBIENT_COOLDOWN, 6);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(cfg.ATTR_CAP)), [0, 10]);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(cfg.AFFECTION_CAP)), [0, 100]);

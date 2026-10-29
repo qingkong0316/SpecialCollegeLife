@@ -3,14 +3,16 @@
   'use strict';
   root.Game = root.Game || {};
   root.Game.data = root.Game.data || {};
-  function ev(id, location, slot, week, once, sceneLines, choices) {
+  function ev(id, location, slot, week, once, sceneLines, choices, cooldownDays) {
     // Task 6 / R-P2-4：引擎新契约读顶层 when（rules.evalWhen）；where 保留不删，
     // 作既有 e2e 走查测试的数据锚点（D-P2-9 修订口径）。when = where 的等价镜像。
-    return { id: id, layer: 'scripted',
-             when: { week: week, slot: slot, location: location, once: once },
-             where: { location: location, slot: slot, week: week, once: once },
-             scene: { bg: null, portrait: null, lines: sceneLines },
-             choices: choices };
+    var o = { id: id, layer: 'scripted',
+              when: { week: week, slot: slot, location: location, once: once },
+              where: { location: location, slot: slot, week: week, once: once },
+              scene: { bg: null, portrait: null, lines: sceneLines },
+              choices: choices };
+    if (cooldownDays) o.cooldownDays = cooldownDays;
+    return o;
   }
   function ch(text, replyLines, effects) {
     return { text: text, reply: { lines: replyLines, portrait: null }, effects: effects || [] };
@@ -90,7 +92,7 @@
           [{ addStress: -2 }]),
        ch('关掉,背三个单词',
           ['屏幕扣过去。', '你在心里把三个单词过了一遍。', '还行。'],
-          [{ addStress: 1 }, { flag: 'wall_skipped' }])]),
+          [{ addStress: 1 }, { flag: 'wall_skipped' }])], 9999),
     ev('sc-008', 'counselor', ['midday'], [5, 15], true,
       ['辅导员办公室外等着两个同学,你的期中成绩单被摊开在桌上。',
        '「不谈处分,就谈安排。」辅导员把一杯水推过来。'],

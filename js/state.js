@@ -24,6 +24,9 @@
       intel: [],
       eventQueue: [],
       recentEvents: [],
+      // 2026-10-29 内容调度：{eventId: 上次被抽中的绝对段号}。只服务 cooldownDays；
+      // 默认空 ⇒ 旧档补 {}；纯 JSON、确定性，不烧 rng（加字段不 bump 版本）。
+      eventCooldowns: {},
       weekAmbientCount: 0,
       weekAcademicLoad: 0,
       examWindow: 0,
