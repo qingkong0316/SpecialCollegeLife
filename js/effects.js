@@ -26,7 +26,7 @@
           if (!Object.prototype.hasOwnProperty.call(RES_KEYS, k))
             throw new Error('unknown resource: ' + k);
           var v = state.resources[k] + d;
-          if (k === 'money') state.resources.money = Math.max(0, v);
+          if (k === 'money') state.resources.money = state.resources.money < 0 ? v : Math.max(0, v);  // 已欠费时保留负余额不被清零
           else if (k === 'energy')
             state.resources.energy = clamp(v, 0, G.fatigue.energyCap(state));
           else if (k === 'fatigue') state.resources.fatigue = v;  // D-P2-4 不设上限

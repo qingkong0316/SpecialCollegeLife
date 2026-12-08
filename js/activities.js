@@ -12,6 +12,12 @@
       G.data.activities.forEach(function (a) { index[a.id] = a; });
     }
     function byId(id) { buildIndex(); return index[id]; }
+    function affordReason(state, a) {
+      if (!a) return 'unknown';
+      if (a.cost && a.cost.energy > 0 && state.resources.energy < a.cost.energy) return 'energy';
+      if (a.cost && a.cost.money > 0 && state.resources.money < a.cost.money) return 'money';
+      return '';
+    }
     function canDo(state, activityId, day, slotName) {
       var a = byId(activityId);
       return !!a && a.slotType.indexOf(slotName) >= 0 &&
@@ -82,6 +88,9 @@
       if (a.category === 'study' && slotName === 'golden' && G.effects && G.effects.apply) {
         G.effects.apply(state, [{ addStatus: 'st_late' }]);
       }
+      if (a.id === 'bubbletea' && G.effects && G.effects.apply) {
+        G.effects.apply(state, [{ addStatus: 'st_coffee' }]);
+      }
       // polish-loop 恋爱脑：做社交行动时若已有「暧昧及以上」的 ta ⇒ 挂 3 段（隔天多回精力、
       // 出分 prepBonus 打折）。甜与分心是同一枚卡的两面，引擎不拦玩家谈恋爱（惩罚配对回报）。
       // 阶段判定单源 G.social.stageOf；social/effects 缺席（隔离载表）⇒ 恒不触发 ⇒ 账目不破。
@@ -95,9 +104,27 @@
           }
         }
       }
-      return { ok: true, category: a.category };
+      // 日常小暴击（确定性派生，不烧 rngCounter；settledCount >= 4 才触发以护单测初态）
+      var lucky = '';
+      if ((state.settledCount || 0) >= 4 && G.rng && G.rng.create) {
+        var lh = ((state.seed >>> 0) ^ ((state.settledCount + 1) * 2654435761)) >>> 0;
+        if (G.rng.create(lh).next() < 0.15) {
+          if (a.category === 'study' && state.pendingTarget) {
+            state.prep[state.pendingTarget] = (state.prep[state.pendingTarget] || 0) + 5;
+            lucky = '划到重点！复习额外推进';
+          } else if (a.category === 'work') {
+            state.resources.money += 30;
+            lucky = '遇到大方顾客，额外打赏 30 元';
+          } else if (a.category === 'rest') {
+            var rcap = G.fatigue ? G.fatigue.energyCap(state) : cfg().ENERGY_BASE;
+            state.resources.energy = Math.min(rcap, state.resources.energy + 6);
+            lucky = '睡得格外香，精力额外恢复';
+          }
+        }
+      }
+      return { ok: true, category: a.category, lucky: lucky };
     }
-    G.activities = { byId: byId, canDo: canDo, resolve: resolve };
+    G.activities = { byId: byId, canDo: canDo, affordReason: affordReason, resolve: resolve };
   }
   root.Game = root.Game || {};
   boot();

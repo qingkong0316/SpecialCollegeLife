@@ -11,7 +11,7 @@
     MISC_PER_WEEK: 35,
     FLEX_PER_WEEK: 217,
     FATIGUE_RECOVERY: 10,
-    NIGHT_ENERGY_RECOVER: 14,       // P3d 数值定稿：过夜睡眠回精力（钳 energyCap），rest 为补充面
+    NIGHT_ENERGY_RECOVER: 24,       // P3d/P1 数值定稿：过夜睡眠回精力（钳 energyCap），rest 为补充面
     FATIGUE_CAP: 80,
     ENERGY_BASE: 100,              // 精力上限基数（总纲 §4.1/§4.2）
     ENERGY_CAP_DIVISOR: 2,         // 精力上限 = ENERGY_BASE − 疲劳/ENERGY_CAP_DIVISOR
@@ -54,8 +54,8 @@
     CRAM_ENERGY_MULT: 0.5,         // 突击期 invest 行动精力消耗 ×0.5
     CRAM_PREP_CAP: 0.8,            // 突击期 prep 封顶 80% 需求
     CRAM_STRESS_PER_UNIT: 2,       // 突击期每次 prep 记账 stress+2（D-P3a-7）
-    EXAM_BASE_WEIGHT: 0.8,         // P3d 定稿 0.7→0.8：满复习=80+出勤≤10 ⇒ 优等可达 A；0.7 下 prep 顶格也只 70+，全员贴死合格线（蒙特卡洛实证）
-    ATTEND_BONUS_PER_SEG: 0.1,     // 出勤加成 = 出勤段数 ×0.1（≤ 上限）
+    EXAM_BASE_WEIGHT: 0.88,        // P1 校参：满复习=88+出勤≤10 ⇒ 优等可达 A（GPA 4.0）
+    ATTEND_BONUS_PER_SEG: 0.25,    // 出勤加成 = 出勤段数 ×0.25（≤ 上限 10）
     ATTEND_BONUS_MAX: 10,
     EXAM_JITTER: 3,                // seedRng 微扰 ±3
     FAIL_SCORE: 60,                // score < 60 ⇒ fail

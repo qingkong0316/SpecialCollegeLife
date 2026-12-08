@@ -17,25 +17,31 @@
 
   // 值域：整数步号 1..N / 'done'（看完）/ 'off'（跳过，永不再触发）/ null（无记录＝首启）
   function read() {
-    var store = ls();
-    if (!store || !store.getItem) return cfg().LS_OFF;
-    var raw = store.getItem(cfg().LS_KEY);
-    if (raw === null || raw === undefined) return null;
-    if (raw === cfg().LS_DONE || raw === cfg().LS_OFF) return raw;
-    var n = Number(raw);
-    return (n >= 1 && n <= cfg().STEPS.length && Math.floor(n) === n) ? n : null;
+    try {
+      var store = ls();
+      if (!store || !store.getItem) return cfg().LS_OFF;
+      var raw = store.getItem(cfg().LS_KEY);
+      if (raw === null || raw === undefined) return null;
+      if (raw === cfg().LS_DONE || raw === cfg().LS_OFF) return raw;
+      var n = Number(raw);
+      return (n >= 1 && n <= cfg().STEPS.length && Math.floor(n) === n) ? n : null;
+    } catch (e) { return cfg().LS_OFF; }
   }
 
   function write(v) {
-    var store = ls();
-    if (!store || !store.setItem) return;          // 无痕环境静默失败（不抛即合规）
-    store.setItem(cfg().LS_KEY, String(v));
+    try {
+      var store = ls();
+      if (!store || !store.setItem) return;          // 无痕环境静默失败（不抛即合规）
+      store.setItem(cfg().LS_KEY, String(v));
+    } catch (e) { /* 存储不可用：静默跳过 */ }
   }
 
   // 「重看引导」入口用：清记录回到首启态（不写 off——off 是玩家明确跳过，语义不同）
   function reset() {
-    var store = ls();
-    if (store && store.removeItem) store.removeItem(cfg().LS_KEY);
+    try {
+      var store = ls();
+      if (store && store.removeItem) store.removeItem(cfg().LS_KEY);
+    } catch (e) { /* noop */ }
   }
 
   function total() { return cfg().STEPS.length; }

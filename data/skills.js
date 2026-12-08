@@ -44,7 +44,7 @@
         req: { attrs: { academic: '>=5' } }, prev: 'sk_code_1', cost: 3,
         mods: { prepBonus: 3 }, unlockActions: ['convenience'] },
       { id: 'sk_code_3', line: 'code', tier: 3, name: '竞赛打样',
-        note: '拿过一次名次：卷面加成与兼职档位同时抬头，门槛是学业真见底。',
+        note: '拿过一次名次：卷面加成进一步抬头，门槛是学业真见底。',
         req: { attrs: { academic: '>=8' } }, prev: 'sk_code_2', cost: 4, mods: { prepBonus: 5 } },
 
       // ---- 运动线：只改进「体能」两口径（上限 energyCap / 隔天恢复 energy）----

@@ -144,15 +144,20 @@ test('ui: 已读事件再遇可快进(短卡 sc-007 第二次点击直落到底)
   assert.strictEqual(s.settledCount, 1);              // 快进路径同样走通并结算
 });
 
-test('ui: 上课段只有旁白,推进可用,翘课按钮禁用', () => {
+test('ui: 上课段支持翘课切换，默认去上课记录 class，点翘课后可自由行动或记录 skip', () => {
   const { c, api } = mountUI();
   const ui = c.document.getElementById('app');
   api.state.courses = ['math'];                       // 周一 morning 有课
   api.render();                                       // 改完状态手动重渲染
   const skip = dom.findButton(ui, '翘课');
-  assert.ok(skip && skip.disabled, '翘课按钮应禁用(D2)');
+  assert.ok(skip && !skip.disabled, '翘课按钮应可交互');
   dom.findButton(ui, '推进本段').click();
   assert.strictEqual(api.state.history[0].category, 'class');
+  api.state.day = 3; api.state.slot = 0; api.state.pendingAction = null;
+  api.render();                                       // 周三 morning 也有 math
+  dom.findButton(ui, '翘课').click();
+  dom.findButton(ui, '推进本段').click();
+  assert.strictEqual(api.state.history[1].category, 'skip');
 });
 
 test('ui: 点满一学期后显示结算文案且推进禁用', () => {
@@ -805,7 +810,7 @@ test('study 目标 chip：pendingAction=study 时课程 chip 在场', () => {
   api.render();
   const texts = [];
   (function walk(n) { (n.children || []).forEach(k => { texts.push(k.textContent); walk(k); }); })(ui);
-  assert.ok(texts.indexOf('math') >= 0 && texts.indexOf('eng') >= 0, 'chip 行应列两门目标课');
+  assert.ok(texts.indexOf('高等数学') >= 0 && texts.indexOf('大学英语') >= 0, 'chip 行应列两门目标课中文名');
 });
 
 test('分档选项渲染：prep 不足的选项 disabled 不可点，够档可选', () => {
@@ -2384,6 +2389,41 @@ test('polish-loop Quick Menu：快存落独立 quick 键、快读同引用换态
     '快读把活体 money 回滚到快存快照值（非 12345）');
   assert.notStrictEqual(st.resources.money, 12345, '确已回滚，活体改动被快读覆盖');
   assert.strictEqual(st.rngCounter, rc, '快读零抽样');
+});
+
+test('P2 学业页退课：第 1–3 周非必修课可退课，退课后进入 droppedCourses', () => {
+  const { doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math', 'phys', 'stats', 'ideolog', 'pe', 'mil', 'eng'] });
+  const s = api.state;
+  s.enrolled = true; s.week = 2;
+  dom.findButton(ui, '手机').click();
+  dom.findButton(ui, '学业').click();
+  const dropBtn = dom.findButtonExact(ui, '退课');
+  assert.ok(dropBtn && !dropBtn.disabled, '第 2 周选修课应有可点击退课按钮');
+  dropBtn.click();
+  assert.ok(s.droppedCourses.indexOf('eng') >= 0, '退课后 eng 应进入 droppedCourses');
+  assert.ok(s.courses.indexOf('eng') < 0, '退课后 eng 应移出 state.courses');
+});
+
+test('P2 人物志预约：已结识 NPC 可在人物志发起与取消预约', () => {
+  const { doc: ui, api } = mountUI({ seed: 5, enrolledCourses: ['math'], extraFiles: ['js/appointments.js'] });
+  const s = api.state;
+  s.npcRelations.npc_lin = { affection: 10, stage: 1, met: true };
+  dom.findButton(ui, '手机').click();
+  dom.findButton(ui, '关系').click();
+  dom.findButtonExact(ui, '约 TA 见面').click();
+  dom.findButtonExact(ui, '确认预约').click();
+  assert.strictEqual(s.appointments.length, 1, '确认预约后应写入 1 条预约');
+  assert.strictEqual(s.appointments[0].status, 'pending');
+  dom.findButtonExact(ui, '取消').click();
+  assert.strictEqual(s.appointments[0].status, 'cancelled', '点取消应把预约置为 cancelled');
+});
+
+test('P2 状态闭环：喝奶茶触发 st_coffee 状态卡', () => {
+  const { c } = mountUI({ seed: 5, enrolledCourses: ['math'] });
+  const s = c.Game.state.createInitialState(1);
+  const r = c.Game.activities.resolve(s, 'bubbletea', 1, 'golden');
+  assert.strictEqual(r.ok, true);
+  assert.ok(s.statuses.st_coffee > 0, '喝奶茶后应挂上 st_coffee 状态卡');
 });
 
 // 导出 UI_FILES 与 mountUI 供其他测试文件复用（P3e-final I-2：audio.test.js 的「生产装载

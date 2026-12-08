@@ -1305,7 +1305,7 @@
         ['「不是。」他答得太快。', '过了一会儿，他说：「你别把我想得太好。」'],
         [{ addAffection: ['npc_chen', 2] }, { addStress: 2 }]]]),
 
-    arc('arc-chen-07', 'npc_chen', 'angry', 'laboratory', ['golden'], [10, 16], '>=2',
+    arc('arc-chen-07', 'npc_chen', 'angry', 'laboratory', ['evening_class'], [10, 16], '>=2',
       ['选拔通知贴在实验室门口，时间和实验课撞在一起。',
        '陈屿把通知揭下来，折成两半，又展开。',
        '「你说，去还是不去。」他第一次把选择推给你。'],
@@ -1319,7 +1319,7 @@
         ['「行。」他把通知贴回门上，转身进了实验室。', '门关上前，他说：「谢谢。」'],
         [{ addAffection: ['npc_chen', 2] }, { addStress: -1 }]]]),
 
-    arc('arc-chen-08', 'npc_chen', 'neutral', 'laboratory', ['golden'], [13, 18], '>=3',
+    arc('arc-chen-08', 'npc_chen', 'neutral', 'laboratory', ['evening_class'], [13, 18], '>=3',
       ['实验楼六点才放人，走廊的灯一盏一盏亮起来。',
        '陈屿坐在楼梯口，膝盖上摊着一本没翻开的书。',
        '「你也没走。」他说。'],

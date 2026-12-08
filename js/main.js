@@ -10,25 +10,46 @@
     function settle(state) {
       var day = state.day, slot = G.clock.slotName(state);
       var before = snap(state);
-      var category = 'vacant', activityId = null;
-      if (G.schedule.isOccupiedByCourse(state, day, slot)) {
+      var category = 'vacant', activityId = null, skippedInfo = null, luckyNote = '';
+      var co = G.schedule.courseAt(state, day, slot);
+      if (co && !state.pendingSkip) {
         G.schedule.attendCourse(state, day, slot);
         category = 'class';
         state.history.push({ w: state.week, d: day, s: slot, category: 'class', activityId: null });
-      } else if (state.pendingAction &&
-                 G.activities.canDo(state, state.pendingAction, day, slot)) {
-        var r = G.activities.resolve(state, state.pendingAction, day, slot);
-        category = r.ok ? r.category : 'vacant';
-        if (r.ok) activityId = state.pendingAction;
-        if (!r.ok) state.history.push({ w: state.week, d: day, s: slot, category: 'vacant', activityId: null });
       } else {
-        state.history.push({ w: state.week, d: day, s: slot, category: 'vacant', activityId: null });
+        if (co && state.pendingSkip) {
+          var rc = co.rollcallTendency === 'high' ? 0.65 : (co.rollcallTendency === 'mid' ? 0.35 : 0.12);
+          var h = ((state.seed >>> 0) ^ (state.week * 131 + day * 17 + state.slot * 7)) >>> 0;
+          var rSkip = G.rng ? G.rng.create(h).next() : 0.5;
+          var caught = rSkip < rc;
+          if (caught) {
+            if (G.effects && G.effects.apply) {
+              G.effects.apply(state, [{ addScore: [co.id, -4] }, { addStress: 6 }]);
+            } else {
+              state.attrs.stress = Math.min(100, (state.attrs.stress || 0) + 6);
+            }
+          } else {
+            state.attrs.stress = Math.min(100, (state.attrs.stress || 0) + 1);
+          }
+          skippedInfo = { courseId: co.id, courseName: co.name, caught: caught };
+        }
+        if (state.pendingAction && G.activities.canDo(state, state.pendingAction, day, slot)) {
+          var r = G.activities.resolve(state, state.pendingAction, day, slot);
+          category = r.ok ? r.category : (skippedInfo ? 'skip' : 'vacant');
+          if (r.ok) { activityId = state.pendingAction; luckyNote = r.lucky || ''; }
+          if (!r.ok) state.history.push({ w: state.week, d: day, s: slot, category: category, activityId: null });
+        } else {
+          category = skippedInfo ? 'skip' : 'vacant';
+          state.history.push({ w: state.week, d: day, s: slot, category: category, activityId: null });
+        }
       }
+      state.pendingSkip = false;
       state.pendingAction = null;
       state.pendingTarget = null;   // D-P3a-6：目标与行动同步清空（settle 尾，spec §2.2）
       state.settledCount = (state.settledCount || 0) + 1;
       var after = snap(state);
       return { week: state.week, day: day, slot: slot, category: category, activityId: activityId,
+               skipped: skippedInfo, lucky: luckyNote,
                deltas: { money: after.money - before.money, energy: after.energy - before.energy,
                          fatigue: after.fatigue - before.fatigue, stress: after.stress - before.stress } };
     }

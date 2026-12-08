@@ -4,20 +4,63 @@
   'use strict';
   var G = root.Game = root.Game || {};
   var SFX = { click: '', select: '', settle: '', page: '' };   // 键先钉死，值待素材
-  var muted = false, curBgm = null, curBgs = null;             // 模块私有，不落 state
-  // WebAudio 上下文惰性获取：环境不支持或创建失败都返回 null，调用方自行静默。
-  // 当前 SFX 值全为空串、sfx 早退，此缝留给素材真正接入时（届时 ac() 才有命中）。
-  function ac() {
+  var muted = false, curBgm = null, curBgs = null, sharedAc = null; // 模块私有，不落 state
+  function getAc() {
+    if (sharedAc) return sharedAc;
     if (!root.AudioContext && !root.webkitAudioContext) return null;
-    try { return new (root.AudioContext || root.webkitAudioContext)(); }
+    try { sharedAc = new (root.AudioContext || root.webkitAudioContext)(); return sharedAc; }
     catch (e) { return null; }
+  }
+  // 零素材 WebAudio 合成音效：SFX[name] 为空时兜底发声，无 AudioContext 环境自动静默。
+  function synth(name) {
+    var ctx = getAc();
+    if (!ctx) return;
+    try {
+      if (ctx.state === 'suspended' && ctx.resume) ctx.resume();
+      var now = ctx.currentTime || 0;
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      if (name === 'click') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(640, now);
+        osc.frequency.exponentialRampToValueAtTime(380, now + 0.045);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        osc.start(now); osc.stop(now + 0.05);
+      } else if (name === 'select') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523, now);
+        osc.frequency.exponentialRampToValueAtTime(698, now + 0.08);
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.start(now); osc.stop(now + 0.095);
+      } else if (name === 'settle') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587, now);
+        osc.frequency.setValueAtTime(880, now + 0.055);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.start(now); osc.stop(now + 0.145);
+      } else {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(480, now + 0.065);
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.start(now); osc.stop(now + 0.075);
+      }
+    } catch (e) {}
   }
   function sfx(name) {
     if (muted) return;
     // I1：只认自有属性——'constructor'/'toString' 等原型键会取到 Object.prototype 上的
     // 函数（truthy），绕过空值守卫落到 new Audio(函数) 发废请求；故用 hasOwnProperty + typeof 双闸。
-    var src = Object.prototype.hasOwnProperty.call(SFX, name) ? SFX[name] : '';
-    if (typeof src !== 'string' || !src) return;         // 素材未配/非字符串 → 完全静默
+    var has = Object.prototype.hasOwnProperty.call(SFX, name);
+    var src = has ? SFX[name] : '';
+    if (!has) return;
+    if (typeof src !== 'string' || !src) { synth(name); return; }
     try {
       if (root.Audio) {
         var el = new root.Audio(src); el.volume = 0.5;

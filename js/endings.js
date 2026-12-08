@@ -114,6 +114,8 @@
         var sorted = pool.filter(function (ed) {
           return !(ed.require && ed.require.minFails !== undefined) && appliesTo(ed, state);
         }).sort(function (a, b) {
+          var pa = a.priority || 0, pb = b.priority || 0;
+          if (pb !== pa) return pb - pa;
           var sa = specSize(a), sb = specSize(b);
           if (sb !== sa) return sb - sa;
           return pool.indexOf(a) - pool.indexOf(b);   // 同具体度保数据序（决定论）

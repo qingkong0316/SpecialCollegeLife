@@ -86,6 +86,7 @@
   function mount(state, opts) {
     var doc = root.document;
     if (!doc) return;
+    if (root.Game && root.Game.ui && root.Game.ui._unmount) root.Game.ui._unmount();
     opts = opts || {};
     var G = root.Game;
     var cfg = G.data.config;
@@ -181,6 +182,19 @@
     var caseClueId = null, caseUnread = 0, caseWrong = null, caseAnimated = {};
     // W-NPC（2026-10-23）：人物志档案展开态（mount 闭包；档案文本来自 data/npcs 的 bio/story）。
     var relProfileId = null;    var lastDetailClueId = null;
+    var relApptNpcId = null, relApptMsg = '', studyMsg = '';
+    function snapGradePhases() {
+      var out = {}, g = state.courseGrades || {};
+      Object.keys(g).forEach(function (cid) { if (g[cid] && g[cid].phase) out[cid] = g[cid].phase; });
+      return out;
+    }
+    function snapNpcStages() {
+      var out = {}, rels = state.npcRelations || {};
+      Object.keys(rels).forEach(function (nid) { out[nid] = (rels[nid] && rels[nid].stage) || 0; });
+      return out;
+    }
+    var lastGradePhases = snapGradePhases(), lastNpcStages = snapNpcStages();
+    var milestoneReport = null, milestoneNotes = [];
     var clueToast = null, toastTimer = null;
     // 已见线索 id（toast 标题取「这一拍新到账」那条；差分仍以条数为闸，见 syncCaseFeed）。
     var caseSeen = caseOwnedNow();
@@ -736,7 +750,12 @@
     function isClass() { return G.schedule.isOccupiedByCourse(state, state.day, slotName()); }
     function onAdvance() {
       if (state.ended || phase === 'scene' || phase === 'enroll') return;
-      var ev = isClass() ? null : G.scenes.pick(state, slotName());
+      if (state.pendingAction && G.activities.affordReason &&
+          G.activities.affordReason(state, G.activities.byId(state.pendingAction))) {
+        state.pendingAction = null;
+        state.pendingTarget = null;
+      }
+      var ev = (isClass() && !state.pendingSkip) ? null : G.scenes.pick(state, slotName());
       if (!ev) { doStep(true); return; }   // 无事件段：行动/上课 → 带地点结算卡
       sceneEv = ev;                        // P3k-T5：记下当前场景事件（currentNodeRead 的读源锚）
       phase = 'scene';
@@ -785,23 +804,22 @@
           category: 'scene', activityId: ev.id,
           deltas: { money: r.money - before.money, energy: r.energy - before.energy,
                     fatigue: r.fatigue - before.fatigue, stress: a.stress - before.stress } });
-        buildFlash(snap);
-        doStep();
+        doStep(false, snap);
       }, ch.reply);
     }
+    function fmtDelta(n) { return (n > 0 ? '+' : '−') + Math.abs(Math.round(n)); }
     function buildFlash(snap) {
       var r = state.resources, a = state.attrs, lines = [];
       // U4 数值可见：差分带确切数字（+/-），用户要能在界面看清体力/金钱具体变化。
-      function sgn(n) { return (n > 0 ? '+' : '−') + Math.abs(Math.round(n)); }
-      if (r.energy !== snap.energy) lines.push('精力 ' + sgn(r.energy - snap.energy));
-      if (r.fatigue !== snap.fatigue) lines.push('疲劳 ' + sgn(r.fatigue - snap.fatigue));
-      if (a.stress !== snap.stress) lines.push('压力 ' + sgn(a.stress - snap.stress));
-      if (r.money !== snap.money) lines.push('金钱 ' + sgn(r.money - snap.money));
+      if (r.energy !== snap.energy) lines.push('精力 ' + fmtDelta(r.energy - snap.energy));
+      if (r.fatigue !== snap.fatigue) lines.push('疲劳 ' + fmtDelta(r.fatigue - snap.fatigue));
+      if (a.stress !== snap.stress) lines.push('压力 ' + fmtDelta(a.stress - snap.stress));
+      if (r.money !== snap.money) lines.push('金钱 ' + fmtDelta(r.money - snap.money));
       var dn = (state.intel || []).length - snap.intel;
       if (dn > 0) lines.push('新情报 +' + dn + ' 条');
       (G.data.npcs || []).forEach(function (n) {
         var now = ((state.npcRelations[n.id] || {}).affection) || 0;
-        if (now !== snap.aff[n.id]) lines.push(n.name + ' 好感 ' + sgn(now - snap.aff[n.id]));
+        if (now !== snap.aff[n.id]) lines.push(n.name + ' 好感 ' + fmtDelta(now - snap.aff[n.id]));
       });
       settleFlash = lines.length ? lines : null;
       settleTitle = null;   // 事件结算无「地点行动」标题（走 buildLocSettle 才有）
@@ -815,32 +833,68 @@
     function buildLocSettle(log) {
       if (!log) return;
       var d = log.deltas || {};
-      function sgn(n) { return (n > 0 ? '+' : '−') + Math.abs(Math.round(n)); }
       var lines = [];
-      if (d.energy) lines.push('精力 ' + sgn(d.energy));
-      if (d.money) lines.push('金钱 ' + sgn(d.money));
-      if (d.fatigue) lines.push('疲劳 ' + sgn(d.fatigue));
-      if (d.stress) lines.push('压力 ' + sgn(d.stress));
+      if (d.energy) lines.push('精力 ' + fmtDelta(d.energy));
+      if (d.money) lines.push('金钱 ' + fmtDelta(d.money));
+      if (d.fatigue) lines.push('疲劳 ' + fmtDelta(d.fatigue));
+      if (d.stress) lines.push('压力 ' + fmtDelta(d.stress));
       var actName = log.activityId ? ((G.activities.byId(log.activityId) || {}).name || null) : null;
       var hasDelta = d.energy || d.money || d.fatigue || d.stress;
-      if (!actName && !hasDelta && log.category !== 'class') return;   // 纯路过/零变化 → 不弹
+      if (!actName && !hasDelta && log.category !== 'class' && !log.skipped) return;   // 纯路过/零变化 → 不弹
       var locName = ((G.map.byId(state.location) || {}).name) || '';
-      var what = actName ? actName : (log.category === 'class' ? '上课' : '这段');
+      var what = actName ? actName : (log.category === 'class' ? '上课' : (log.skipped ? '翘课' : '这段'));
+      if (log.skipped) {
+        what = '翘课《' + log.skipped.courseName + '》（' +
+          (log.skipped.caught ? '被点名：平时分−4' : '未点名') + '）' +
+          (actName ? ' · ' + actName : '');
+      }
+      if (log.lucky) lines.unshift('偶遇小确幸：' + log.lucky);
       settleTitle = (locName ? '在' + locName : '本段') + ' · ' + what;
       settleFlash = lines.length ? lines : null;
       if (G.audio) G.audio.sfx('settle');
     }
-    function doStep(withLocCard) {
+    function syncMilestones() {
+      var nowG = snapGradePhases(), graded = [];
+      Object.keys(nowG).forEach(function (cid) {
+        if (lastGradePhases[cid] !== nowG[cid]) {
+          var gr = (state.courseGrades || {})[cid];
+          var co = G.enrollment && G.enrollment.courseById ? G.enrollment.courseById(cid) : null;
+          if (gr) graded.push({ id: cid, name: (co && co.name) || cid, score: gr.score,
+                                gpa: gr.gpa, fail: !!gr.fail, phase: nowG[cid] });
+        }
+      });
+      if (graded.length) milestoneReport = { phase: graded[0].phase, items: graded };
+      lastGradePhases = nowG;
+      var nowS = snapNpcStages();
+      Object.keys(nowS).forEach(function (nid) {
+        if (nowS[nid] > (lastNpcStages[nid] || 0)) {
+          var nd = npcData(nid);
+          var snames = stageNamesOf(nd);
+          milestoneNotes.push('与 ' + npcLabel(nid) + ' 的关系进入「' + (snames[nowS[nid]] || nowS[nid]) + '」');
+        }
+      });
+      lastNpcStages = nowS;
+    }
+    function doStep(withLocCard, eventSnap) {
       var report = {};
       var wBefore = state.week, dBefore = state.day;
       G.main.step(state, report);
-      // P3j-W2：仅「无事件的行动/上课段」造地点结算卡；事件段由 choose()→buildFlash 出结算，
-      // 不在此覆写（否则同段既行动又事件时事件差分被吞）。
-      if (report.settleLog) { devEntries.push(report.settleLog); if (withLocCard) buildLocSettle(report.settleLog); }
+      // P3j-W2：仅「无事件的行动/上课段」造地点结算卡；事件段由 choose() 传入 eventSnap，
+      // 在 main.step 结算之后统一算完整差分，避免事件前的行动消耗被吞掉。
+      if (report.settleLog) {
+        devEntries.push(report.settleLog);
+        if (eventSnap) buildFlash(eventSnap);
+        else if (withLocCard) buildLocSettle(report.settleLog);
+      } else if (eventSnap) {
+        buildFlash(eventSnap);
+      }
+      syncMilestones();
       // P3j-W3：一天四段走完（day/week 游标跨界）→ 弹「睡前手机」日结算浮层（只读 history，零 rng/state 写）。
       // P3k-T1：开手机即先 openOverlay(null) 挤掉其它浮层（课表/笔记本/地点弹窗），维持单闸互斥。
       if (state.week !== wBefore || state.day !== dBefore) { openOverlay(null); phoneRecap = buildDayRecap(wBefore, dBefore); }
-      phase = state.ended ? 'ended' : 'plan';
+      lastGradePhases = snapGradePhases(); lastNpcStages = snapNpcStages();
+      milestoneReport = null; milestoneNotes = [];
+      phase = state.ended ? 'ended' : ((state.enrolled || !G.enrollment) ? 'plan' : 'enroll');
       render();
     }
 
@@ -901,18 +955,37 @@
       return out;
     }
     function buildDayRecap(week, day) {
-      var notifs = [], acts = 0, classes = 0;
+      var notifs = [], acts = 0, classes = 0, skipped = 0;
       state.history.forEach(function (h) {
         if (h.w !== week || h.d !== day) return;
         var slotCn = SLOT_CN[h.s] || '';
         if (h.category === 'class') {
           classes++;
           notifs.push({ app: '课程表', title: '去上了课', body: slotCn + '的课,按时出勤了。', time: slotCn });
+        } else if (h.category === 'skip') {
+          skipped++;
+          notifs.push({ app: '课程表', title: '翘了一节课', body: slotCn + '的课没去上，自己另作了安排。', time: slotCn });
         } else if (h.activityId) {
           var a = G.activities.byId(h.activityId); acts++;
           notifs.push({ app: '日程', title: a ? a.name : '做了件事', body: slotCn + ' · 完成了一项安排。', time: slotCn });
         }
       });
+      if (skipped > 0) {
+        notifs.unshift({ app: '室友', title: '差点被点到',
+          body: '今天点名时我替你捏了把汗，下次要翘提前跟我打声招呼。', time: '夜间' });
+      }
+      if (state.statuses && state.statuses.st_late) {
+        notifs.unshift({ app: '家里', title: '妈妈发来语音',
+          body: '「这么晚还亮着灯？明天早八别又起不来，注意休息。」', time: '夜间' });
+      }
+      if (state.resources.money < 0) {
+        notifs.unshift({ app: '校园卡', title: '余额已透支',
+          body: '当前已欠费 ¥' + Math.abs(Math.round(state.resources.money)) + '，抽空做点兼职把账补上吧。', time: '夜间' });
+      }
+      if (state.attrs.stress >= 70) {
+        notifs.unshift({ app: '健康手环', title: '今日压力偏高',
+          body: '心率比平时快了不少，明天去操场跑两圈或回宿舍睡一觉吧。', time: '夜间' });
+      }
       dayFlavor(week, day).forEach(function (f) { notifs.push(f); });
       var r = state.resources;
       // polish-loop §1 期望度可见面：只读 state + economy 纯查询，零 rng 零写 state（同睡前手机契约）。
@@ -1470,12 +1543,33 @@
       head.appendChild(stat('挂科数', String(snap.failN)));
       head.appendChild(stat('出勤', snap.attendN + ' 段'));
       wrap.appendChild(head);
+      var inDrop = G.enrollment && G.enrollment.inDropWindow && G.enrollment.inDropWindow(state);
+      if (inDrop) {
+        wrap.appendChild(el('p', 'study-drop-banner',
+          '退课窗口开放中（第 ' + cfg.DROP_WINDOW[0] + '–' + cfg.DROP_WINDOW[1] + ' 周）：必修课不可退，退课不退豆。'));
+      }
+      if (studyMsg) wrap.appendChild(el('p', 'study-msg', studyMsg));
       if (!(state.courses || []).length) wrap.appendChild(el('p', 'study-empty', '这学期还没选课'));
       snap.rows.forEach(function (r) {
         var row = el('div', 'study-row' + (r.g && r.g.fail ? ' failed' : ''));
         var main = el('div', 'study-main');
         main.appendChild(el('span', 'study-name', r.co.name));
         main.appendChild(el('span', 'study-score', r.shown ? String(r.g.score) : '—'));
+        if (inDrop && !r.co.required && G.enrollment && G.enrollment.canDrop) {
+          var dv = G.enrollment.canDrop(state, r.co.id);
+          var db = btn('study-drop', dv.ok ? '退课' : '不可退', function () {
+            var res = G.enrollment.dropCourse(state, r.co.id);
+            if (res.ok) {
+              if (state.pendingTarget === r.co.id) state.pendingTarget = null;
+              studyMsg = '已退掉《' + r.co.name + '》';
+            } else {
+              studyMsg = (res.reasons && (res.reasons[r.co.id] || res.reasons.__window || res.reasons.__phase)) || '当前不可退课';
+            }
+            render();
+          });
+          if (!dv.ok) { db.disabled = true; db.title = dv.reason || ''; }
+          main.appendChild(db);
+        }
         row.appendChild(main);
         var sub = el('div', 'study-sub');
         sub.appendChild(el('span', 'study-meta', r.credits + ' 学分'));
@@ -1487,6 +1581,13 @@
         row.appendChild(sub);
         wrap.appendChild(row);
       });
+      if ((state.droppedCourses || []).length) {
+        var dNames = state.droppedCourses.map(function (cid) {
+          var co = G.enrollment && G.enrollment.courseById ? G.enrollment.courseById(cid) : null;
+          return (co && co.name) || cid;
+        });
+        wrap.appendChild(el('p', 'study-dropped', '已退课程：' + dNames.join('、')));
+      }
       wrap.appendChild(el('p', 'study-hint', '分数与出勤来自教务系统；复习进度按目标课程累计。'));
       return wrap;
     }
@@ -1624,6 +1725,89 @@
         if (state.flags['keyevt_' + n.id + '_4']) evts.push('4');
         if (evts.length)
           card.appendChild(el('p', 'rel-keyevt', '个人线关键事件 ' + evts.join('/') + ' 已发生'));
+        if (G.appointments && G.appointments.book) {
+          var myAppts = (state.appointments || []).filter(function (ap) {
+            return ap && ap.npc === n.id && ap.status === 'pending';
+          });
+          if (myAppts.length) {
+            var apList = el('div', 'rel-appt-list');
+            myAppts.forEach(function (ap) {
+              var apRow = el('div', 'rel-appt-row');
+              apRow.appendChild(el('span', 'rel-appt-info',
+                '已约：第' + ap.week + '周 ' + dayCn(ap.day) + ' ' +
+                (SLOT_CN[ap.slot] || ap.slot) + ' @ ' + locLabel(ap.loc)));
+              apRow.appendChild(btn('rel-appt-cancel', '取消', function () {
+                G.appointments.cancel(state, ap.id);
+                relApptMsg = '已取消与 ' + (n.name || n.id) + ' 的预约';
+                render();
+              }));
+              apList.appendChild(apRow);
+            });
+            card.appendChild(apList);
+          }
+          var apptOpen = relApptNpcId === n.id;
+          card.appendChild(btn('rel-appt-btn', apptOpen ? '收起预约' : '约 TA 见面', function () {
+            relApptNpcId = apptOpen ? null : n.id;
+            relApptMsg = '';
+            render();
+          }));
+          if (apptOpen) {
+            var box = el('div', 'rel-appt-box');
+            if (relApptMsg) box.appendChild(el('p', 'rel-appt-msg', relApptMsg));
+            var choices = [];
+            var w = state.week, d = state.day, si = G.clock.SLOTS.indexOf(slotName());
+            for (var stepN = 1; stepN <= 16 && choices.length < 4; stepN++) {
+              var nsi = si + stepN;
+              var wd = w + Math.floor((d - 1 + Math.floor(nsi / 4)) / 7);
+              var dd = ((d - 1 + Math.floor(nsi / 4)) % 7) + 1;
+              var ss = G.clock.SLOTS[nsi % 4];
+              if (wd > G.clock.WEEKS) break;
+              if (G.schedule && G.schedule.isOccupiedByCourse(state, dd, ss)) continue;
+              choices.push({ week: wd, day: dd, slot: ss });
+            }
+            var locOpts = ['canteen1', 'tea_street', 'lib', 'park', 'mall'];
+            if (where.length) {
+              (state.intel || []).forEach(function (e) {
+                if (e && e.kind === 'npc_loc' && e.npc === n.id && !e.expired &&
+                    locOpts.indexOf(e.loc) < 0) locOpts.unshift(e.loc);
+              });
+            }
+            if (!choices.length) {
+              box.appendChild(el('p', 'rel-empty', '本学期剩余时段已满'));
+            } else {
+              var slotSel = el('select', 'rel-appt-select');
+              choices.forEach(function (c, idx) {
+                var opt = el('option', '', '第' + c.week + '周 ' + dayCn(c.day) + ' ' + (SLOT_CN[c.slot] || c.slot));
+                opt.value = String(idx);
+                slotSel.appendChild(opt);
+              });
+              var locSel = el('select', 'rel-appt-select');
+              locOpts.forEach(function (lid) {
+                var opt = el('option', '', locLabel(lid));
+                opt.value = lid;
+                locSel.appendChild(opt);
+              });
+              box.appendChild(slotSel);
+              box.appendChild(locSel);
+              box.appendChild(btn('rel-appt-confirm', '确认预约', function () {
+                var pick = choices[Number(slotSel.value) || 0];
+                var lid = locSel.value || locOpts[0];
+                var br = G.appointments.book(state, {
+                  npc: n.id, week: pick.week, day: pick.day, slot: pick.slot,
+                  loc: lid, source: 'phone'
+                });
+                if (br.ok) {
+                  relApptMsg = '预约成功：记得按时赴约，爽约会掉好感！';
+                } else {
+                  var rs = br.reasons || {};
+                  relApptMsg = rs.__slot || rs.when || rs.npc || '该时段不可预约';
+                }
+                render();
+              }));
+            }
+            card.appendChild(box);
+          }
+        }
         // 档案：简介随时可读；故事简介按阶段/关键事件放行（防开局剧透）。
         if (n.story) {
           var openProfile = relProfileId === n.id;
@@ -2336,6 +2520,7 @@
           var a = G.activities.byId(id);
           if (!a) return;
           if (!G.activities.canDo(state, id, state.day, slotName())) return;
+          if (G.activities.affordReason && G.activities.affordReason(state, a)) return;
           acts.push(a);
         });
       }
@@ -2469,8 +2654,9 @@
     // classList，后续波次要挂 body 的类（D2/P4）必须经本行拼接注册或改挂 #app，不得直写。
     function renderTheme() {
       var mode = state.slot >= 2 ? 'dark' : 'light';     // evening_class / golden → 深色
+      var hs = (state.attrs.stress >= 70 || (state.statuses && state.statuses.st_burnout)) ? ' high-stress' : '';
       // P3k-T2：ui-hidden 只能在本行拼接挂出（body.className 由本函数专有整体覆写，D3 铁约）。
-      if (doc.body) doc.body.className = 'theme-' + mode + ' seg-' + slotName() + (uiHidden ? ' ui-hidden' : '');
+      if (doc.body) doc.body.className = 'theme-' + mode + ' seg-' + slotName() + hs + (uiHidden ? ' ui-hidden' : '');
     }
     function pct(v, max) { return Math.max(0, Math.min(100, (v / max) * 100)); }
 
@@ -2785,12 +2971,40 @@
       }
       if (!rows.length) card.appendChild(el('p', 'today-empty', '今天没有硬安排'));
       else rows.forEach(function (r) { card.appendChild(todayRow(r.tag, r.text)); });
+      // 每周动态小目标（纯只读、零 rng）：提供中短期达成感
+      var wkHist = (state.history || []).filter(function (h) { return h.w === state.week; });
+      var studyCnt = wkHist.filter(function (h) { return h.category === 'class' || h.category === 'study'; }).length;
+      var actCnt = wkHist.filter(function (h) { return !!h.activityId; }).length;
+      var placesCnt = Object.keys(state.placesSeen || {}).length;
+      var placeGoal = Math.min(20, 2 + state.week);
+      var maxPrep = 0;
+      (state.courses || []).forEach(function (cid) {
+        var p = (G.exams && G.exams.prepPct) ? G.exams.prepPct(state, cid) : 0;
+        if (p > maxPrep) maxPrep = p;
+      });
+      var goalPool = [
+        { label: '本周学习/上课', cur: Math.min(4, studyCnt), target: 4 },
+        { label: '本周校园行动', cur: Math.min(3, actCnt), target: 3 },
+        { label: '探索校园地点', cur: Math.min(placeGoal, placesCnt), target: placeGoal },
+        { label: '任一课复习达标', cur: Math.min(60, maxPrep), target: 60 }
+      ];
+      var gi = ((state.week || 1) + ((state.seed || 0) % 4)) % 4;
+      var picks = [goalPool[gi], goalPool[(gi + 1) % 4]];
+      var gBox = el('div', 'today-goals');
+      picks.forEach(function (g) {
+        var done = g.cur >= g.target;
+        gBox.appendChild(el('span', 'today-goal' + (done ? ' done' : ''),
+          g.label + ' ' + g.cur + '/' + g.target + (done ? ' [达成]' : '')));
+      });
+      card.appendChild(gBox);
       return card;
     }
-    function renderActs() {
-      clear(panelActs);
-      panelActs.appendChild(todayCardNode());
-      panelActs.appendChild(adviceNode());
+    function renderActs(appendMode) {
+      if (!appendMode) {
+        clear(panelActs);
+        panelActs.appendChild(todayCardNode());
+        panelActs.appendChild(adviceNode());
+      }
       var loc = G.map.byId(state.location);
       var hint = '当前地点：' + (loc ? loc.name : state.location);
       if (loc && loc.travelSegmentsFromDorm) {
@@ -2800,7 +3014,13 @@
       var ids = G.map.actionsAt(loc, state), any = false;
       ids.forEach(function (id) {
         var a = G.activities.byId(id);
-        if (!a || !G.activities.canDo(state, id, state.day, slotName())) return;
+        if (!a || a.slotType.indexOf(slotName()) < 0 ||
+            !G.map.isReachable(state, a.location, slotName())) return;
+        var affErr = G.activities.affordReason ? G.activities.affordReason(state, a) : '';
+        if (state.pendingAction === id && affErr) {
+          state.pendingAction = null;
+          if (id !== 'study' && id !== 'review') state.pendingTarget = null;
+        }
         any = true;
         var b = btn('act' + (state.pendingAction === id ? ' picked' : ''),
           a.name, function () {
@@ -2808,6 +3028,7 @@
             if (id !== 'study' && id !== 'review') state.pendingTarget = null;
             render();
           });
+        if (affErr) b.disabled = true;
         // U4 数值可见：行动钮副标消耗/收益（读 activities.js 现成 cost/income 字段，零新数据）
         // UX 波：疲劳徽标补位——fatigueWeek 正值=积累（+N疲劳），负值=恢复（−N疲劳），
         // 与 energy/money 同一符号口径；三者皆零则整串不挂。
@@ -2816,6 +3037,8 @@
         var netMoney = (a.income || 0) - ((a.cost && a.cost.money) || 0);
         if (netMoney) parts.push((netMoney > 0 ? '+' : '−') + Math.abs(netMoney) + '元');
         if (a.fatigueWeek) parts.push((a.fatigueWeek > 0 ? '+' : '−') + Math.abs(a.fatigueWeek) + '疲劳');
+        if (affErr === 'energy') parts.push('精力不足');
+        else if (affErr === 'money') parts.push('余额不足');
         if (parts.length) b.appendChild(el('span', 'act-cost', '（' + parts.join(' ') + '）'));
         panelActs.appendChild(b);
       });
@@ -3074,33 +3297,37 @@
       });
       return ms.length ? ms.join('、') : '课次灵活';
     }
-    function renderEnroll() {
-      clear(panelActs);
-      // 数据契约告警全量自净（D1 修复环口径沿袭：每轮 render 头清空、此处重灌）
-      poolNow().forEach(function (id) {
-        categoryOf(G.enrollment.courseById(id), function (msg) { devWarns.push(msg); });
-      });
-      panelActs.appendChild(el('p', 'hint', '开局抢课：总额 ' + cfg.BEANS_TOTAL +
+    var enrollHead = null, enrollSearchInp = null, enrollFilterBtns = [], enrollBody = null;
+    function ensureEnrollShell() {
+      if (enrollHead) return;
+      enrollHead = el('div', 'enroll-head');
+      enrollHead.appendChild(el('p', 'hint', '开局抢课：总额 ' + cfg.BEANS_TOTAL +
         ' 豆、单门上限 ' + cfg.BEAN_BET_MAX + '，学分窗 ' + cfg.CREDITS_WINDOW[0] + '–' +
         cfg.CREDITS_WINDOW[1] + '。周末不排课。'));
-      // V1 教务式工具栏：课程名搜索框 + 类别筛选（仿教务系统查询区）
+      // V1 教务式工具栏：课程名搜索框 + 类别筛选（常驻头部，过滤时局部更新 enrollBody 不失焦）
       var bar = el('div', 'enroll-toolbar');
-      var search = el('input', 'enroll-search');
-      search.type = 'text'; search.placeholder = '搜索课程名';
-      search.value = enrollSearch;
-      search.addEventListener('input', function () { enrollSearch = search.value || ''; });
-      search.addEventListener('change', function () { enrollSearch = search.value || ''; render(); });
-      bar.appendChild(search);
+      enrollSearchInp = el('input', 'enroll-search');
+      enrollSearchInp.type = 'text'; enrollSearchInp.placeholder = '搜索课程名';
+      enrollSearchInp.addEventListener('input', function () { enrollSearch = enrollSearchInp.value || ''; renderEnrollBody(); });
+      enrollSearchInp.addEventListener('change', function () { enrollSearch = enrollSearchInp.value || ''; renderEnrollBody(); });
+      bar.appendChild(enrollSearchInp);
+      enrollFilterBtns = [];
       [['', '全部'], ['major', CAT_CN.major], ['lab', CAT_CN.lab], ['free', CAT_CN.free]]
         .forEach(function (t) {
-          bar.appendChild(btn('filter' + (catFilter === (t[0] || null) ? ' picked' : ''), t[1],
-            function () { catFilter = t[0] || null; render(); }));
+          var fb = btn('filter', t[1], function () { catFilter = t[0] || null; renderEnroll(); });
+          enrollFilterBtns.push({ key: t[0] || null, node: fb });
+          bar.appendChild(fb);
         });
-      panelActs.appendChild(bar);
-      if (conflictMsg) panelActs.appendChild(el('p', 'enroll-conflict', conflictMsg));
+      enrollHead.appendChild(bar);
+      enrollBody = el('div', 'enroll-body');
+    }
+    function renderEnrollBody() {
+      if (!enrollBody) return;
+      clear(enrollBody);
+      if (conflictMsg) enrollBody.appendChild(el('p', 'enroll-conflict', conflictMsg));
       var pickedIds = poolNow().filter(function (id) { return betOf(id) > 0; });
-      panelActs.appendChild(buildWeekGrid(pickedIds));
-      panelActs.appendChild(el('p', 'enroll-note', '无固定排段的课以考试为中心；' +
+      enrollBody.appendChild(buildWeekGrid(pickedIds));
+      enrollBody.appendChild(el('p', 'enroll-note', '无固定排段的课以考试为中心；' +
         '教务保底课只进网格不进列表。'));
       function cell(cls, text) { return el('span', 'enroll-cell ' + cls, text); }
       function courseRow(id) {
@@ -3134,7 +3361,7 @@
       [['c-name', '课程'], ['c-credit', '学分'], ['c-pop', '热度'], ['c-teacher', '教师'],
        ['c-time', '上课时间'], ['c-room', '教室'], ['c-bet', '意愿值']]
         .forEach(function (h) { thead.appendChild(cell(h[0], h[1])); });
-      panelActs.appendChild(thead);
+      enrollBody.appendChild(thead);
       var totalNode = el('p', 'enroll-total');
       var verifyNode = el('p', 'enroll-verify');
       var kw = enrollSearch.trim();
@@ -3154,13 +3381,13 @@
       groups.forEach(function (grp) {
         if (!grp.items.length) return;
         var invested = grp.items.reduce(function (n, id) { return n + betOf(id); }, 0);
-        panelActs.appendChild(btn('enroll-group',
+        enrollBody.appendChild(btn('enroll-group',
           grp.name + '（' + grp.items.length + ' 条·已投 ' + invested + ' 豆）', function () {
             drawers[grp.name] = drawers[grp.name] === false;
-            render();
+            renderEnrollBody();
           }));
         if (drawers[grp.name] === false) return;
-        grp.items.forEach(function (id) { panelActs.appendChild(courseRow(id)); });
+        grp.items.forEach(function (id) { enrollBody.appendChild(courseRow(id)); });
       });
       var cr = betCredits(), lo = cfg.CREDITS_WINDOW[0], hi = cfg.CREDITS_WINDOW[1];
       var okC = cr >= lo && cr <= hi;
@@ -3172,11 +3399,28 @@
         (okC ? ' · 在窗内' : ' · 按全中签估算出窗——落选可收缩学分，可改注或直接重试抽签');
       totalNode.textContent = '已投 ' + betSum() + '/' + cfg.BEANS_TOTAL +
         '（余 ' + (cfg.BEANS_TOTAL - betSum()) + '）';
-      panelActs.appendChild(verifyNode);
-      panelActs.appendChild(totalNode);
-      panelActs.appendChild(btn('enroll-confirm', '确认选课', function () { doConfirm(); }));
+      enrollBody.appendChild(verifyNode);
+      enrollBody.appendChild(totalNode);
+      enrollBody.appendChild(btn('enroll-confirm', '确认选课', function () { doConfirm(); }));
       // enroll-err：拒绝原因同屏 class='enroll-err'（只认 enrollErr，非空即渲染）
-      if (enrollErr) panelActs.appendChild(el('p', 'enroll-err', enrollErr));
+      if (enrollErr) enrollBody.appendChild(el('p', 'enroll-err', enrollErr));
+    }
+    function renderEnroll() {
+      ensureEnrollShell();
+      if (enrollHead.parent !== panelActs && enrollHead.parentNode !== panelActs) {
+        clear(panelActs);
+        panelActs.appendChild(enrollHead);
+        panelActs.appendChild(enrollBody);
+      }
+      if (enrollSearchInp.value !== enrollSearch) enrollSearchInp.value = enrollSearch;
+      enrollFilterBtns.forEach(function (fb) {
+        fb.node.className = 'filter' + (catFilter === fb.key ? ' picked' : '');
+      });
+      // 数据契约告警全量自净（D1 修复环口径沿袭：每轮 render 头清空、此处重灌）
+      poolNow().forEach(function (id) {
+        categoryOf(G.enrollment.courseById(id), function (msg) { devWarns.push(msg); });
+      });
+      renderEnrollBody();
     }
     // D-P3a-6：复习目标课 chip。文案英文键属"课程 id 即契约"豁免面——chip 以 id 定位，
     // 课程名已在选课/课表面汉化呈现。
@@ -3186,8 +3430,10 @@
       var row = el('div', 'targets');
       row.appendChild(el('span', 'hint', '目标课：'));
       (state.courses || []).forEach(function (id) {
+        var co = G.enrollment && G.enrollment.courseById ? G.enrollment.courseById(id) : null;
+        var label = (co && co.name) || id;
         row.appendChild(btn('target-chip' + (state.pendingTarget === id ? ' picked' : ''),
-          id, function () {
+          label, function () {
             state.pendingTarget = (state.pendingTarget === id ? null : id);
             render();
           }));
@@ -3199,11 +3445,21 @@
       panelActs.appendChild(todayCardNode());
       panelActs.appendChild(adviceNode());
       var co = G.schedule.courseAt(state, state.day, slotName());
+      var rcText = co ? ({ high: '高', mid: '中', low: '低' }[co.rollcallTendency] || '中') : '';
       panelActs.appendChild(el('p', 'class-note',
-        co ? ('坐到老位置，认真听。') : '上课段。'));
-      var skipBtn = btn('skip-class', '翘课（P2 开放）', function () {});
-      skipBtn.disabled = true;
+        co ? (state.pendingSkip
+          ? '已决定翘掉《' + co.name + '》（点名风险：' + rcText + '）——可自选下方行动或直接推进。'
+          : '本段有课：《' + co.name + '》@' + (co.room || '教室') + '（点名风险：' + rcText + '）。')
+        : '上课段。'));
+      var skipBtn = btn('skip-class' + (state.pendingSkip ? ' picked' : ''),
+        state.pendingSkip ? '取消翘课（回去上课）' : '翘课（自由活动）',
+        function () {
+          state.pendingSkip = !state.pendingSkip;
+          if (!state.pendingSkip) { state.pendingAction = null; state.pendingTarget = null; }
+          render();
+        });
       panelActs.appendChild(skipBtn);
+      if (state.pendingSkip) renderActs(true);
     }
     function renderEnded() {
       clear(panelMap); clear(panelActs); clear(panelScene);
@@ -3271,7 +3527,9 @@
       devEntries.length = 0;
       clear(boxChoices);
       resetCaseUi();   // W3：读档基线复位——装载既成线索不弹 toast、角标归零
-      phase = state.ended ? 'ended' : 'plan';
+      lastGradePhases = snapGradePhases(); lastNpcStages = snapNpcStages();
+      milestoneReport = null; milestoneNotes = [];
+      phase = state.ended ? 'ended' : ((state.enrolled || !G.enrollment) ? 'plan' : 'enroll');
       // D2 修复环（审查重要-2）：读档后相别可能与首挂补位时的不同——从未看过引导的老档
       // 玩家走「继续存档」时，首挂以裸局 enroll 相为准写了步 1，入 plan 后永久潜伏不 done。
       // 读盘尾部按新 phase 再 syncPhase 一次，把该洞闭合（tutStep 空/off/done 均不触碰）。
@@ -3523,6 +3781,24 @@
           panelActs.appendChild(fl);
           settleFlash = null; settleTitle = null;
         }
+        if (milestoneReport && milestoneReport.items && milestoneReport.items.length) {
+          var mr = el('div', 'milestone-card');
+          mr.appendChild(el('p', 'milestone-title',
+            (milestoneReport.phase === 'mid' ? '期中成绩单出炉' : '期末成绩单出炉')));
+          milestoneReport.items.forEach(function (it) {
+            var badge = it.fail ? '挂科' : (it.score >= 90 ? '优' : '过');
+            mr.appendChild(el('p', 'milestone-row' + (it.fail ? ' fail' : (it.score >= 90 ? ' top' : '')),
+              it.name + ' · ' + it.score + ' 分（GPA ' + Number(it.gpa || 0).toFixed(1) + ' · ' + badge + '）'));
+          });
+          panelActs.appendChild(mr);
+          milestoneReport = null;
+        }
+        if (milestoneNotes.length) {
+          var mn = el('div', 'milestone-notes');
+          milestoneNotes.forEach(function (txt) { mn.appendChild(el('p', 'milestone-note', '里程碑：' + txt)); });
+          panelActs.appendChild(mn);
+          milestoneNotes = [];
+        }
       }
       renderDev(); renderBacklog(); renderTutorial();
     }
@@ -3572,8 +3848,9 @@
     // 终局仍冻结 Space/Enter（onAdvance 在 ended 本就 no-op，见 ui.js:278），只放 H 这条呈现开关。
     // 终审 I2：e.repeat 早退，挡掉系统长按连发（held Space 会一口气偷烧好几个时段）。
     // 注：现有测试喂的事件对象没有 repeat 属性 → falsy → 行为不变。
+    var onKeyDown = null, onKeyUp = null, onBlur = null;
     if (doc.addEventListener) {
-      doc.addEventListener('keydown', function (e) {
+      onKeyDown = function (e) {
         if (!e || !e.key) return;
         if (e.repeat) return;                                  // I2：自动重复一律不吃
         var k = e.key;
@@ -3584,8 +3861,10 @@
           else if (tutStep != null) tutQuit();
           return;
         }
-        if (k === 'h' || k === 'H') {                          // I1：H 自有早闸，终局亦可摘 ui-hidden
-          if (isOverlayOpen() || phase === 'enroll') return;
+        var tg = e.target;
+        var inInput = tg && tg.tagName && /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName);
+        if (k === 'h' || k === 'H') {                          // I1：H 自有早闸，终局亦可摘 ui-hidden；输入框内不触发
+          if (inInput || isOverlayOpen() || phase === 'enroll') return;
           uiHidden = !uiHidden; render();
           return;
         }
@@ -3603,28 +3882,31 @@
           // Esc/H/Ctrl 是全局命令，不得被守卫吞掉：本局是点击驱动游戏，玩家一点「推进本段」
           // 焦点即停在 BUTTON，若沿用函数顶部 blanket 守卫，鼠标党按住 Ctrl 快进永远空转。
           // 既有测试（含 D2 Esc 钉）喂的事件无 target ⇒ 守卫恒假、行为不变。
-          var tg = e.target; if (tg && tg.tagName && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tg.tagName)) return;
+          if (tg && tg.tagName && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tg.tagName)) return;
           if (e.preventDefault) e.preventDefault();
           if (phase === 'scene') tapLine(); else onAdvance();
         }
-      });
-      // P3k-T5：Ctrl 是「按住」态——keyup 摘快进并撤 pacer（无计时器面同口径：测试直调 keyup 监听）。
-      // P3k-T6 修（审查关键项）：keyup 必须无条件 stopPacer()。旧 `if (!autoOn)` 守卫按 T5 原样
-      // 保留过，但自动另有独立 autoTimer 句柄（startAutoTimer/stopAutoTimer 专属），stopPacer
-      // 从不触碰它——守卫既无「停自动表」语义，反而让自动开着时松开 Ctrl 后 33ms 快进表
-      // 续跑（tick 的 autoOn 分支照旧放行 ⇒ 自动被拉到 ~30 段/秒糊屏，只能手动关自动才停）。
-      // 故守卫整体废除：松开即撤快进表，900ms 自动表不受该行影响。
-      doc.addEventListener('keyup', function (e) {
+      };
+      doc.addEventListener('keydown', onKeyDown);
+      onKeyUp = function (e) {
         if (e && e.key === 'Control') { skipHeld = false; stopPacer(); }
-      });
-      // P3k 终检 A（整支复审 Imp#1）：window 失焦安全网。切标签/Alt-Tab 时 OS 常不再送 keyup，
-      // 于是快进旗标与那把 33ms 表都卡在「按住」态——回来就是失控快进（复审点名的 runaway）。
-      // 本行**只撤快进面**：autoTimer 是玩家显式点下的「自动」开关，失焦不替玩家做主。
-      // 装载面无 root.addEventListener（假 DOM/vm 复放）即整体跳过 ⇒ 既有测试零扰动。
+      };
+      doc.addEventListener('keyup', onKeyUp);
       if (root.addEventListener) {
-        root.addEventListener('blur', function () { skipHeld = false; stopPacer(); });
+        onBlur = function () { skipHeld = false; stopPacer(); };
+        root.addEventListener('blur', onBlur);
       }
     }
+    G.ui._unmount = function () {
+      stopTimer(); stopPacer(); stopAutoTimer();
+      if (toastTimer && root.clearTimeout) { root.clearTimeout(toastTimer); toastTimer = null; }
+      if (portraitGhostTimer && root.clearTimeout) { root.clearTimeout(portraitGhostTimer); portraitGhostTimer = null; }
+      if (doc.removeEventListener) {
+        if (onKeyDown) doc.removeEventListener('keydown', onKeyDown);
+        if (onKeyUp) doc.removeEventListener('keyup', onKeyUp);
+      }
+      if (root.removeEventListener && onBlur) root.removeEventListener('blur', onBlur);
+    };
     render();
     if (opts.loadFirst) tryLoadSave();   // D2 标题屏「继续存档」入口
   }
@@ -3657,7 +3939,7 @@
     wrap.appendChild(tel('div', 'title-veil'));
     var card = tel('div', 'title-card');
     card.appendChild(tel('h1', 'title-name', '大学生活模拟器'));
-    card.appendChild(tel('p', 'title-sub', '你的四年，从这扇门开始'));
+    card.appendChild(tel('p', 'title-sub', '你的大学新学期，从这扇门开始'));
     var btns = tel('div', 'title-btns');
     btns.appendChild(mkBtn('title-new', '开始新游戏（带引导）', function () { mount(); }));
     btns.appendChild(mkBtn('title-skip', '跳过引导', function () {
@@ -3675,7 +3957,8 @@
   }
   function browserBoot() {
     var G = root.Game;
-    if (G.tutorial && G.data.tutorial && G.tutorial.read() === null) { renderTitle(); return; }
+    var hasSave = G.save && G.save.has && G.save.has();
+    if ((G.tutorial && G.data.tutorial && G.tutorial.read() === null) || hasSave) { renderTitle(); return; }
     mount();
   }
 

@@ -101,8 +101,8 @@ test('config: P3a 抢课/考试/结局常数就位（spec §2，值逐字钉）'
   assert.strictEqual(cfg.CRAM_ENERGY_MULT, 0.5);
   assert.strictEqual(cfg.CRAM_PREP_CAP, 0.8);
   assert.strictEqual(cfg.CRAM_STRESS_PER_UNIT, 2);
-  assert.strictEqual(cfg.EXAM_BASE_WEIGHT, 0.8);        // P3d 数值定稿（docs/数值口径.md）
-  assert.strictEqual(cfg.ATTEND_BONUS_PER_SEG, 0.1);
+  assert.strictEqual(cfg.EXAM_BASE_WEIGHT, 0.88);       // P1 数值校参
+  assert.strictEqual(cfg.ATTEND_BONUS_PER_SEG, 0.25);
   assert.strictEqual(cfg.ATTEND_BONUS_MAX, 10);
   assert.strictEqual(cfg.EXAM_JITTER, 3);
   assert.strictEqual(cfg.FAIL_SCORE, 60);

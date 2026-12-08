@@ -54,7 +54,13 @@ function runTerm(c, seed, cfg) {
   while (!s.ended && guard++ < max) {
     const slot = c.Game.clock.slotName(s);
     const act = persona(s, s.day, slot);
-    s.pendingAction = act;
+    if (act && c.Game.activities.affordReason &&
+        c.Game.activities.affordReason(s, c.Game.activities.byId(act))) {
+      s.pendingAction = null;
+      s.pendingTarget = null;
+    } else {
+      s.pendingAction = act;
+    }
     if (!c.Game.schedule.isOccupiedByCourse(s, s.day, slot)) {
       const ev = c.Game.scenes.pick(s, slot);
       if (ev) {

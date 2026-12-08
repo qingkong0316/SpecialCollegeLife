@@ -18,6 +18,7 @@
       readNodes: {},
       location: 'dorm',
       pendingAction: null,
+      pendingSkip: false,
       weekFatigueAccum: 0,
       history: [],
       attendance: {},
