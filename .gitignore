@@ -16,3 +16,11 @@ tmp/
 
 # SDD 工作区（技能进度台账、brief、review package —— 不属于交付物）
 .superpowers/
+.qoder/
+
+# 参考资料、原图备份与打包产物（不入版本库）
+vibe_images/
+图片素材/
+勇者请别攻略队友_2.0.4_Windows/
+大学生活模拟器-手机版.zip
+文字游戏开发指南_*.md
